@@ -82,11 +82,13 @@ const WORDS: Record<string, string> = {
     走路: 'walk_cycle', 跑步: 'running', 战斗: 'fighting', 打斗: 'fighting',
 };
 
-/** Mots sans étiquette à eux, rapprochés de la plus voisine. En dernier recours : « sword stranger » reste un titre. */
+/**
+ * Mots qui veulent dire presque la même chose qu'une étiquette. En dernier recours : un titre passe avant.
+ * « sword » n'y est pas : les clips de combat n'ont que rarement une épée.
+ */
 const NEAR: Record<string, string> = {
-    sword: 'fighting', swords: 'fighting', katana: 'fighting', slash: 'fighting', slashes: 'fighting', parry: 'fighting', combat: 'fighting',
-    kick: 'fighting', kicks: 'fighting', punches: 'fighting', punching: 'fighting',
-    turning: 'rotation', spin: 'rotation', spinning: 'rotation', rain: 'liquid', waves: 'liquid', splash: 'liquid',
+    combat: 'fighting', kick: 'fighting', kicks: 'fighting', punches: 'fighting', punching: 'fighting',
+    turning: 'rotation', spin: 'rotation', spinning: 'rotation', splash: 'liquid',
 };
 
 /** Un nom déjà pris par une vraie étiquette, sauf si elle est presque vide : l'animateur « saitama » n'a que 2 clips. */
@@ -373,14 +375,14 @@ function betterKnown(index: TagIndex, entry: Entry, text: string): Entry | undef
 }
 
 /** Étiquettes d'une saison : la sienne si elle existe, sinon l'anime et « season:2 », cherchée dans la source des clips. */
-function seasonTags(index: TagIndex, anime: string, season: Season, sure: boolean): string[] | null {
+function seasonTags(index: TagIndex, anime: string, season: Season): string[] | null {
     const part = familyOf(index.parts, anime)?.parts.find(p => seasonNumber(p) === season);
     if (part) return part[0].split(' ');
     const base = anime.replace(/_series$/, '');
     const tagOf = (n: Season) => seasonNames(base, n).find(name => index.byName.get(name)?.[1] === 's');
     const own = tagOf(season);
     if (own) return [own];
-    if (season === 'final' || !sure) return null;
+    if (season === 'final') return null;
     const main = index.byName.has(base) ? base : anime;
     // Les saisons suivantes ont leur étiquette : le nom seul est donc la première.
     if (season === 1 && main === base && tagOf(2)) return [base];
@@ -405,15 +407,12 @@ export function understand(index: TagIndex, text: string, picked = false): Under
         return { tags: [(known ?? whole)[0]], missed: '', otherAnime: [], ...(known && { typed: text.trim() }) };
     }
 
-    const written = picked ? null : askedSeason(nameKey(text));
-    // « cyberpunk edgerunners 2 » : un chiffre à la fin est une saison, si l'anime en a bien une de ce numéro.
-    const number = picked || written ? null : /^(.*\D) ([2-9])$/.exec(nameKey(text));
-    const asked = number ? { rest: number[1]!, season: Number(number[2]) } : written;
+    const asked = picked ? null : askedSeason(nameKey(text));
     if (asked?.rest) {
         const rest = understand(index, asked.rest);
         const anime = rest.tags.find(tag => index.byName.get(tag)?.[1] === 's');
-        const found = anime && seasonTags(index, anime, asked.season, !number);
-        if (found && !(number && rest.missed)) return { ...rest, tags: rest.tags.flatMap(tag => tag === anime ? found : [tag]), ...(rest.typed && { typed: text.trim() }) };
+        const found = anime && seasonTags(index, anime, asked.season);
+        if (found) return { ...rest, tags: rest.tags.flatMap(tag => tag === anime ? found : [tag]), ...(rest.typed && { typed: text.trim() }) };
     }
 
     const all = nameKey(text).split(' ').filter(Boolean);
