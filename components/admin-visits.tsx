@@ -1,49 +1,78 @@
 "use client";
 
-import { Card, duration, Facts, Nothing, plural, share, Tile, Tiles } from "@/components/admin-ui";
+import { Card, duration, Facts, fmt, HUMAN, Nothing, plural, Ranking, share } from "@/components/admin-ui";
 import type { VisitStats } from "@/server/visits";
 
-const ACTIONS: Record<string, string> = { compare: 'une comparaison', favorite: 'un favori', share: 'un partage', download: 'un téléchargement' };
+const ACTIONS: Record<string, string> = { compare: 'Ont ouvert le comparateur', favorite: 'Ont mis un favori', share: 'Ont partagé un clip', download: 'Ont téléchargé un clip' };
 
-/** Les quatre chiffres qui disent si le site plaît. */
-export function VisitTiles({ visits: v, onOpen }: { visits: VisitStats; onOpen?: () => void }) {
+/** Les visites en trois groupes, avec la règle écrite à côté : un pourcentage seul ne se comprend pas. */
+export function VisitGroups({ visits: v }: { visits: VisitStats }) {
+    const groups = [
+        { label: 'Sont restés', rule: 'Au moins 1 minute, 4 pages, ou une action comme un favori', count: v.interested, color: HUMAN },
+        { label: 'Ont regardé un peu', rule: 'Entre les deux', count: v.total - v.interested - v.left, color: '#7d8494' },
+        { label: 'Sont repartis aussitôt', rule: 'Une seule page, moins de 15 secondes', count: v.left, color: '#3f4450' },
+    ];
     return (
-        <Tiles>
-            <Tile onOpen={onOpen} label="Intéressées" value={share(v.interested, v.total)} note={`${v.interested} sur ${plural(v.total, 'visite')}`} />
-            <Tile onOpen={onOpen} label="Reparties vite" value={share(v.left, v.total)} note={`${v.left} sur ${plural(v.total, 'visite')}`} />
-            <Tile onOpen={onOpen} label="Durée" value={duration(v.medianSeconds)} note="La moitié reste plus" />
-            <Tile onOpen={onOpen} label="Pages par visite" value={v.averagePages.toLocaleString('fr-FR')} note="En moyenne" />
-        </Tiles>
+        <Card title="Est-ce que le site leur plaît ?" hint={`${plural(v.total, 'visite')}. Quelqu'un qui revient après une demi-heure fait une nouvelle visite.`}>
+            <div aria-hidden="true" className="mt-4 flex h-3 gap-0.5 overflow-hidden rounded-full">
+                {groups.map(({ label, count, color }) => count > 0 && <span key={label} style={{ flexGrow: count, background: color }} />)}
+            </div>
+            <ul className="mt-3 divide-y divide-border text-sm">
+                {groups.map(({ label, rule, count, color }) => (
+                    <li key={label} className="flex items-start gap-3 py-2.5 last:pb-0">
+                        <span aria-hidden="true" className="mt-1 h-3 w-3 shrink-0 rounded-sm" style={{ background: color }} />
+                        <span className="min-w-0 flex-1"><span className="block text-foreground">{label}</span><span className="block text-xs text-muted-foreground">{rule}</span></span>
+                        <span className="shrink-0 text-right tabular-nums"><strong className="block">{share(count, v.total)}</strong><span className="block text-xs text-muted-foreground">{fmt(count)}</span></span>
+                    </li>
+                ))}
+            </ul>
+        </Card>
     );
 }
 
-/** Ce qui se passe pendant les visites, toujours en total. */
-export function AdminVisits({ visits: v }: { visits: VisitStats }) {
+const limit = (seconds: number) => seconds < 60 ? `${seconds} s` : `${seconds / 60} min`;
+
+/** Les durées par tranches. Ni la plus courte ni la plus longue : ce serait montrer la visite d'une personne. */
+export function VisitDurations({ visits: v }: { visits: VisitStats }) {
+    if (!v.durations) return null;
+    const rows = v.durations.map(({ under, visits }, i) => {
+        const from = v.durations![i - 1]?.under ?? 0;
+        return { key: String(under), label: under === null ? `Plus de ${limit(from)}` : from ? `De ${limit(from)} à ${limit(under)}` : `Moins de ${limit(under)}`, value: visits };
+    });
+    return <Ranking title="Combien de temps ils restent" hint={`La moitié des visites dure plus de ${duration(v.medianSeconds)}.${v.longSeconds ? ` Une sur dix dépasse ${duration(v.longSeconds)}.` : ''}`} rows={rows} />;
+}
+
+const among = (all: number, part: number, text: string) => all ? `${fmt(all)}, dont ${fmt(part)} ${text}` : '0';
+
+/** Ce que les visiteurs font d'autre que regarder, et ce qui les fait partir. */
+export function VisitActions({ visits: v }: { visits: VisitStats }) {
     return (
-        <>
-            <Card title="Détail des visites" hint="Intéressée : au moins 1 minute, 4 pages ou une action. Repartie vite : une seule page et moins de 15 secondes.">
-                <Facts rows={[
-                    ['Accueil vu, rien d\'autre', `${v.home.onlyHome} sur ${v.home.arrivals}`],
-                    ['Parties après une erreur', `${v.errors.left} sur ${v.errors.visits}`],
-                    ['Parties après une recherche vide', `${v.empty.left} sur ${v.empty.visits}`],
-                    ['Avec une action', `${v.acted} sur ${v.total}`],
-                    ...v.actions.map(action => [`Dont ${ACTIONS[action.kind] ?? action.kind}`, String(action.visits)] as const),
-                ]} />
-            </Card>
-            <Card title="Temps passé par page" hint="La moitié des gens y reste plus longtemps.">
-                {!v.places.length && <Nothing>Pas encore de données.</Nothing>}
-                <ul className="mt-3 divide-y divide-border text-sm">
-                    {v.places.map(row => (
-                        <li key={row.place} className="flex items-center justify-between gap-3 py-2.5 last:pb-0">
-                            <span className="min-w-0">
-                                <span className="block text-foreground">{row.place}</span>
-                                <span className="block text-xs text-muted-foreground">{plural(row.views, 'vue')}, {plural(row.exits, 'visite finie ici', 'visites finies ici')}</span>
-                            </span>
-                            <span className="shrink-0 font-semibold tabular-nums">{duration(row.medianSeconds)}</span>
-                        </li>
-                    ))}
-                </ul>
-            </Card>
-        </>
+        <Card title="Ce qu'ils font" hint={`Nombre de visites, sur ${fmt(v.total)}.`}>
+            <Facts rows={[
+                ...v.actions.map(action => [ACTIONS[action.kind] ?? action.kind, fmt(action.visits)] as const),
+                ['Ont eu une recherche vide', among(v.empty.visits, v.empty.left, 'partis après')],
+                ['Ont eu une erreur', among(v.errors.visits, v.errors.left, 'partis après')],
+                ['Arrivés par l\'accueil', among(v.home.arrivals, v.home.onlyHome, 'sans rien ouvrir')],
+            ]} />
+        </Card>
+    );
+}
+
+export function PlaceTimes({ visits: v }: { visits: VisitStats }) {
+    return (
+        <Card title="Temps passé par genre de page" hint="La moitié des gens y reste plus longtemps.">
+            {!v.places.length && <Nothing>Pas encore de données.</Nothing>}
+            <ul className="mt-3 divide-y divide-border text-sm">
+                {v.places.map(row => (
+                    <li key={row.place} className="flex items-center justify-between gap-3 py-2.5 last:pb-0">
+                        <span className="min-w-0">
+                            <span className="block text-foreground">{row.place}</span>
+                            <span className="block text-xs text-muted-foreground">Vue {fmt(row.views)} fois, dernière page de {plural(row.exits, 'visite')}</span>
+                        </span>
+                        <span className="shrink-0 font-semibold tabular-nums">{duration(row.medianSeconds)}</span>
+                    </li>
+                ))}
+            </ul>
+        </Card>
     );
 }

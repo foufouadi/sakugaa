@@ -5,6 +5,7 @@
  * (voir analytics.ts), qui change à minuit. Effacé après 30 jours.
  */
 import type { Database } from './env';
+import type { Range } from './period';
 
 export const KEEP_DAYS = 30;
 /** Sans signal pendant ce temps, la page suivante commence une autre visite. */
@@ -57,6 +58,10 @@ export interface VisitStats {
     interested: number;
     left: number;
     medianSeconds: number | null;
+    /** Une visite sur dix dure au moins ça ; absents des anciens résumés, comme « durations ». */
+    longSeconds?: number | null;
+    /** Nombre de visites par durée. La plus courte et la plus longue, elles, montreraient une visite précise. */
+    durations?: { under: number | null; visits: number }[];
     averagePages: number;
     /** Arrivées sur l'accueil, et celles qui n'ont rien ouvert d'autre. */
     home: { arrivals: number; onlyHome: number };
@@ -170,7 +175,13 @@ function countSearches(visits: Visit[]): VisitStats['searches'] {
     };
 }
 
+/** Limites des durées, en secondes ; la dernière tranche n'en a pas. */
+const DURATIONS = [10, 30, 60, 180, 600, null];
+/** Avec moins de visites, la durée « d'une visite sur dix » serait celle d'une seule personne. */
+const ENOUGH = 20;
+
 function summarize(visits: Visit[]): VisitStats {
+    const times = visits.flatMap(visit => visit.seconds ?? []).sort((a, b) => a - b);
     const having = (kind: string) => visits.filter(visit => visit.steps.some(step => step.kind === kind));
     const home = visits.filter(visit => visit.steps.find(step => step.kind === 'view')?.path === '/');
     const places = new Map<string, { views: number; times: number[]; exits: number }>();
@@ -189,7 +200,9 @@ function summarize(visits: Visit[]): VisitStats {
         total: visits.length,
         interested: visits.filter(visit => visit.verdict === 'interested').length,
         left: visits.filter(visit => visit.verdict === 'left').length,
-        medianSeconds: median(visits.flatMap(visit => visit.seconds ?? [])),
+        medianSeconds: median(times),
+        longSeconds: times.length >= ENOUGH ? times[Math.floor(times.length * 0.9)]! : null,
+        durations: DURATIONS.map((under, i) => ({ under, visits: times.filter(time => time >= (DURATIONS[i - 1] ?? 0) && (under === null || time < under)).length })),
         averagePages: visits.length ? Math.round(visits.reduce((sum, visit) => sum + visit.pages, 0) / visits.length * 10) / 10 : 0,
         home: { arrivals: home.length, onlyHome: home.filter(visit => visit.pages === 1).length },
         errors: { visits: having('error').length, left: visits.filter(visit => visit.leftAfter === 'error').length },
@@ -210,9 +223,9 @@ export async function countActive(db: Database): Promise<number> {
     return row?.n ?? 0;
 }
 
-export async function collectVisits(db: Database, since: number): Promise<VisitStats> {
+export async function collectVisits(db: Database, { since, until }: Range): Promise<VisitStats> {
     await prepareTables(db);
-    const { results } = await db.prepare('SELECT visitor, at, kind, path, detail, title, seconds, country, device, source FROM steps WHERE at >= ? ORDER BY visitor, at, id LIMIT ?')
-        .bind(since, MAX_STEPS).all<StepRow>();
+    const { results } = await db.prepare('SELECT visitor, at, kind, path, detail, title, seconds, country, device, source FROM steps WHERE at >= ? AND at < ? ORDER BY visitor, at, id LIMIT ?')
+        .bind(since, until, MAX_STEPS).all<StepRow>();
     return summarize(buildVisits(results));
 }

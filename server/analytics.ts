@@ -27,6 +27,7 @@ import { cityList, rising, searched, watched, type Rising, type Searched, type V
 import { DEFAULT_LIMIT } from '../lib/frame-budget';
 import { rateLimitKey } from '../lib/rate-limit';
 import { allowed, isReady, siteOrigin, type AccountEnv } from './env';
+import { periodOf, slotOf, type PeriodId, type Range } from './period';
 import { currentUser } from './session';
 import { collectVisits, countActive, KEEP_DAYS, prepareTables, recordStep, type VisitStats } from './visits';
 
@@ -253,7 +254,7 @@ async function sql(env: AnalyticsEnv, query: string): Promise<Row[]> {
 }
 
 /** Résultats des appels du Worker vus par Cloudflare, dont ceux que le Worker ne voit pas (calcul dépassé…). */
-async function outcomes(env: AnalyticsEnv, from: Date): Promise<{ date: string; status: string; requests: number }[]> {
+async function outcomes(env: AnalyticsEnv, from: Date, to = new Date()): Promise<{ date: string; status: string; requests: number }[]> {
     const query = `query($account: String!, $from: Time!, $to: Time!) {
         viewer { accounts(filter: { accountTag: $account }) {
             workersInvocationsAdaptive(limit: 10000, filter: { scriptName: "sakugaa", datetime_geq: $from, datetime_leq: $to }) {
@@ -265,7 +266,7 @@ async function outcomes(env: AnalyticsEnv, from: Date): Promise<{ date: string; 
     const res = await fetch('https://api.cloudflare.com/client/v4/graphql', {
         method: 'POST',
         headers: { Authorization: `Bearer ${env.CF_ANALYTICS_TOKEN}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query, variables: { account: env.CF_ACCOUNT_ID, from: from.toISOString(), to: new Date().toISOString() } }),
+        body: JSON.stringify({ query, variables: { account: env.CF_ACCOUNT_ID, from: from.toISOString(), to: to.toISOString() } }),
     });
     const data = await res.json() as {
         data?: { viewer: { accounts: { workersInvocationsAdaptive: { sum: { requests: number }; dimensions: { date: string; status: string } }[] }[] } };
@@ -283,14 +284,8 @@ const CUT = new Set(['exceededResources', 'exceededCpu', 'exceededMemory', 'load
 
 const DAY = 86_400;
 const HOUR = 3_600;
-/** Nom d'une tranche, en temps universel : « 2026-12-18 » ou « 2026-12-18T09 ». */
-const slotOf = (value: unknown, hourly: boolean) => String(value).replace(' ', 'T').slice(0, hourly ? 13 : 10);
-
-/** Les jours ou les heures de la période, du plus ancien au plus récent. */
-function slotsBack(count: number, hourly: boolean): string[] {
-    const size = (hourly ? HOUR : DAY) * 1000;
-    return Array.from({ length: count }, (_, i) => slotOf(new Date(Date.now() - (count - 1 - i) * size).toISOString(), hourly));
-}
+/** Premier jour compté en entier (19 décembre 2026, minuit à Paris) : avant, une comparaison serait fausse. */
+const COMPLETE_SINCE = 1_797_634_800;
 
 /** Date d'une réponse SQL (« 2026-12-18 09:15:00 », temps universel) en ISO. */
 const isoOf = (value: unknown) => `${String(value).replace(' ', 'T').slice(0, 19)}Z`;
@@ -314,12 +309,17 @@ async function settle<T>(task: Promise<T>, fallback: T, problems: string[], labe
 }
 
 export interface Share { name: string; count: number }
+/** La période d'avant, de même durée ; null tant qu'elle n'a pas été comptée en entier. « slots » : visiteurs par tranche, dans l'ordre de « daily ». */
+export interface Before extends Range { visitors: number; views: number; searches: number; visits: VisitStats | null; slots: number[] }
 /** Les champs en plus sont absents des anciens résumés. « small » : miniatures remplacées par celle de Sakugabooru. « first » et « last » : tranches, « active » : nombre de tranches où il est venu. */
 export interface Robot extends Share { pages?: number; distinct?: number; images?: number; small?: number; refused?: number; first?: string; last?: string; active?: number }
 
 export interface Stats {
-    /** Vrai sur 24 heures : « daily » contient alors des heures. */
+    /** Vrai sur une journée : « daily » contient alors des heures. */
     hourly: boolean;
+    /** Dates de la période ; absentes des anciens résumés, comme « before ». */
+    range?: Range;
+    before?: Before | null;
     configured: boolean;
     problems: string[];
     /** Mise en ligne de la version actuelle, en ISO ; vide si inconnue. */
@@ -395,6 +395,18 @@ function emptyList(rows: Row[], tidiedAt: number): Stats['empty'] {
     return [...list.values()].sort((a, b) => Number(b.last >= tidiedAt) - Number(a.last >= tidiedAt) || b.count - a.count).slice(0, MAX_LIST);
 }
 
+/** Visiteurs, pages et recherches de la période d'avant, pour comparer. */
+function beforeTotals(rows: Row[], hourly: boolean, count: number, since: number): Pick<Before, 'visitors' | 'views' | 'searches' | 'slots'> {
+    const size = hourly ? HOUR : DAY;
+    const people = Array.from({ length: count }, () => new Set<unknown>());
+    for (const row of rows) {
+        const start = Date.parse(`${slotOf(row.day, hourly)}${hourly ? ':00' : 'T00:00'}:00Z`) / 1000;
+        people[Math.round((start - since) / size)]?.add(row.visitor);
+    }
+    const sum = (list: Row[]) => list.reduce((total, row) => total + n(row.n), 0);
+    return { visitors: new Set(rows.map(row => row.visitor)).size, views: sum(rows), searches: sum(rows.filter(row => row.query)), slots: people.map(set => set.size) };
+}
+
 /** Ce que fait chaque robot : pages lues, images demandées, refus, et depuis quand. */
 function robotList(rows: Row[], pages: Row[], hourly: boolean): Robot[] {
     const list = new Map<string, Required<Robot> & { slots: Set<string> }>();
@@ -415,14 +427,12 @@ function robotList(rows: Row[], pages: Row[], hourly: boolean): Robot[] {
     return [...list.values()].sort((a, b) => b.count - a.count).slice(0, 20).map(({ slots: _, ...robot }) => robot);
 }
 
-/** Un seul jour demandé : les 24 dernières heures, heure par heure. */
-export async function collectStats(env: AnalyticsEnv, days: number): Promise<Stats> {
-    const hourly = days === 1;
+export async function collectStats(env: AnalyticsEnv, id: PeriodId): Promise<Stats> {
     const problems: string[] = [];
-    const nowSeconds = Math.floor(Date.now() / 1000);
-    // Sur 24 heures, on part d'une heure pile : la première colonne est complète.
-    const since = hourly ? (Math.floor(nowSeconds / HOUR) - 23) * HOUR : nowSeconds - days * DAY;
-    const period = `timestamp >= toDateTime(${since})`;
+    const { since, until, hourly, before, slots } = periodOf(id, Math.floor(Date.now() / 1000));
+    const during = (range: Range) => `timestamp >= toDateTime(${range.since}) AND timestamp < toDateTime(${range.until})`;
+    const period = during({ since, until });
+    const comparable = before.since >= COMPLETE_SINCE;
     const day = `toStartOfInterval(timestamp, INTERVAL '1' ${hourly ? 'HOUR' : 'DAY'})`;
     const quarter = `toStartOfInterval(timestamp, INTERVAL '15' MINUTE)`;
     const current = currentSince(env);
@@ -431,15 +441,15 @@ export async function collectStats(env: AnalyticsEnv, days: number): Promise<Sta
     const perView = (label: string, column: string) => q(label, `SELECT ${column} AS name, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'view' AND blob5 = '' AND ${column} != '' AND ${period} GROUP BY name ORDER BY n DESC LIMIT 10`);
     const db = env.DB!;
     const perDay = (table: string, column: string) => settle(
-        db.prepare(`SELECT strftime('${hourly ? '%Y-%m-%dT%H' : '%Y-%m-%d'}', ${column}, 'unixepoch') AS day, count(*) AS n FROM ${table} WHERE ${column} >= ? GROUP BY day`).bind(since).all<{ day: string; n: number }>().then(r => r.results),
+        db.prepare(`SELECT strftime('${hourly ? '%Y-%m-%dT%H' : '%Y-%m-%d'}', ${column}, 'unixepoch') AS day, count(*) AS n FROM ${table} WHERE ${column} >= ? AND ${column} < ? GROUP BY day`).bind(since, until).all<{ day: string; n: number }>().then(r => r.results),
         [], problems, table,
     );
 
-    const [requests, visitors, views, earlier, origins, events, empty, typed, referrers, countries, cities, devices, browsers, systems, languages, errors, notes, users, comments, totalFavorites, totalAccounts, cloud, members, visits, active, tidiedAt, robots, robotPages, made, networks, budget] = await Promise.all([
+    const [requests, visitors, views, earlier, origins, events, empty, typed, referrers, countries, cities, devices, browsers, systems, languages, errors, notes, users, comments, totalFavorites, totalAccounts, cloud, members, visits, visitsBefore, active, tidiedAt, robots, robotPages, made, networks, budget] = await Promise.all([
         q('requêtes', `SELECT ${day} AS day, blob5 AS bot, double1 >= 500 AS failed, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'req' AND ${period} GROUP BY day, bot, failed`),
         q('visiteurs', `SELECT ${day} AS day, blob6 AS visitor, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'view' AND blob5 = '' AND ${period} GROUP BY day, visitor LIMIT 50000`),
         q('pages', `SELECT blob2 AS path, blob8 AS title, blob3 AS query, blob6 AS visitor, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'view' AND blob5 = '' AND ${period} GROUP BY path, title, query, visitor ORDER BY n DESC LIMIT ${MAX_VIEWS}`),
-        q('période précédente', `SELECT blob2 AS path, blob3 AS query, blob6 AS visitor, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'view' AND blob5 = '' AND timestamp >= toDateTime(${since - (nowSeconds - since)}) AND timestamp < toDateTime(${since}) GROUP BY path, query, visitor ORDER BY n DESC LIMIT ${MAX_VIEWS}`),
+        comparable ? q('période précédente', `SELECT blob2 AS path, blob3 AS query, blob6 AS visitor, ${day} AS day, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'view' AND blob5 = '' AND ${during(before)} GROUP BY path, query, visitor, day ORDER BY n DESC LIMIT ${MAX_VIEWS}`) : Promise.resolve([]),
         q('comparaisons', `SELECT blob3 AS origin, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'event' AND blob1 = 'compare' AND blob5 = '' AND ${period} GROUP BY origin`),
         q('événements', `SELECT blob1 AS name, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'event' AND blob5 = '' AND ${period} GROUP BY name`),
         q('sans résultat', `SELECT blob3 AS query, toStartOfInterval(timestamp, INTERVAL '1' MINUTE) AS slot, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'event' AND blob1 = 'empty' AND blob5 = '' AND ${period} GROUP BY query, slot ORDER BY slot DESC LIMIT 5000`),
@@ -457,9 +467,10 @@ export async function collectStats(env: AnalyticsEnv, days: number): Promise<Sta
         perDay('comments', 'created_at'),
         settle(db.prepare('SELECT count(*) AS n FROM favorites').first<{ n: number }>().then(row => row?.n ?? 0), 0, problems, 'favoris'),
         settle(db.prepare('SELECT count(*) AS n FROM users').first<{ n: number }>().then(row => row?.n ?? 0), 0, problems, 'comptes'),
-        configured ? settle(outcomes(env, new Date(since * 1000)), null, problems, 'Cloudflare') : Promise.resolve(null),
+        configured ? settle(outcomes(env, new Date(since * 1000), new Date(until * 1000)), null, problems, 'Cloudflare') : Promise.resolve(null),
         settle(db.prepare('SELECT name, created_at AS createdAt FROM users ORDER BY created_at DESC LIMIT 20').all<Stats['members'][number]>().then(r => r.results), [], problems, 'pseudos'),
-        settle<VisitStats | null>(collectVisits(db, since), null, problems, 'visites'),
+        settle<VisitStats | null>(collectVisits(db, { since, until }), null, problems, 'visites'),
+        comparable ? settle<VisitStats | null>(collectVisits(db, before), null, problems, 'visites d\'avant') : null,
         settle(countActive(db), 0, problems, 'en ce moment'),
         settle(tidiedSince(db), 0, problems, 'recherches rangées'),
         q('robots', `SELECT blob5 AS bot, blob1 AS kind, double1 AS status, ${day} AS slot, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'req' AND blob5 != '' AND ${period} GROUP BY bot, kind, status, slot ORDER BY n DESC LIMIT 10000`),
@@ -470,8 +481,7 @@ export async function collectStats(env: AnalyticsEnv, days: number): Promise<Sta
         db.prepare('SELECT day, used FROM frame_budget ORDER BY day DESC LIMIT 7').all<{ day: string; used: number }>().then(r => r.results, () => []),
     ]);
 
-    const list = slotsBack(hourly ? 24 : days, hourly);
-    const daily = new Map(list.map(d => [d, { day: d, visitors: 0, views: 0, humans: 0, bots: 0, humanErrors: 0, botErrors: 0, cut: 0, accounts: 0, comments: 0 }]));
+    const daily = new Map(slots.map(d => [d, { day: d, visitors: 0, views: 0, humans: 0, bots: 0, humanErrors: 0, botErrors: 0, cut: 0, accounts: 0, comments: 0 }]));
     for (const row of requests) {
         if (row.bot === INTERNAL) continue;
         const entry = daily.get(slotOf(row.day, hourly));
@@ -533,6 +543,8 @@ export async function collectStats(env: AnalyticsEnv, days: number): Promise<Sta
 
     return {
         hourly,
+        range: { since, until },
+        before: comparable ? { ...before, visits: visitsBefore, ...beforeTotals(earlier, hourly, slots.length, before.since) } : null,
         configured,
         problems,
         deployedAt: env.VERSION?.timestamp ?? '',
@@ -611,7 +623,7 @@ export async function saveSnapshot(env: AnalyticsEnv): Promise<void> {
         settle(sql(env, `SELECT double1 AS status, blob2 AS path, blob3 AS note, blob5 AS bot, blob8 AS browser, blob9 AS version, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'req' AND (double1 >= 500 OR blob3 != '') AND ${period} GROUP BY status, path, note, bot, browser, version ORDER BY status DESC, n DESC LIMIT 25`), [], problems, 'incidents'),
         callers(env, period),
         settle(outcomes(env, new Date(Date.now() - HOUR * 1000)), [], problems, 'Cloudflare'),
-        at % HOUR === 0 ? settle<Stats | null>(collectStats(env, 1), null, problems, '24 heures') : null,
+        at % HOUR === 0 ? settle<Stats | null>(collectStats(env, 'last24'), null, problems, '24 heures') : null,
     ]);
     // Sans les pseudos : un compte supprimé doit disparaître tout de suite.
     if (day) day.members = [];

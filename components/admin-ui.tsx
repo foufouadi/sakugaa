@@ -49,18 +49,40 @@ export function TwoColumns({ children }: { children: ReactNode }) {
         </div>
     );
 }
+/** Titre d'un groupe de cartes. */
+export function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+    return (
+        <section className="space-y-3 pt-4 md:space-y-4 md:pt-6">
+            <div><h2 className="text-xl font-bold">{title}</h2>{hint && <p className="mt-0.5 text-sm text-muted-foreground">{hint}</p>}</div>
+            {children}
+        </section>
+    );
+}
 export const Tiles = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">{children}</div>;
 export const Nothing = ({ children }: { children: ReactNode }) => <p className="mt-3 text-sm text-muted-foreground">{children}</p>;
 
+/** « before » : le chiffre de la période d'avant, et son nom (« hier »). */
+export interface Versus { now: number; before: number; when: string; show?: (value: number) => string }
+function Change({ now, before, when, show = fmt }: Versus) {
+    const percent = before ? Math.round((now / before - 1) * 100) : null;
+    return (
+        <span className="mt-1.5 block text-[13px] leading-snug text-muted-foreground">
+            {percent !== null && <><strong className={percent > 0 ? 'text-emerald-400' : percent < 0 ? 'text-rose-400' : 'text-foreground'}>{percent > 0 ? '+' : percent < 0 ? '−' : ''}{fmt(Math.abs(percent))} %</strong> · </>}
+            {show(before)} {when}
+        </span>
+    );
+}
+
 /** Un chiffre. Avec « onOpen », il mène à la rubrique qui le détaille. */
-export function Tile({ label, value, note, bad, onOpen }: { label: string; value: string; note?: string | undefined; bad?: boolean; onOpen?: (() => void) | undefined }) {
+export function Tile({ label, value, note, versus, onOpen }: { label: string; value: string; note?: string | undefined; versus?: Versus | undefined; onOpen?: (() => void) | undefined }) {
     const content = (
         <>
             <span className="flex items-center justify-between gap-1 text-[13px] font-medium text-muted-foreground">
                 {label}{onOpen && <ChevronRight size={16} aria-hidden="true" className="-mr-1 shrink-0 opacity-60" />}
             </span>
-            <span className={`mt-1.5 block text-[26px] leading-8 font-bold tabular-nums ${bad ? 'text-rose-400' : 'text-foreground'}`}>{value}</span>
+            <span className="mt-1.5 block text-[26px] leading-8 font-bold tabular-nums text-foreground">{value}</span>
             {note && <span className="mt-1 block text-[13px] leading-snug text-muted-foreground">{note}</span>}
+            {versus && <Change {...versus} />}
         </>
     );
     const look = `${surface} flex flex-col justify-start p-4 text-left`;
@@ -80,7 +102,7 @@ export interface RankRow { key: string; label: string; value: number; note?: str
 const SHORT_LIST = 6;
 
 /** Classement, coupé aux premiers : le reste s'ouvre à la demande. */
-function Rank({ rows, empty }: { rows: RankRow[]; empty: string }) {
+function Rank({ rows, empty, onMore }: { rows: RankRow[]; empty: string; onMore?: (() => void) | undefined }) {
     const [all, setAll] = useState(false);
     const max = Math.max(1, ...rows.map(row => row.value));
     if (!rows.length) return <Nothing>{empty}</Nothing>;
@@ -88,7 +110,7 @@ function Rank({ rows, empty }: { rows: RankRow[]; empty: string }) {
     return (
         <>
             <ol className="mt-3 space-y-1">
-                {rows.slice(0, all ? undefined : SHORT_LIST).map(row => {
+                {rows.slice(0, all ? undefined : onMore ? 5 : SHORT_LIST).map(row => {
                     const content = (
                         <>
                             <span aria-hidden="true" className="absolute inset-y-0 left-0 rounded-lg bg-white/[0.06]" style={{ width: `${(row.value / max) * 100}%` }} />
@@ -102,13 +124,14 @@ function Rank({ rows, empty }: { rows: RankRow[]; empty: string }) {
                     return <li key={row.key}>{row.href ? <Link href={row.href} prefetch={false} className={`${look} hover:bg-white/[0.04]`}>{content}</Link> : <div className={look}>{content}</div>}</li>;
                 })}
             </ol>
-            {rows.length > SHORT_LIST && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className={`${button} mt-3 w-full`}>{all ? 'Réduire' : `Voir les ${fmt(rows.length)}`}</button>}
+            {onMore && <button type="button" onClick={onMore} className={`${button} mt-3 w-full`}>Tout voir</button>}
+            {!onMore && rows.length > SHORT_LIST && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className={`${button} mt-3 w-full`}>{all ? 'Réduire' : `Voir les ${fmt(rows.length)}`}</button>}
         </>
     );
 }
 
-export function Ranking({ title, hint, rows, empty = 'Pas encore de données.' }: { title: string; hint?: string; rows: RankRow[]; empty?: string }) {
-    return <Card title={title} hint={hint}><Rank rows={rows} empty={empty} /></Card>;
+export function Ranking({ title, hint, rows, empty = 'Pas encore de données.', onMore }: { title: string; hint?: string; rows: RankRow[]; empty?: string; onMore?: () => void }) {
+    return <Card title={title} hint={hint}><Rank rows={rows} empty={empty} onMore={onMore} /></Card>;
 }
 
 /** Choix entre quelques vues, comme dans les réglages d'iOS. */
@@ -117,7 +140,7 @@ export function Segments<T extends string | number>({ label, choices, value, onC
         <div role="group" aria-label={label} className="flex rounded-full border border-border bg-surface-muted p-0.5">
             {choices.map(choice => (
                 <button key={choice.id} type="button" aria-pressed={choice.id === value} onClick={() => onChange(choice.id)}
-                    className={`min-h-10 min-w-0 flex-1 truncate rounded-full px-2 text-sm font-medium transition-colors md:min-h-8 touch-manipulation ${choice.id === value ? 'bg-[#3A3A46] text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+                    className={`min-h-10 min-w-0 flex-auto truncate rounded-full px-2 text-sm font-medium transition-colors md:min-h-8 touch-manipulation ${choice.id === value ? 'bg-[#3A3A46] text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
                     {choice.label}
                 </button>
             ))}
@@ -156,12 +179,12 @@ function niceStep(max: number): number {
 }
 const compact = (value: number) => value >= 10_000 ? `${Math.round(value / 1000)}k` : fmt(value);
 
-/** Colonnes par heure ou par jour. On glisse le doigt ou la souris dessus : le détail s'affiche au-dessus, jamais sous le doigt. */
-export function Chart({ data, series, title }: { data: Stats['daily']; series: Series[]; title: string }) {
+/** « ghost » : la période d'avant, un trait par colonne. Colonnes par heure ou par jour. On glisse le doigt ou la souris dessus : le détail s'affiche au-dessus, jamais sous le doigt. */
+export function Chart({ data, series, title, ghost }: { data: Stats['daily']; series: Series[]; title: string; ghost?: { values: number[]; label: string } | undefined }) {
     const [at, setAt] = useState<number | null>(null);
     const totals = data.map(row => series.reduce((sum, { key }) => sum + row[key], 0));
     if (!totals.some(Boolean)) return null;
-    const max = Math.max(...totals);
+    const max = Math.max(...totals, ...(ghost?.values ?? []));
     const step = niceStep(max);
     const ceiling = Math.ceil(max / step) * step;
     const ticks = Array.from({ length: Math.round(ceiling / step) + 1 }, (_, i) => i * step);
@@ -181,6 +204,11 @@ export function Chart({ data, series, title }: { data: Stats['daily']; series: S
                         {label}{row && <strong className="tabular-nums text-foreground">{fmt(row[key])}</strong>}
                     </span>
                 ))}
+                {ghost && (
+                    <span className="inline-flex items-center gap-1.5">
+                        <span aria-hidden="true" className="h-0.5 w-3 bg-white/60" />{ghost.label}{at !== null && <strong className="tabular-nums text-foreground">{fmt(ghost.values[at] ?? 0)}</strong>}
+                    </span>
+                )}
                 {!row && series.length === 1 && <span>Touche ou survole une colonne</span>}
             </div>
             <div className="mt-4 flex gap-2 text-[11px] tabular-nums text-muted-foreground" role="img" aria-label={`${title}, au plus ${fmt(max)}`}>
@@ -192,8 +220,9 @@ export function Chart({ data, series, title }: { data: Stats['daily']; series: S
                         {ticks.map(tick => <span key={tick} aria-hidden="true" className="absolute inset-x-0 h-px bg-[#2a2a33]" style={{ bottom: `${(tick / ceiling) * 100}%` }} />)}
                         <div className="relative flex h-full">
                             {data.map((item, i) => (
-                                <div key={item.day} className={`flex h-full min-w-0 flex-1 flex-col-reverse items-center gap-0.5 ${i === at ? 'bg-white/[0.07]' : ''}`}>
+                                <div key={item.day} className={`relative flex h-full min-w-0 flex-1 flex-col-reverse items-center gap-0.5 ${i === at ? 'bg-white/[0.07]' : ''}`}>
                                     {series.map(({ key, color }) => item[key] > 0 && <span key={key} className="w-3/5 max-w-6 min-h-0.5 last:rounded-t" style={{ height: `${(item[key] / ceiling) * 100}%`, background: color }} />)}
+                                    {Boolean(ghost?.values[i]) && <span className="absolute left-1/2 h-0.5 w-4/5 max-w-8 -translate-x-1/2 bg-white/60" style={{ bottom: `${(ghost!.values[i]! / ceiling) * 100}%` }} />}
                                 </div>
                             ))}
                         </div>

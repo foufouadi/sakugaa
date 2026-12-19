@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight, CircleAlert, CircleCheck, CircleHelp } from "lucide-react";
-import { Card, Chart, fmt, Fold, HUMAN, moment, Nothing, plural, Ranking, ROBOT, share, slotLabel, Tile, Tiles, TwoColumns } from "@/components/admin-ui";
+import { Card, Chart, fmt, Fold, HUMAN, moment, Nothing, plural, Ranking, ROBOT, Section, share, slotLabel, TwoColumns } from "@/components/admin-ui";
 import type { Robot, Stats } from "@/server/analytics";
 
 /** Nom lisible des résultats Cloudflare. */
@@ -59,29 +59,27 @@ export function problemsOf(stats: Stats) {
     ];
 }
 
-/** L'état du site en une ligne ; le détail des problèmes dessous, s'il y en a. */
+/** L'état du site en une phrase ; le détail des problèmes dessous, s'il y en a. */
 export function AdminHealth({ stats, onOpen }: { stats: Stats; onOpen?: () => void }) {
     const problems = problemsOf(stats);
+    const errors = stats.totals.humanErrors;
     const unknown = !stats.configured || stats.outcomes === null || stats.problems.length > 0;
-    const [Icon, tone, color] = problems.length ? [CircleAlert, 'border-rose-400/40 bg-rose-500/10', 'text-rose-400'] as const
-        : unknown ? [CircleHelp, 'border-border bg-card', 'text-muted-foreground'] as const
-            : [CircleCheck, 'border-emerald-400/30 bg-emerald-500/10', 'text-emerald-400'] as const;
+    const [Icon, color] = problems.length ? [CircleAlert, 'text-rose-400'] as const : unknown ? [CircleHelp, 'text-muted-foreground'] as const : [CircleCheck, 'text-emerald-400'] as const;
+    const text = problems.length ? `${plural(problems.length, 'problème')} en ce moment` : unknown ? 'Une partie des chiffres manque'
+        : errors ? `${plural(errors, 'erreur')} chez les visiteurs sur cette période, rien en ce moment.` : 'Le site marche, aucun visiteur n\'a eu d\'erreur.';
     const content = (
         <span className="flex items-start gap-3">
-            <Icon size={22} aria-hidden="true" className={`mt-px shrink-0 ${color}`} />
+            <Icon size={20} aria-hidden="true" className={`shrink-0 ${color}`} />
             <span className="min-w-0 flex-1">
-                <span className="block text-base font-bold text-foreground">{problems.length ? `${plural(problems.length, 'problème')} en cours` : unknown ? 'État inconnu : des données manquent' : 'Tout va bien'}</span>
-                <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
-                    {stats.deployedAt ? `Depuis la mise en ligne du ${moment.format(new Date(stats.deployedAt))}, sur 6 heures au plus` : 'Sur 6 heures au plus'}
-                </span>
+                <span className={`block text-sm text-foreground ${problems.length ? 'font-bold' : 'font-medium'}`}>{text}</span>
                 {problems.slice(0, 8).map(item => (
                     <span key={item.key} className="mt-3 block text-sm [overflow-wrap:anywhere]"><span className="font-medium text-foreground">{item.text}</span><span className="block text-muted-foreground">{item.reason}</span></span>
                 ))}
             </span>
-            {onOpen && <ChevronRight size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-muted-foreground" />}
+            {onOpen && <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-muted-foreground" />}
         </span>
     );
-    const look = `block w-full rounded-2xl border p-4 text-left md:p-5 ${tone}`;
+    const look = `block w-full rounded-2xl border px-4 py-3 text-left ${problems.length ? 'border-rose-400/40 bg-rose-500/10' : 'border-border bg-card'}`;
     return onOpen ? <button type="button" onClick={onOpen} className={`${look} btn-smooth touch-manipulation`}>{content}</button> : <section className={look}>{content}</section>;
 }
 
@@ -112,7 +110,6 @@ function Notes({ rows }: { rows: NoteRow[] }) {
                     <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
                         Dont {fmt(row.humans)} chez les humains · dernière fois {moment.format(new Date(row.last))}{row.path && !row.path.startsWith('/api/') && ` · ${row.path}`}
                     </p>
-                    <code className="mt-1 block text-xs text-muted-foreground [overflow-wrap:anywhere]">{row.note}</code>
                     {videoOf(row.path) && <a href={videoOf(row.path)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-foreground underline md:min-h-8">Voir la vidéo</a>}
                 </li>
             ))}
@@ -149,45 +146,49 @@ export function AdminTech({ stats }: { stats: Stats }) {
             {stats.problems.length > 0 && (
                 <Card title="Données illisibles"><ul className="mt-2 space-y-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">{stats.problems.map(item => <li key={item}>{item}</li>)}</ul></Card>
             )}
-            <Tiles>
-                <Tile label="Erreurs, humains" value={fmt(t.humanErrors)} note={`${fmt(errors.reduce((sum, row) => sum + row.recent, 0))} en cours`} bad={errors.length > 0} />
-                <Tile label="Erreurs, robots" value={fmt(t.botErrors)} />
-                <Tile label="Requêtes, robots" value={fmt(t.botRequests)} note={`${share(t.botRequests, t.humanRequests + t.botRequests)} du total`} />
-                <Tile label="Requêtes, humains" value={fmt(t.humanRequests)} note="Robots déguisés compris" />
-            </Tiles>
-            <TwoColumns>
-                <Card title="Erreurs du serveur">
-                    {errors.length ? <Errors rows={errors} /> : <Nothing>Aucune erreur en cours.</Nothing>}
-                    {oldErrors.length > 0 && <Fold title={`Anciennes, plus revues (${oldErrors.length})`}><Errors rows={oldErrors} /></Fold>}
-                </Card>
-                <Card title="Miniatures et autres incidents" hint="Sans gravité : la page marche, et une miniature ratée garde l'image de Sakugabooru.">
-                    {notes.length ? <Notes rows={notes} /> : <Nothing>Rien en ce moment.</Nothing>}
-                    {oldNotes.length > 0 && <Fold title={`Anciens, plus revus (${oldNotes.length})`}><Notes rows={oldNotes} /></Fold>}
-                </Card>
-                <Chart title={`Requêtes par ${unit}`} data={stats.daily} series={[{ key: 'humans', label: 'Humains', color: HUMAN }, { key: 'bots', label: 'Robots', color: ROBOT }]} />
-                <Chart title={`Erreurs par ${unit}`} data={stats.daily} series={[{ key: 'humanErrors', label: 'Humains', color: HUMAN }, { key: 'botErrors', label: 'Robots', color: ROBOT }]} />
-                <Chart title={`Requêtes coupées par ${unit}`} data={stats.daily} series={[{ key: 'cut', label: 'Coupées', color: HUMAN }]} />
-                <Card title="Vu par Cloudflare" hint="Y compris ce que le site ne voit pas lui-même : requêtes coupées, plantages.">
-                    {stats.outcomes === null && <Nothing>Indisponible.</Nothing>}
-                    <ul className="mt-3 divide-y divide-border text-sm">
-                        {stats.outcomes?.map(row => {
-                            const known = OUTCOMES[row.status];
-                            const abnormal = known?.normal === false;
-                            return (
-                                <li key={row.status} className="flex justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-                                    <span className={!abnormal ? 'text-foreground' : row.recent >= MIN_CUTS ? 'text-rose-400' : 'text-muted-foreground'}>{known?.label ?? row.status}{abnormal && row.recent < MIN_CUTS && ' · ancien'}</span>
-                                    <span className="shrink-0 font-semibold tabular-nums">{fmt(row.requests)}</span>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                </Card>
-                <Ranking title="Robots les plus actifs" hint="Nombre de requêtes" empty="Aucun robot." rows={stats.bots.map(row => ({ key: row.name, label: row.name, value: row.count, note: habits(row, unit) }))} />
-                <Ranking title="Miniatures fabriquées, par demandeur" hint={budgetText(stats)} empty="Rien de noté sur cette période."
-                    rows={(stats.made ?? []).map(row => ({ key: row.name, label: MAKERS[row.name] ?? row.name, value: row.count }))} />
-                <Ranking title="Robots cachés ?" hint="Requêtes sans robot annoncé, par réseau. Un opérateur comme Orange ou Comcast, ce sont des gens ; un hébergeur comme Amazon ou Google Cloud, souvent un robot."
-                    rows={(stats.networks ?? []).map(row => ({ key: row.name, label: row.name, value: row.count }))} />
-            </TwoColumns>
+            <Section title="Erreurs" hint={stats.deployedAt ? `« Ancienne » : pas revue depuis la mise à jour du site, le ${moment.format(new Date(stats.deployedAt))}, ou depuis 6 heures.` : ''}>
+                <TwoColumns>
+                    <Card title="Erreurs du serveur" hint={`${fmt(t.humanErrors)} chez les humains, ${fmt(t.botErrors)} chez les robots`}>
+                        {errors.length ? <Errors rows={errors} /> : <Nothing>Aucune erreur en cours.</Nothing>}
+                        {oldErrors.length > 0 && <Fold title={`Anciennes (${oldErrors.length})`}><Errors rows={oldErrors} /></Fold>}
+                    </Card>
+                    <Card title="Petits incidents" hint="Sans gravité : la page marche, et une miniature ratée garde l'image de Sakugabooru.">
+                        {notes.length ? <Notes rows={notes} /> : <Nothing>Rien en ce moment.</Nothing>}
+                        {oldNotes.length > 0 && <Fold title={`Anciens (${oldNotes.length})`}><Notes rows={oldNotes} /></Fold>}
+                    </Card>
+                    <Chart title={`Erreurs par ${unit}`} data={stats.daily} series={[{ key: 'humanErrors', label: 'Humains', color: HUMAN }, { key: 'botErrors', label: 'Robots', color: ROBOT }]} />
+                </TwoColumns>
+            </Section>
+            <Section title="Robots et miniatures" hint={`Les robots font ${share(t.botRequests, t.humanRequests + t.botRequests)} des ${fmt(t.humanRequests + t.botRequests)} requêtes. Une page ouverte en fait plusieurs.`}>
+                <TwoColumns>
+                    <Chart title={`Requêtes par ${unit}`} data={stats.daily} series={[{ key: 'humans', label: 'Humains', color: HUMAN }, { key: 'bots', label: 'Robots', color: ROBOT }]} />
+                    <Ranking title="Miniatures fabriquées, par demandeur" hint={budgetText(stats)} empty="Rien de noté sur cette période."
+                        rows={(stats.made ?? []).map(row => ({ key: row.name, label: MAKERS[row.name] ?? row.name, value: row.count }))} />
+                    <Ranking title="Robots les plus actifs" hint="Nombre de requêtes" empty="Aucun robot." rows={stats.bots.map(row => ({ key: row.name, label: row.name, value: row.count, note: habits(row, unit) }))} />
+                    <Ranking title="Robots cachés ?" hint="Requêtes sans robot annoncé, par réseau. Un opérateur comme Orange ou Comcast, ce sont des gens ; un hébergeur comme Amazon ou Google Cloud, souvent un robot."
+                        rows={(stats.networks ?? []).map(row => ({ key: row.name, label: row.name, value: row.count }))} />
+                </TwoColumns>
+            </Section>
+            <Section title="Vu par Cloudflare" hint="Y compris ce que le site ne voit pas lui-même : requêtes coupées, plantages.">
+                <TwoColumns>
+                    <Card title="Ce que sont devenues les requêtes">
+                        {stats.outcomes === null && <Nothing>Indisponible.</Nothing>}
+                        <ul className="mt-3 divide-y divide-border text-sm">
+                            {stats.outcomes?.map(row => {
+                                const known = OUTCOMES[row.status];
+                                const abnormal = known?.normal === false;
+                                return (
+                                    <li key={row.status} className="flex justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                                        <span className={!abnormal ? 'text-foreground' : row.recent >= MIN_CUTS ? 'text-rose-400' : 'text-muted-foreground'}>{known?.label ?? row.status}{abnormal && row.recent < MIN_CUTS && ' · ancien'}</span>
+                                        <span className="shrink-0 font-semibold tabular-nums">{fmt(row.requests)}</span>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </Card>
+                    <Chart title={`Requêtes coupées par ${unit}`} data={stats.daily} series={[{ key: 'cut', label: 'Coupées', color: HUMAN }]} />
+                </TwoColumns>
+            </Section>
         </>
     );
 }

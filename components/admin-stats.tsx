@@ -6,8 +6,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AdminEmpty, useEmptySearches } from "@/components/admin-empty";
 import { AdminMatches } from "@/components/admin-matches";
 import { AdminHealth, AdminTech, problemsOf } from "@/components/admin-tech";
-import { button, Card, Chart, Facts, fmt, HUMAN, moment, Nothing, plural, Ranking, Rankings, Segments, share, Tile, Tiles, TwoColumns, words, type RankRow } from "@/components/admin-ui";
-import { AdminVisits, VisitTiles } from "@/components/admin-visits";
+import { button, Card, Chart, duration, Facts, fmt, HUMAN, moment, Nothing, plural, Ranking, Rankings, Section, Segments, share, Tile, Tiles, TwoColumns, words, type RankRow, type Versus } from "@/components/admin-ui";
+import { PlaceTimes, VisitActions, VisitDurations, VisitGroups } from "@/components/admin-visits";
 import { GoogleButton } from "@/components/google-button";
 import { api, errorCode, useAccount } from "@/lib/account";
 import type { Share, Stats } from "@/server/analytics";
@@ -21,8 +21,26 @@ const regions = new Intl.DisplayNames('fr', { type: 'region', fallback: 'code' }
 /** « T1 » (Tor) et les valeurs vides ne sont pas des pays. */
 const country = (code: string) => /^[A-Z]{2}$/.test(code) ? regions.of(code) ?? code : code;
 
-type Days = 1 | 7 | 30;
-const PERIODS: { id: Days; label: string }[] = [{ id: 1, label: '24 h' }, { id: 7, label: '7 jours' }, { id: 30, label: '30 jours' }];
+type Days = 'today' | 'yesterday' | '7' | '30';
+/** « when » et « short » : le nom de la période d'avant, celle à laquelle on compare. */
+const PERIODS: { id: Days; label: string; when: string; short: string }[] = [
+    { id: 'today', label: 'Aujourd\'hui', when: 'hier', short: 'Hier' }, { id: 'yesterday', label: 'Hier', when: 'la veille', short: 'La veille' },
+    { id: '7', label: '7 jours', when: 'avant', short: '7 jours avant' }, { id: '30', label: '30 jours', when: 'avant', short: '30 jours avant' },
+];
+const beforeOf = (days: Days) => PERIODS.find(({ id }) => id === days)!;
+const dayName = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+const timeOnly = new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', minute: '2-digit' });
+
+/** « Samedi 19 décembre, de minuit à 23 h 47. Comparé à hier à la même heure. » */
+function periodText(stats: Stats, days: Days): string {
+    if (!stats.range) return '';
+    const from = dayName.format(new Date(stats.range.since * 1000));
+    const text = days === 'today' ? `${from}, de minuit à ${timeOnly.format(new Date(stats.range.until * 1000)).replace(':', ' h ')}`
+        : days === 'yesterday' ? `${from}, toute la journée` : `du ${from} à maintenant`;
+    const versus = !stats.before ? 'Pas encore de comparaison, la période d\'avant n\'a pas été comptée en entier.'
+        : days === 'today' ? 'Comparé à hier à la même heure.' : days === 'yesterday' ? 'Comparé à la veille.' : `Comparé aux ${days} jours d'avant.`;
+    return `${text[0]!.toUpperCase()}${text.slice(1)}. ${versus}`;
+}
 
 type Tab = 'apercu' | 'visiteurs' | 'contenu' | 'recherche' | 'technique';
 const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
@@ -38,8 +56,10 @@ const STALE_MS = 5 * 60_000;
 const pageRows = (rows: PageCount[] = []): RankRow[] => rows.map(row => ({ key: row.path + row.title, href: row.path, label: row.path === '/' ? 'Accueil' : row.title || row.path, value: row.visits }));
 const shareRows = (rows: Share[] = []): RankRow[] => rows.map(row => ({ key: row.name, label: row.name, value: row.count }));
 const queryRows = (rows: { query: string; count: number }[] = []): RankRow[] => rows.map(row => ({ key: row.query, label: words(row.query), value: row.count }));
+/** Les recherches ont toutes la même adresse que la liste des clips. */
+const NAMES: Record<string, string> = { '/': 'Accueil', '/animations': 'Clips et recherches' };
 const watched = (row: { path: string; title: string; views: number; people?: number }): RankRow =>
-    ({ key: row.path + row.title, href: row.path, label: row.path === '/' ? 'Accueil' : row.title || row.path, value: row.people ?? row.views, ...(row.people && { note: plural(row.views, 'vue') }) });
+    ({ key: row.path + row.title, href: row.path, label: NAMES[row.path] ?? (row.title || row.path), value: row.people ?? row.views, ...(row.people && { note: plural(row.views, 'vue') }) });
 
 export function AdminStats() {
     const account = useAccount();
@@ -49,12 +69,12 @@ export function AdminStats() {
 
 /** Les chiffres d'une période, gardés quand on en change ; relus au retour sur la page. */
 function useStats() {
-    const [request, setRequest] = useState<{ days: Days; id: number }>({ days: 1, id: 0 });
+    const [request, setRequest] = useState<{ days: Days; id: number }>({ days: 'today', id: 0 });
     const [answers, setAnswers] = useState<Partial<Record<Days, { stats: Stats; at: number }>>>({});
     const [done, setDone] = useState({ id: -1, problem: '' });
     useEffect(() => {
         let live = true;
-        api<Stats>(`admin/stats?days=${request.days}`).then(stats => {
+        api<Stats>(`admin/stats?period=${request.days}`).then(stats => {
             if (!live) return;
             setAnswers(known => ({ ...known, [request.days]: { stats, at: Date.now() } }));
             setDone({ id: request.id, problem: '' });
@@ -137,7 +157,7 @@ function Dashboard() {
                     ))}
                 </nav>
                 <div className="flex flex-1 items-center gap-2 lg:flex-none">
-                    <div className="flex-1 lg:w-60"><Segments label="Période" choices={PERIODS} value={days} onChange={show} /></div>
+                    <div className="flex-1 lg:w-96"><Segments label="Période" choices={PERIODS} value={days} onChange={show} /></div>
                     <button type="button" onClick={refresh} disabled={loading} aria-label="Actualiser" title={at ? `Lu le ${moment.format(new Date(at))}` : 'Actualiser'}
                         className="btn-smooth flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-surface-muted text-foreground hover:border-white/30 md:h-9 md:w-9 touch-manipulation">
                         <RotateCw size={17} aria-hidden="true" className={loading ? 'animate-spin motion-reduce:animate-none' : ''} />
@@ -154,15 +174,16 @@ function Dashboard() {
             {!stats && !problem && <Waiting />}
             {stats && (
                 <div aria-busy={loading} className={`mt-2 space-y-3 transition-opacity md:space-y-4 ${loading ? 'opacity-60' : ''}`}>
+                    <p className="text-sm text-muted-foreground">{periodText(stats, days)}</p>
                     {!stats.configured && (
                         <Card hint="Les statistiques de visite ne sont pas encore lisibles : il manque le jeton Cloudflare CF_ANALYTICS_TOKEN. Seuls les comptes, commentaires et favoris s'affichent." />
                     )}
-                    {tab === 'apercu' && <Overview stats={stats} open={open} todo={[
+                    {tab === 'apercu' && <Overview stats={stats} days={days} open={open} todo={[
                         { key: 'matches', text: plural(toMatch, 'comparaison à vérifier', 'comparaisons à vérifier'), count: toMatch, go: () => open('contenu') },
                         { key: 'empty', text: plural(toRead, 'recherche sans résultat', 'recherches sans résultat'), count: toRead, go: () => open('recherche') },
                         { key: 'reports', text: plural(reports, 'commentaire signalé', 'commentaires signalés'), count: reports, href: '/account' },
                     ]} />}
-                    {tab === 'visiteurs' && <Visitors stats={stats} />}
+                    {tab === 'visiteurs' && <Visitors stats={stats} days={days} />}
                     {tab === 'contenu' && <Content stats={stats} matches={<AdminMatches overview={matches} failed={failed} onDone={checked} />} />}
                     {tab === 'recherche' && <Searches stats={stats} empty={<AdminEmpty searches={searches} />} />}
                     {tab === 'technique' && <AdminTech stats={stats} />}
@@ -208,48 +229,56 @@ function Waiting() {
 
 interface Todo { key: string; text: string; count: number; go?: () => void; href?: string }
 
-function Overview({ stats, open, todo }: { stats: Stats; open: (tab: Tab) => void; todo: Todo[] }) {
-    const t = stats.totals;
+/** Les mêmes quatre chiffres en haut de l'aperçu et des visiteurs. */
+function MainTiles({ stats, days, open }: { stats: Stats; days: Days; open?: (tab: Tab) => void }) {
+    const t = stats.totals, v = stats.visits, b = stats.before;
+    const versus = (now: number | null | undefined, before: number | null | undefined, show?: Versus['show']): Versus | undefined =>
+        typeof now === 'number' && typeof before === 'number' ? { now, before, when: beforeOf(days).when, ...(show && { show }) } : undefined;
+    const go = (tab: Tab) => open && (() => open(tab));
+    return (
+        <Tiles>
+            <Tile label="Visiteurs" value={fmt(t.visitors)} note={stats.hourly ? 'Personnes différentes, sans toi' : 'Comptés chaque jour, puis additionnés'} versus={versus(t.visitors, b?.visitors)} onOpen={go('visiteurs')} />
+            <Tile label="Pages vues" value={fmt(t.views)} note={v?.total ? `${v.averagePages.toLocaleString('fr-FR')} par visite en moyenne` : undefined} versus={versus(t.views, b?.views)} onOpen={go('contenu')} />
+            <Tile label="Durée d'une visite" value={duration(v?.medianSeconds ?? null)} note="La moitié reste plus longtemps" versus={versus(v?.medianSeconds, b?.visits?.medianSeconds, duration)} onOpen={go('visiteurs')} />
+            <Tile label="Recherches" value={fmt(v?.searches.total ?? 0)} note={v?.searches.total ? `${share(v.searches.opened, v.searches.total)} mènent à un clip` : undefined} versus={versus(v?.searches.total, b?.visits?.searches.total)} onOpen={go('recherche')} />
+        </Tiles>
+    );
+}
+
+const sourceRows = (stats: Stats): RankRow[] => stats.referrers.map(row => ({ key: row.host, label: SOURCES[row.host] ?? row.host, value: row.count }));
+const searchRows = (stats: Stats): RankRow[] => stats.searches.map(row => ({ key: row.query, label: words(row.query), value: row.people ?? row.count, ...(row.people && { note: plural(row.count, 'page vue', 'pages vues') }) }));
+
+function Overview({ stats, days, open, todo }: { stats: Stats; days: Days; open: (tab: Tab) => void; todo: Todo[] }) {
     const waiting = todo.filter(({ count }) => count > 0);
     const row = "flex min-h-12 w-full items-center justify-between gap-3 text-left text-sm font-medium text-foreground touch-manipulation";
     const arrow = <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />;
     return (
         <>
             <AdminHealth stats={stats} onOpen={() => open('technique')} />
-            {waiting.length > 0 && (
-                <Card title="À regarder">
-                    <ul className="-mb-2 mt-1 divide-y divide-border">
-                        {waiting.map(({ key, text, go, href }) => (
-                            <li key={key}>{href ? <Link href={href} className={row}>{text}{arrow}</Link> : <button type="button" onClick={go} className={row}>{text}{arrow}</button>}</li>
-                        ))}
-                    </ul>
-                </Card>
-            )}
-            <Tiles>
-                <Tile label="Visiteurs" value={fmt(t.visitors)} note={stats.hourly ? 'Sans toi' : 'Par jour, additionnés'} onOpen={() => open('visiteurs')} />
-                <Tile label="Pages vues" value={fmt(t.views)} note="Humains, sans toi" onOpen={() => open('contenu')} />
-                <Tile label="Recherches" value={fmt(t.searches)} note={`${fmt(t.emptySearches)} sans résultat`} onOpen={() => open('recherche')} />
-                <Tile label="Comparaisons" value={fmt(t.compares)} note="Ouvertes" onOpen={() => open('contenu')} />
-            </Tiles>
-            {stats.visits && stats.visits.total > 0 && (
-                <>
-                    <h2 className="pt-3 text-lg font-bold">Est-ce que le site plaît ?</h2>
-                    <VisitTiles visits={stats.visits} onOpen={() => open('visiteurs')} />
-                </>
-            )}
+            <MainTiles stats={stats} days={days} open={open} />
+            <VisitorChart stats={stats} days={days} />
             <TwoColumns>
-                <VisitorChart stats={stats} />
-                <Card title="Comptes et messages">
-                    <Facts rows={[['Comptes créés', `${fmt(t.accounts)} (${fmt(t.totalAccounts)} en tout)`], ['Commentaires', fmt(t.comments)], ['Favoris ajoutés', `${fmt(t.favorites)} (${fmt(t.totalFavorites)} gardés sur les comptes)`], ['Messages de contact', fmt(t.contacts)]]} />
-                </Card>
-                <Rising stats={stats} />
+                {stats.visits && stats.visits.total > 0 && <VisitGroups visits={stats.visits} />}
+                <Ranking title="D'où ils viennent" hint="Nombre d'arrivées sur le site" rows={sourceRows(stats)} onMore={() => open('visiteurs')} />
+                <Ranking title="Ce qu'ils cherchent" hint="Nombre de personnes" empty="Pas encore de recherche." rows={searchRows(stats)} onMore={() => open('recherche')} />
+                <Ranking title="Ce qu'ils regardent" hint="Clips, par nombre de personnes" rows={(stats.clips ?? []).map(watched)} onMore={() => open('contenu')} />
+                {waiting.length > 0 && (
+                    <Card title="À faire">
+                        <ul className="-mb-2 mt-1 divide-y divide-border">
+                            {waiting.map(({ key, text, go, href }) => (
+                                <li key={key}>{href ? <Link href={href} className={row}>{text}{arrow}</Link> : <button type="button" onClick={go} className={row}>{text}{arrow}</button>}</li>
+                            ))}
+                        </ul>
+                    </Card>
+                )}
             </TwoColumns>
         </>
     );
 }
 
-const VisitorChart = ({ stats }: { stats: Stats }) =>
-    <Chart title={`Visiteurs par ${stats.hourly ? 'heure' : 'jour'}`} data={stats.daily} series={[{ key: 'visitors', label: 'Visiteurs', color: HUMAN }]} />;
+const VisitorChart = ({ stats, days }: { stats: Stats; days: Days }) =>
+    <Chart title={`Visiteurs par ${stats.hourly ? 'heure' : 'jour'}`} data={stats.daily} series={[{ key: 'visitors', label: 'Visiteurs', color: HUMAN }]}
+        ghost={stats.before ? { values: stats.before.slots, label: beforeOf(days).short } : undefined} />;
 
 function Rising({ stats }: { stats: Stats }) {
     return (
@@ -258,57 +287,81 @@ function Rising({ stats }: { stats: Stats }) {
     );
 }
 
-function Visitors({ stats }: { stats: Stats }) {
+function Visitors({ stats, days }: { stats: Stats; days: Days }) {
     const visits = stats.visits?.total ? stats.visits : null;
+    const t = stats.totals;
     return (
         <>
-            {visits && <VisitTiles visits={visits} />}
-            <TwoColumns>
-                <VisitorChart stats={stats} />
-                <Ranking title="D'où ils viennent" hint="Arrivées sur le site" rows={stats.referrers.map(row => ({ key: row.host, label: SOURCES[row.host] ?? row.host, value: row.count }))} />
-                {visits && <AdminVisits visits={visits} />}
-                <Rankings title="Début et fin des visites" lists={[{ label: 'Première page', rows: pageRows(visits?.landings) }, { label: 'Dernière page', rows: pageRows(visits?.endings) }]} />
-                <Rankings title="Où ils sont" hint="Pages vues" lists={[
-                    { label: 'Pays', rows: stats.countries.map(row => ({ key: row.country, label: country(row.country), value: row.count })) },
-                    { label: 'Villes', rows: stats.cities.map(row => ({ key: `${row.city}|${row.country}`, label: row.city, value: row.count, ...(row.country && { note: country(row.country) }) })) },
-                    { label: 'Langues', rows: shareRows(stats.languages).map(row => ({ ...row, label: languages.of(row.key) ?? row.key })) },
-                ]} />
-                <Rankings title="Avec quoi" hint="Pages vues" lists={[
-                    { label: 'Appareils', rows: stats.devices.map(row => ({ key: row.device, label: DEVICES[row.device] ?? row.device, value: row.count })) },
-                    { label: 'Navigateurs', rows: shareRows(stats.browsers) },
-                    { label: 'Systèmes', rows: shareRows(stats.systems) },
-                ]} />
-                <Card title="Derniers comptes créés">
-                    {!stats.members.length && <Nothing>Aucun compte.</Nothing>}
-                    <ul className="mt-3 divide-y divide-border text-sm empty:hidden">
-                        {stats.members.map(row => (
-                            <li key={`${row.name}${row.createdAt}`} className="flex justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-                                <span className={`min-w-0 truncate ${row.name ? 'text-foreground' : 'text-muted-foreground'}`}>{row.name ?? 'Pseudo pas encore choisi'}</span>
-                                <span className="shrink-0 tabular-nums text-muted-foreground">{moment.format(new Date(row.createdAt * 1000))}</span>
-                            </li>
-                        ))}
-                    </ul>
-                </Card>
-            </TwoColumns>
+            <MainTiles stats={stats} days={days} />
+            <VisitorChart stats={stats} days={days} />
+            {visits && (
+                <Section title="Leurs visites">
+                    <TwoColumns>
+                        <VisitGroups visits={visits} />
+                        <VisitDurations visits={visits} />
+                        <VisitActions visits={visits} />
+                        <Rankings title="Début et fin des visites" hint="Nombre de visites" lists={[{ label: 'Première page', rows: pageRows(visits.landings) }, { label: 'Dernière page', rows: pageRows(visits.endings) }]} />
+                    </TwoColumns>
+                </Section>
+            )}
+            <Section title="Qui ils sont">
+                <TwoColumns>
+                    <Ranking title="D'où ils viennent" hint="Nombre d'arrivées sur le site" rows={sourceRows(stats)} />
+                    <Rankings title="Où ils habitent" hint="Pages vues" lists={[
+                        { label: 'Pays', rows: stats.countries.map(row => ({ key: row.country, label: country(row.country), value: row.count })) },
+                        { label: 'Villes', rows: stats.cities.map(row => ({ key: `${row.city}|${row.country}`, label: row.city, value: row.count, ...(row.country && { note: country(row.country) }) })) },
+                        { label: 'Langues', rows: shareRows(stats.languages).map(row => ({ ...row, label: languages.of(row.key) ?? row.key })) },
+                    ]} />
+                    <Rankings title="Leur matériel" hint="Pages vues" lists={[
+                        { label: 'Appareils', rows: stats.devices.map(row => ({ key: row.device, label: DEVICES[row.device] ?? row.device, value: row.count })) },
+                        { label: 'Navigateurs', rows: shareRows(stats.browsers) },
+                        { label: 'Systèmes', rows: shareRows(stats.systems) },
+                    ]} />
+                    <Card title="Comptes et messages">
+                        <Facts rows={[['Comptes créés', `${fmt(t.accounts)} (${fmt(t.totalAccounts)} en tout)`], ['Commentaires', fmt(t.comments)], ['Favoris ajoutés', `${fmt(t.favorites)} (${fmt(t.totalFavorites)} gardés sur les comptes)`], ['Messages de contact', fmt(t.contacts)]]} />
+                    </Card>
+                    <Card title="Derniers comptes créés">
+                        {!stats.members.length && <Nothing>Aucun compte.</Nothing>}
+                        <ul className="mt-3 divide-y divide-border text-sm empty:hidden">
+                            {stats.members.map(row => (
+                                <li key={`${row.name}${row.createdAt}`} className="flex justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                                    <span className={`min-w-0 truncate ${row.name ? 'text-foreground' : 'text-muted-foreground'}`}>{row.name ?? 'Pseudo pas encore choisi'}</span>
+                                    <span className="shrink-0 tabular-nums text-muted-foreground">{moment.format(new Date(row.createdAt * 1000))}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </Card>
+                </TwoColumns>
+            </Section>
         </>
     );
 }
 
+/** Le comparateur : de la page où il est proposé jusqu'à son ouverture. */
+function Comparator({ stats: { comparisons: c } }: { stats: Stats }) {
+    if (!c) return null;
+    return (
+        <Card title="Le comparateur" hint="Il met l'animation finie et ses dessins côte à côte. Il n'est proposé que sur les clips qui ont plusieurs versions.">
+            <Facts rows={[
+                ['Ouvert en tout', fmt(c.clip + c.link)],
+                ['Depuis l\'accueil ou Updates', fmt(c.link)],
+                ['Depuis la page d\'un clip', fmt(c.clip)],
+                ['Pages de clip vues où il était proposé', fmt(c.offered)],
+                ['Image de l\'accueil glissée', fmt(c.slider)],
+            ]} />
+        </Card>
+    );
+}
+
 function Content({ stats, matches }: { stats: Stats; matches: ReactNode }) {
-    const c = stats.comparisons;
     return (
         <TwoColumns>
-            {matches}
-            {c && (
-                <Ranking title="Comparateur dessin et final" rows={[
-                    { key: 'offered', label: 'Proposé sur une page de clip', value: c.offered },
-                    { key: 'clip', label: 'Ouvert depuis cette page', value: c.clip },
-                    { key: 'link', label: 'Ouvert depuis l\'accueil ou Updates', value: c.link },
-                    { key: 'slider', label: 'Image glissée sur l\'accueil', value: c.slider },
-                ]} />
-            )}
-            <Ranking title="Scènes les plus vues" hint="Nombre de personnes" rows={(stats.clips ?? []).map(watched)} />
+            <Ranking title="Clips les plus vus" hint="Nombre de personnes" rows={(stats.clips ?? []).map(watched)} />
             <Ranking title="Pages les plus vues" hint="Nombre de personnes" rows={stats.pages.map(watched)} />
+            <Comparator stats={stats} />
+            {stats.visits && <PlaceTimes visits={stats.visits} />}
+            {matches}
+            <Rising stats={stats} />
         </TwoColumns>
     );
 }
@@ -319,13 +372,14 @@ function Searches({ stats, empty }: { stats: Stats; empty: ReactNode }) {
     return (
         <>
             <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3">
-                <Tile label="Sans résultat" value={fmt(t.emptySearches)} note={`Sur ${fmt(t.searches)} pages de résultats`} />
-                {found && <Tile label="Mènent à un clip" value={share(found.opened, found.total)} note={`${fmt(found.opened)} sur ${plural(found.total, 'recherche')}`} />}
+                {found && <Tile label="Recherches" value={fmt(found.total)} note="Parcourir plusieurs pages compte une fois" />}
+                {found && <Tile label="Mènent à un clip" value={share(found.opened, found.total)} note={`${fmt(found.opened)} fois, un clip a été ouvert ensuite`} />}
+                <Tile label="Sans résultat" value={fmt(t.emptySearches)} note="Fois où la page est restée vide" />
             </div>
             <TwoColumns>
                 {empty}
                 <Ranking title="Les plus faites" hint="Nombre de personnes" empty="Pas encore de recherche."
-                    rows={stats.searches.map(row => ({ key: row.query, label: words(row.query), value: row.people ?? row.count, ...(row.people && { note: plural(row.count, 'page') }) }))} />
+                    rows={searchRows(stats)} />
                 <Ranking title="Ce qu'ils tapent, et où ça mène" empty="Pas encore de texte noté." rows={queryRows(stats.typed)} />
                 <Ranking title="Suivies d'aucun clip" hint="Il y avait peut-être des résultats, mais personne n'en a ouvert." empty="Aucune." rows={queryRows(found?.ignored)} />
                 <Rising stats={stats} />

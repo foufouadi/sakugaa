@@ -13,6 +13,7 @@ import { allowed, isReady, siteOrigin, type AccountEnv, type ReadyEnv } from './
 import { finishLogin, startLogin } from './google';
 import { fail, json, readJson as readBody } from './http';
 import { keepMatch, matchesToCheck, parseClips, redoMatch, refuseMatch } from './matches';
+import { PERIODS } from './period';
 import { clearedCookies, currentUser, now, type SessionUser } from './session';
 
 const ROUTES = /^\/api\/(auth|me|avatar|favorites|comments|notifications|admin)(\/|$)/;
@@ -226,9 +227,8 @@ async function moderate(request: Request, [kind, id = '', action]: string[], env
     const columns = 'c.id, c.body, c.clip_id AS clipId, c.created_at AS createdAt, u.id AS userId, u.name, a.id AS avatar';
     const own = (row: { userId: string }) => ({ ...row, own: row.userId === user.id });
     if (request.method === 'GET' && kind === 'stats') {
-        const asked = Number(new URL(request.url).searchParams.get('days'));
-        const days = [1, 7, 30].includes(asked) ? asked : 7;
-        return json(await collectStats(env as AnalyticsEnv, days));
+        const asked = new URL(request.url).searchParams.get('period');
+        return json(await collectStats(env as AnalyticsEnv, PERIODS.find(id => id === asked) ?? 'today'));
     }
     if (request.method === 'POST' && kind === 'tidy') {
         await tidyEmpty(env.DB);
