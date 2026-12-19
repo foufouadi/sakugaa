@@ -23,6 +23,8 @@ interface Env extends AnalyticsEnv {
 interface Context { waitUntil(task: Promise<unknown>): void }
 /** Note laissée par une route pour les statistiques (« overloaded »…), retirée avant l'envoi. */
 const NOTE = 'x-sakugaa-note';
+/** Images extraites pour cette demande : elles sont limitées par jour. */
+const MADE = 'x-sakugaa-made';
 
 const FRESH_MS = 600_000;
 /** Une page périmée est encore servie ce temps-là, pendant qu'une neuve se prépare. */
@@ -166,14 +168,16 @@ const worker = {
             throw error;
         }
         const note = response.headers.get(NOTE);
-        if (note) {
+        const made = Number(response.headers.get(MADE)) || 0;
+        if (note || response.headers.has(MADE)) {
             response = new Response(response.body, response);
             response.headers.delete(NOTE);
+            response.headers.delete(MADE);
         }
         // Next redirige d'abord ces demandes : seule la réponse finale est notée, pour ne pas compter double.
         const damaged = response.status >= 300 && response.status < 400 ? '' : damage;
         const reason = note ?? ((response.status >= 500 && errorNote(ctx)) || damaged);
-        ctx.waitUntil(logRequest(env, request, url, response.status, reason));
+        ctx.waitUntil(logRequest(env, request, url, response.status, reason, made));
         return response;
     },
 

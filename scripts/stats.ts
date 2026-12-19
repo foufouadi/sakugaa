@@ -53,6 +53,7 @@ if (hour?.day) {
     const stats = JSON.parse(hour.day) as Stats;
     title(`24 heures avant ${when(hour.at)}`);
     console.log(JSON.stringify(stats.totals));
+    if (stats.problems.length) console.log('Données illisibles :', stats.problems.join(' ; '));
     if (stats.visits) console.log('Visites :', JSON.stringify(stats.visits));
     console.log('Cloudflare :', JSON.stringify(stats.outcomes));
     console.log('Scènes :', (stats.clips ?? []).map(row => `${row.path} ${row.title} (${row.people} pers., ${row.views} vues)`).join(' ; ') || 'rien');
@@ -68,6 +69,9 @@ if (hour?.day) {
     }
     console.log('Provenances :', stats.referrers.map(row => `${row.host} (${row.count})`).join(', '));
     console.log('Navigateurs, systèmes, langues :', [stats.browsers, stats.systems, stats.languages].map(rows => (rows ?? []).map(row => `${row.name} (${row.count})`).join(', ') || 'rien').join(' | '));
+    console.log('Robots :', stats.bots.map(row => `${row.name} ${row.count} (pages ${row.pages ?? '?'}, différentes ${row.distinct ?? '?'}, images ${row.images ?? '?'}, dont petites ${row.small ?? '?'}, refus ${row.refused ?? '?'}, ${row.first ?? '?'} → ${row.last ?? '?'} UTC, ${row.active ?? '?'} h)`).join(' ; '));
+    console.log('Miniatures fabriquées :', (stats.made ?? []).map(row => `${row.name || 'visiteurs'} (${row.count})`).join(', ') || 'pas noté', '| plafond :', (stats.budget ?? []).map(row => `${row.day} ${row.used}/${row.limit}`).join(', ') || 'pas noté');
+    console.log('Réseaux sans robot annoncé :', (stats.networks ?? []).map(row => `${row.name} (${row.count})`).join(', ') || 'pas noté');
     title('Erreurs (« recent » : en cours)');
     for (const row of stats.errors) console.log(`${row.recent ? 'EN COURS' : 'ancienne'} ${row.status} ${row.path} ${row.note} | humains ${row.humans}, robots ${row.bots}, dernière ${row.last}`);
     title('Autres incidents');

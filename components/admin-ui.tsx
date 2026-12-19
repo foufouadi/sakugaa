@@ -14,7 +14,7 @@ const shortDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'shor
 /** À l'heure de l'ordinateur ou du téléphone, pas en temps universel. */
 const hourOnly = new Intl.DateTimeFormat('fr-FR', { hour: 'numeric' });
 export const moment = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const slotLabel = (slot: string) => slot.includes('T') ? hourOnly.format(new Date(`${slot}:00:00Z`)) : shortDay.format(new Date(slot));
+export const slotLabel = (slot: string) => slot.includes('T') ? hourOnly.format(new Date(`${slot}:00:00Z`)) : shortDay.format(new Date(slot));
 export const fmt = (value: number) => number.format(Math.round(value));
 export const plural = (count: number, one: string, many = `${one}s`) => `${fmt(count)} ${count > 1 ? many : one}`;
 export const share = (part: number, total: number) => total ? `${Math.round((part / total) * 100)} %` : '0 %';

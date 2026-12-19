@@ -130,7 +130,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
         const env = getCloudflareContext().env as unknown as BudgetEnv & { MEDIA?: Media; FRAME_LIMIT?: RateLimit; FRAME_NEW_LIMIT?: RateLimit; FRAMES?: FrameStore };
         media = env.MEDIA;
         store = env.FRAMES;
-        budget = env;
+        // Un objet par demande : il compte ses propres extractions.
+        budget = { ...(env.DB && { DB: env.DB }), ...(env.FRAME_DAILY_LIMIT && { FRAME_DAILY_LIMIT: env.FRAME_DAILY_LIMIT }) };
         // Sans limite, un seul visiteur pourrait épuiser les extractions du jour. Plus stricte avec « ?t= », où chaque instant est une nouvelle image.
         // Le site lui-même n'a pas d'adresse : il prépare les images de tout le monde.
         const limiter = time ? env.FRAME_LIMIT : env.FRAME_NEW_LIMIT;
@@ -151,9 +152,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
         console.warn('Image non extraite', file, error instanceof Error ? error.message : error);
         return null;
     });
+    // Lus par worker.ts pour les statistiques, puis retirés : les extractions faites, et la note.
+    const made = { 'X-Sakugaa-Made': String(budget.made ?? 0) };
     // Passager : rien n'est mémorisé, la prochaine visite réessaiera.
-    // Note lue par worker.ts pour les statistiques, puis retirée.
-    if (overloaded || spent) return missing({ 'Cache-Control': 'no-store', 'X-Sakugaa-Note': `thumbnail: ${spent ? DAILY_LIMIT : 'too many requests'}` });
+    if (overloaded || spent) return missing({ ...made, 'Cache-Control': 'no-store', 'X-Sakugaa-Note': `thumbnail: ${spent ? DAILY_LIMIT : 'too many requests'}` });
     // Gardée pour toujours : aucune ville n'aura à la refaire.
     if (image) await store?.put(frameStoreKey(file, time), image, { httpMetadata: { contentType: 'image/jpeg' } }).catch(() => {});
     const response = image
@@ -162,5 +164,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
         : new Response('failed', { headers: { 'Content-Type': 'text/plain', 'Cache-Control': `public, max-age=${HOUR}` } });
     // Attendu : la page envoyée juste après doit trouver l'image dans le cache.
     await cache?.put(key, response.clone()).catch(() => {});
-    return image ? response : missing({ 'Cache-Control': `public, max-age=${HOUR}`, 'X-Sakugaa-Note': `thumbnail: ${reason || 'no usable frame'}`.slice(0, 200) });
+    if (image) response.headers.set('X-Sakugaa-Made', made['X-Sakugaa-Made']);
+    return image ? response : missing({ ...made, 'Cache-Control': `public, max-age=${HOUR}`, 'X-Sakugaa-Note': `thumbnail: ${reason || 'no usable frame'}`.slice(0, 200) });
 }

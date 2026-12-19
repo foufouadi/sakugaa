@@ -5,9 +5,9 @@
 import type { Database } from '@/server/env';
 
 export const DAILY_LIMIT = 'daily limit reached';
-const DEFAULT_LIMIT = 10_000;
+export const DEFAULT_LIMIT = 10_000;
 
-export interface BudgetEnv { DB?: Database; FRAME_DAILY_LIMIT?: string }
+export interface BudgetEnv { DB?: Database; FRAME_DAILY_LIMIT?: string; /** Extractions faites pour cette demande. */ made?: number }
 
 /** Jour dont le plafond est atteint : inutile de relire la base, ni la vidéo, jusqu'à demain. */
 let spentDay = '';
@@ -30,4 +30,5 @@ export async function spendFrame(env: BudgetEnv): Promise<void> {
     const limit = Number(env.FRAME_DAILY_LIMIT ?? DEFAULT_LIMIT);
     if (row && row.used > limit) spentDay = day;
     if (!row || row.used > limit) throw new Error(DAILY_LIMIT);
+    env.made = (env.made ?? 0) + 1;
 }

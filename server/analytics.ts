@@ -17,12 +17,14 @@
  *   blob10  appareil : mobile, tablet ou desktop (pages vues)
  *   blob11  navigateur, blob12 système, blob13 langue (pages vues)
  *   double1 code de réponse (requêtes)
+ *   double2 miniatures extraites pour cette requête
  * Pour une requête (« req »), les blobs 6 à 9 disent plutôt qui appelle, pour reconnaître un robot caché :
  *   blob6   version HTTP, blob7 réseau (opérateur ou hébergeur), blob8 navigateur annoncé, blob9 version du site
  *
  * Les visites sont à part, dans la base (voir visits.ts).
  */
 import { cityList, rising, searched, watched, type Rising, type Searched, type ViewRow, type Watched } from './audience';
+import { DEFAULT_LIMIT } from '../lib/frame-budget';
 import { rateLimitKey } from '../lib/rate-limit';
 import { allowed, isReady, siteOrigin, type AccountEnv } from './env';
 import { currentUser } from './session';
@@ -34,6 +36,7 @@ export interface AnalyticsDataset {
 
 export interface AnalyticsEnv extends AccountEnv {
     ANALYTICS?: AnalyticsDataset;
+    FRAME_DAILY_LIMIT?: string;
     /** Jeton Cloudflare en lecture seule (« Account Analytics: Read »), pour relire les statistiques. */
     CF_ANALYTICS_TOKEN?: string;
     CF_ACCOUNT_ID?: string;
@@ -45,6 +48,8 @@ interface CfProperties { country?: string; city?: string; verifiedBotCategory?: 
 
 /** Robots qui se présentent comme tels, et outils qui ne sont pas des navigateurs. */
 const BOT_AGENT = /(bot|crawl|spider|slurp|scrape|fetch|preview|monitor|curl|wget|python|go-http|java\/|okhttp|axios|node-fetch|headless|lighthouse|facebookexternalhit|whatsapp|telegram|discord|embedly|vercel|uptime)/i;
+/** Robots dont le nom ne contient pas « bot » : sans cette liste, Meta s'appelait « crawler ». */
+const KNOWN_BOT = /(meta-[a-z]+|facebookexternalhit|(?:chatgpt|perplexity|claude|mistralai)-user|google-[a-z-]+|bytespider|whatsapp|telegram)/i;
 const NAMED_BOT = /([a-z0-9_.-]*(?:bot|crawler|spider)[a-z0-9_.-]*)/i;
 const DATASET = 'sakugaa';
 const cut = (text: string, length: number) => text.slice(0, length);
@@ -66,7 +71,7 @@ export function botLabel(request: Request): string {
     const cf = (request as Request & { cf?: CfProperties }).cf;
     const agent = request.headers.get('user-agent') ?? '';
     if (!agent) return 'no user-agent';
-    const named = agent.match(NAMED_BOT)?.[1];
+    const named = (agent.match(KNOWN_BOT) ?? agent.match(NAMED_BOT))?.[1];
     if (cf?.verifiedBotCategory) return cut(`${named ?? 'verified'} (${cf.verifiedBotCategory})`, 80);
     if (BOT_AGENT.test(agent)) return cut(named ?? agent.match(BOT_AGENT)?.[1]?.toLowerCase() ?? 'tool', 80);
     return '';
@@ -139,9 +144,9 @@ export function requestKind(request: Request, url: URL): RequestKind {
 }
 
 /** Une requête vue par le Worker. Les miniatures sont regroupées, sauf en cas d'incident : on garde alors laquelle. */
-export async function logRequest(env: AnalyticsEnv, request: Request, url: URL, status: number, note = ''): Promise<void> {
+export async function logRequest(env: AnalyticsEnv, request: Request, url: URL, status: number, note = '', made = 0): Promise<void> {
     // Une erreur reste une erreur, même vue par l'admin.
-    if (status < 500 && !note && await isAdmin(request, env)) return;
+    if (status < 500 && !note && !made && await isAdmin(request, env)) return;
     const kind = requestKind(request, url);
     const path = kind === 'frame' && !note ? '/api/frame/*' : cut(url.pathname, 200);
     const cf = (request as Request & { cf?: CfProperties }).cf;
@@ -149,7 +154,7 @@ export async function logRequest(env: AnalyticsEnv, request: Request, url: URL, 
         indexes: ['req'],
         blobs: [kind, path, cut(note, 200), country(request), botLabel(request),
             cf?.httpProtocol ?? '', cut(cf?.asOrganization ?? '', 80), cut(request.headers.get('user-agent') ?? '', 150), cut(env.VERSION?.id ?? '', 8)],
-        doubles: [status],
+        doubles: [status, made],
     });
 }
 
@@ -309,6 +314,8 @@ async function settle<T>(task: Promise<T>, fallback: T, problems: string[], labe
 }
 
 export interface Share { name: string; count: number }
+/** Les champs en plus sont absents des anciens résumés. « small » : miniatures remplacées par celle de Sakugabooru. « first » et « last » : tranches, « active » : nombre de tranches où il est venu. */
+export interface Robot extends Share { pages?: number; distinct?: number; images?: number; small?: number; refused?: number; first?: string; last?: string; active?: number }
 
 export interface Stats {
     /** Vrai sur 24 heures : « daily » contient alors des heures. */
@@ -342,7 +349,13 @@ export interface Stats {
     browsers?: Share[];
     systems?: Share[];
     languages?: Share[];
-    bots: { name: string; count: number }[];
+    bots: Robot[];
+    /** Miniatures extraites, par demandeur : vide pour les humains, « internal » quand une page les prépare. Absents des anciens résumés. */
+    made?: Share[];
+    /** Extractions du jour (temps universel) et plafond. */
+    budget?: { day: string; used: number; limit: number }[];
+    /** Requêtes sans robot annoncé, par opérateur ou hébergeur. */
+    networks?: Share[];
     /** « last » : quart d'heure de la dernière fois, en ISO. « recent » : combien de fois depuis que c'est « en cours » (voir currentSince), chez les humains. */
     errors: { status: number; kind: string; path: string; note: string; humans: number; bots: number; last: string; recent: number }[];
     /** « path » : le cas le plus récent. */
@@ -382,6 +395,26 @@ function emptyList(rows: Row[], tidiedAt: number): Stats['empty'] {
     return [...list.values()].sort((a, b) => Number(b.last >= tidiedAt) - Number(a.last >= tidiedAt) || b.count - a.count).slice(0, MAX_LIST);
 }
 
+/** Ce que fait chaque robot : pages lues, images demandées, refus, et depuis quand. */
+function robotList(rows: Row[], pages: Row[], hourly: boolean): Robot[] {
+    const list = new Map<string, Required<Robot> & { slots: Set<string> }>();
+    for (const row of rows) {
+        const name = String(row.bot), slot = slotOf(row.slot, hourly), count = n(row.n), status = n(row.status);
+        if (name === INTERNAL) continue;
+        const robot = list.get(name) ?? { name, count: 0, pages: 0, distinct: n(pages.find(page => page.bot === name)?.n), images: 0, small: 0, refused: 0, first: slot, last: slot, active: 0, slots: new Set<string>() };
+        list.set(name, robot);
+        robot.count += count;
+        if (row.kind === 'page' || row.kind === 'nav') robot.pages += count;
+        if (row.kind === 'frame') robot.images += count;
+        if (row.kind === 'frame' && status === 302) robot.small += count;
+        if (status >= 400) robot.refused += count;
+        if (slot < robot.first) robot.first = slot;
+        robot.last = later(robot.last, slot);
+        robot.active = robot.slots.add(slot).size;
+    }
+    return [...list.values()].sort((a, b) => b.count - a.count).slice(0, 20).map(({ slots: _, ...robot }) => robot);
+}
+
 /** Un seul jour demandé : les 24 dernières heures, heure par heure. */
 export async function collectStats(env: AnalyticsEnv, days: number): Promise<Stats> {
     const hourly = days === 1;
@@ -402,7 +435,7 @@ export async function collectStats(env: AnalyticsEnv, days: number): Promise<Sta
         [], problems, table,
     );
 
-    const [requests, visitors, views, earlier, origins, events, empty, typed, referrers, countries, cities, devices, browsers, systems, languages, errors, notes, users, comments, totalFavorites, totalAccounts, cloud, members, visits, active, tidiedAt] = await Promise.all([
+    const [requests, visitors, views, earlier, origins, events, empty, typed, referrers, countries, cities, devices, browsers, systems, languages, errors, notes, users, comments, totalFavorites, totalAccounts, cloud, members, visits, active, tidiedAt, robots, robotPages, made, networks, budget] = await Promise.all([
         q('requêtes', `SELECT ${day} AS day, blob5 AS bot, double1 >= 500 AS failed, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'req' AND ${period} GROUP BY day, bot, failed`),
         q('visiteurs', `SELECT ${day} AS day, blob6 AS visitor, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'view' AND blob5 = '' AND ${period} GROUP BY day, visitor LIMIT 50000`),
         q('pages', `SELECT blob2 AS path, blob8 AS title, blob3 AS query, blob6 AS visitor, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'view' AND blob5 = '' AND ${period} GROUP BY path, title, query, visitor ORDER BY n DESC LIMIT ${MAX_VIEWS}`),
@@ -429,17 +462,21 @@ export async function collectStats(env: AnalyticsEnv, days: number): Promise<Sta
         settle<VisitStats | null>(collectVisits(db, since), null, problems, 'visites'),
         settle(countActive(db), 0, problems, 'en ce moment'),
         settle(tidiedSince(db), 0, problems, 'recherches rangées'),
+        q('robots', `SELECT blob5 AS bot, blob1 AS kind, double1 AS status, ${day} AS slot, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'req' AND blob5 != '' AND ${period} GROUP BY bot, kind, status, slot ORDER BY n DESC LIMIT 10000`),
+        q('pages des robots', `SELECT blob5 AS bot, count(DISTINCT blob2) AS n FROM ${DATASET} WHERE index1 = 'req' AND blob1 = 'page' AND blob5 != '' AND ${period} GROUP BY bot`),
+        q('miniatures', `SELECT blob5 AS name, SUM(_sample_interval * double2) AS n FROM ${DATASET} WHERE index1 = 'req' AND double2 > 0 AND ${period} GROUP BY name ORDER BY n DESC LIMIT 15`),
+        q('réseaux', `SELECT blob7 AS name, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'req' AND blob5 = '' AND blob7 != '' AND ${period} GROUP BY name ORDER BY n DESC LIMIT 15`),
+        // La table n'existe qu'après la première extraction.
+        db.prepare('SELECT day, used FROM frame_budget ORDER BY day DESC LIMIT 7').all<{ day: string; used: number }>().then(r => r.results, () => []),
     ]);
 
     const list = slotsBack(hourly ? 24 : days, hourly);
     const daily = new Map(list.map(d => [d, { day: d, visitors: 0, views: 0, humans: 0, bots: 0, humanErrors: 0, botErrors: 0, cut: 0, accounts: 0, comments: 0 }]));
-    const bots = new Map<string, number>();
     for (const row of requests) {
         if (row.bot === INTERNAL) continue;
         const entry = daily.get(slotOf(row.day, hourly));
         const human = !row.bot;
         const failed = n(row.failed) === 1;
-        if (!human) bots.set(String(row.bot), (bots.get(String(row.bot)) ?? 0) + n(row.n));
         if (!entry) continue;
         entry[human ? 'humans' : 'bots'] += n(row.n);
         if (failed) entry[human ? 'humanErrors' : 'botErrors'] += n(row.n);
@@ -528,7 +565,10 @@ export async function collectStats(env: AnalyticsEnv, days: number): Promise<Sta
         browsers: shares(browsers),
         systems: shares(systems),
         languages: shares(languages),
-        bots: [...bots].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count).slice(0, 15),
+        bots: robotList(robots, robotPages, hourly),
+        made: shares(made),
+        budget: budget.map(row => ({ ...row, limit: Number(env.FRAME_DAILY_LIMIT ?? DEFAULT_LIMIT) })),
+        networks: shares(networks),
         errors: [...grouped.values()].sort((a, b) => b.recent - a.recent || b.humans - a.humans || b.bots - a.bots).slice(0, 30),
         notes: [...noteMap.values()].sort((a, b) => b.humans + b.bots - a.humans - a.bots).slice(0, 15),
         members,

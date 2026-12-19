@@ -1,8 +1,8 @@
 "use client";
 
 import { ChevronRight, CircleAlert, CircleCheck, CircleHelp } from "lucide-react";
-import { Card, Chart, fmt, Fold, HUMAN, moment, Nothing, plural, Ranking, ROBOT, share, Tile, Tiles, TwoColumns } from "@/components/admin-ui";
-import type { Stats } from "@/server/analytics";
+import { Card, Chart, fmt, Fold, HUMAN, moment, Nothing, plural, Ranking, ROBOT, share, slotLabel, Tile, Tiles, TwoColumns } from "@/components/admin-ui";
+import type { Robot, Stats } from "@/server/analytics";
 
 /** Nom lisible des résultats Cloudflare. */
 const OUTCOMES: Record<string, { label: string; normal: boolean }> = {
@@ -120,6 +120,23 @@ function Notes({ rows }: { rows: NoteRow[] }) {
     );
 }
 
+const MAKERS: Record<string, string> = { '': 'Visiteurs', internal: 'Préparées par une page, pour un visiteur' };
+
+/** « 3 000 pages (1 200 différentes), 400 images dont 300 en petit. Environ 1 300 par heure, depuis 14 h. » */
+function habits(row: Robot, unit: string): string {
+    if (!row.first || !row.last || !row.active) return '';
+    const images = row.images ? `, ${plural(row.images, 'image')}${row.small ? ` dont ${fmt(row.small)} en petit` : ''}` : '';
+    const seen = row.first === row.last ? slotLabel(row.first) : `de ${slotLabel(row.first)} à ${slotLabel(row.last)}`;
+    return `${plural(row.pages ?? 0, 'page')} (${fmt(row.distinct ?? 0)} différentes)${images}${row.refused ? `, ${plural(row.refused, 'refus', 'refus')}` : ''}. Environ ${fmt(row.count / row.active)} par ${unit}, vu ${seen}.`;
+}
+
+function budgetText({ budget = [] }: Stats): string {
+    const [today, before] = budget;
+    if (!today) return 'Aucune extraction comptée.';
+    const last = today.day === new Date().toISOString().slice(0, 10) ? 'Aujourd\'hui' : `Le ${slotLabel(today.day)}`;
+    return `${last} : ${fmt(today.used)} sur ${fmt(today.limit)}${before ? `. Le ${slotLabel(before.day)} : ${fmt(before.used)}` : ''}. Le compteur repart de zéro à minuit, temps universel.`;
+}
+
 /** Erreurs, incidents, robots : ce qui ne parle pas des visiteurs. */
 export function AdminTech({ stats }: { stats: Stats }) {
     const t = stats.totals;
@@ -165,7 +182,11 @@ export function AdminTech({ stats }: { stats: Stats }) {
                         })}
                     </ul>
                 </Card>
-                <Ranking title="Robots les plus actifs" hint="Nombre de requêtes" empty="Aucun robot." rows={stats.bots.map(row => ({ key: row.name, label: row.name, value: row.count }))} />
+                <Ranking title="Robots les plus actifs" hint="Nombre de requêtes" empty="Aucun robot." rows={stats.bots.map(row => ({ key: row.name, label: row.name, value: row.count, note: habits(row, unit) }))} />
+                <Ranking title="Miniatures fabriquées, par demandeur" hint={budgetText(stats)} empty="Rien de noté sur cette période."
+                    rows={(stats.made ?? []).map(row => ({ key: row.name, label: MAKERS[row.name] ?? row.name, value: row.count }))} />
+                <Ranking title="Robots cachés ?" hint="Requêtes sans robot annoncé, par réseau. Un opérateur comme Orange ou Comcast, ce sont des gens ; un hébergeur comme Amazon ou Google Cloud, souvent un robot."
+                    rows={(stats.networks ?? []).map(row => ({ key: row.name, label: row.name, value: row.count }))} />
             </TwoColumns>
         </>
     );
