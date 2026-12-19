@@ -77,7 +77,7 @@ const WORDS: Record<string, string> = {
     run: 'running', runs: 'running', sprint: 'running', walk: 'walk_cycle',
     sad: 'crying', sadness: 'crying', cry: 'crying', tears: 'crying',
     fight: 'fighting', fights: 'fighting', battle: 'fighting', dance: 'dancing', fly: 'flying', fall: 'falling',
-    robot: 'mecha', robots: 'mecha', transformation: 'henshin', smear: 'smears', 'impact frame': 'impact_frames',
+    robot: 'mecha', robots: 'mecha', transformation: 'henshin', transform: 'henshin', transforms: 'henshin', transforming: 'henshin', smear: 'smears', 'impact frame': 'impact_frames',
     'key animation': 'genga', storyboards: 'storyboard', layouts: 'layout', thunder: 'lightning', electricity: 'lightning',
     走路: 'walk_cycle', 跑步: 'running', 战斗: 'fighting', 打斗: 'fighting',
 };
@@ -326,7 +326,7 @@ export const SCENE = new Set(`angry anime animation aura back best bike bird bir
     cloud clouds combat cute dark death dog dogs door drawing dress drinking eating effect ending energy epic eye eyes face faces fast feet finger fish
     flower flowers forest game ghost girl girls good gun guns hand hands happy head heart horse house hug hugging jumping kick kicks kiss kissing laugh
     laughing leaf leaves legs light looking love magic man martial medieval men monkey moon morning mouth movement movie music new night ocean old opening parry piano
-    plane power punches rain red river rock scene school sea shadow ship shot sitting sky sleep sleeping slow smile smiling snow space standing star stars
+    plane power punches rain red river rock scene school sea shadow ship shot sitting sky sleep sleeping slow smile smiling snow space spin spinning standing star stars
     street sun sunset super sword swords talking time train transform tree trees turning walk war water wave waves white wings woman women world writing`.split(/\s+/));
 const AHEAD = 2.5;
 

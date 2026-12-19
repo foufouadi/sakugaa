@@ -14,7 +14,7 @@
   "solo_leveling": ["Sung Jinwoo", "Jinwoo", "Sung Jin-woo", "Igris", "Beru", "Cha Hae-in"],
   "dandadan": ["Okarun", "Momo Ayase", "Ken Takakura", "Turbo Granny", "Aira", "Jiji", "Evil Eye"],
   "dungeon_meshi": ["Laios", "Marcille", "Senshi", "Chilchuck", "Falin", "Izutsumi"],
-  "sousou_no_frieren_series": ["Himmel", "Fern", "Heiter", "Eisen", "Ubel", "Serie", "Denken", "Aura the Guillotine"],
+  "sousou_no_frieren_series": ["Himmel", "Fern", "Heiter", "Eisen", "Ubel", "Serie", "Denken", "Aura the Guillotine", "Stark"],
   "vinland_saga_series": ["Thorfinn", "Askeladd", "Thorkell", "Canute", "Thors"],
   "mob": ["Mob", "Reigen", "Arataka Reigen", "Dimple", "Ritsu Kageyama", "Teruki Hanazawa", "Toichiro", "Ekubo"],
   "mushoku_tensei_series": ["Rudeus", "Roxy", "Eris", "Sylphie", "Orsted", "Ruijerd", "Paul Greyrat"],
@@ -35,7 +35,7 @@
   "code_geass": ["Lelouch", "Suzaku", "Lancelot Albion", "Guren"],
   "fairy_tail_series": ["Natsu Dragneel", "Erza", "Erza Scarlet", "Acnologia", "Zeref", "Laxus", "Juvia", "Natsu"],
   "yu_yu_hakusho_series": ["Yusuke Urameshi", "Hiei", "Toguro", "Younger Toguro", "Kuwabara"],
-  "kaiju_no._8": ["Kafka Hibino", "Kikoru", "Kikoru Shinomiya", "Hoshina", "Soshiro Hoshina"],
+  "kaiju_no._8": ["Kafka Hibino", "Kikoru", "Kikoru Shinomiya", "Hoshina", "Soshiro Hoshina", "Mina Ashiro", "Ashiro Mina", "Reno Ichikawa"],
   "undead_unluck": ["Andy and Fuuko", "Fuuko Izumo", "Juiz"],
   "bocchi_the_rock!": ["Bocchi", "Hitori Gotoh", "Nijika", "Ryo Yamada", "Kita Ikuyo"],
   "konosuba_series": ["Megumin", "Darkness Konosuba", "Aqua Konosuba", "Wiz Konosuba"],
@@ -62,5 +62,9 @@
   "pokemon": ["Pikachu", "Charizard", "Mewtwo", "Lucario", "Greninja", "Gengar", "Eevee", "Ash", "Rayquaza", "Garchomp", "Infernape", "Gyarados", "Dragonite", "Team Rocket", "Satoshi Pokemon"],
   "mazinger_series": ["Mazinger Z"],
   "card_captor_sakura_series": ["Kero-chan"],
-  "tekken_series": ["kazama", "Anna Williams", "williams anna", "アンナ・ウィリアムズ", "Jin Kazama", "kazama jin", "風間仁", "Dr. Bosconovitch", "bosconovitch dr", "bosconovitch"]
+  "tekken_series": ["kazama", "Anna Williams", "williams anna", "アンナ・ウィリアムズ", "Jin Kazama", "kazama jin", "風間仁", "Dr. Bosconovitch", "bosconovitch dr", "bosconovitch"],
+  "blue_lock_series": ["Isagi", "Yoichi Isagi", "Isagi Yoichi", "Rin Itoshi", "Itoshi Rin", "Sae Itoshi", "Itoshi Sae", "Itoshi", "Bachira", "Meguru Bachira", "Bachira Meguru", "Nagi", "Seishiro Nagi", "Nagi Seishiro", "Barou", "Shoei Barou", "Chigiri", "Hyoma Chigiri", "Kunigami", "Rensuke Kunigami", "Reo Mikage", "Mikage Reo", "Shidou", "Ryusei Shidou", "Michael Kaiser", "Jinpachi Ego", "潔世一", "糸師凛", "糸師冴", "蜂楽廻", "凪誠士郎", "洁世一", "糸师凛"],
+  "sakamoto_days": ["Sakamoto", "Taro Sakamoto", "Sakamoto Taro", "Shin Asakura", "Asakura Shin", "Nagumo", "Yoichi Nagumo"],
+  "overlord_series": ["Ainz", "Ainz Ooal Gown", "Momonga", "Albedo", "Shalltear"],
+  "kusuriya_no_hitorigoto": ["Jinshi", "壬氏"]
 }

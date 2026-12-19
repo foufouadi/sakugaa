@@ -74,11 +74,14 @@ export function botLabel(request: Request): string {
 
 /** Aperçu d'un lien partagé (Discord, X…) : demandé par un robot, mais vu par des gens. */
 const LINK_PREVIEW = /discord|twitter|facebookexternalhit|whatsapp|telegram|slack|linkedin|embedly|preview/i;
+/** Robots de Meta qui parcourent le site pour son moteur : Cloudflare les range avec les aperçus de liens. */
+const NOT_PREVIEW = /meta-webindexer|meta-externalagent/i;
 
 /** Robot pour qui on ne fabrique pas d'image. Le site lui-même en demande pour ses visiteurs. */
 export function isPlainRobot(request: Request): boolean {
     const label = botLabel(request);
-    return label !== '' && label !== INTERNAL && !LINK_PREVIEW.test(`${label} ${request.headers.get('user-agent') ?? ''}`);
+    const agent = `${label} ${request.headers.get('user-agent') ?? ''}`;
+    return label !== '' && label !== INTERNAL && (NOT_PREVIEW.test(agent) || !LINK_PREVIEW.test(agent));
 }
 
 const country = (request: Request) => (request as Request & { cf?: CfProperties }).cf?.country ?? '';
