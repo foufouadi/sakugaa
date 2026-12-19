@@ -13,7 +13,7 @@ import { Comments } from '@/components/comments';
 import { FavoriteButton } from '@/components/favorite-button';
 import { ShareButton } from '@/components/share-button';
 import { DownloadButton } from '@/components/download-button';
-import { prepareFrames } from '@/lib/frames';
+import { PrepareFrames } from '@/components/prepare-frames';
 import { animeHref, artistHref } from '@/lib/featured-artists';
 import { playerLink, readPlayerStart } from '@/lib/player-link';
 import { imageUrl } from '@/lib/proxy';
@@ -90,8 +90,8 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
         ? (await getClips(`${relatedTag} order:score`, 1, 12, 3600).catch(() => [])).filter(c => c.id !== clip.id && !clip.versions.some(v => v.id === c.id)).slice(0, 6)
         : [];
 
-    // L'image du lecteur est attendue, celles des clips liés se préparent pendant ce temps.
-    prepareFrames([clip.frame, ...clip.versions.map(v => v.frame), ...related.map(c => c.frame)], 1);
+    // Celle du lecteur est demandée tout de suite par le navigateur.
+    const laterFrames = [...new Set([...clip.versions.map(v => v.frame), ...related.map(c => c.frame)])].filter(frame => frame && frame !== clip.frame);
 
     const posterUrl = clip.poster
         ? (clip.poster.startsWith('http') ? clip.poster : `https://sakugaa.com${clip.poster}`)
@@ -115,6 +115,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
 
     return (
         <main className="min-h-screen bg-background text-foreground">
+            <PrepareFrames frames={laterFrames} />
             {jsonLd && (
                 <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
             )}

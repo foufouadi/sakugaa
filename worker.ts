@@ -8,12 +8,12 @@ import next from './.open-next/worker.js';
 import { errorNote } from './lib/error-note';
 import { frameKey, frameResponse, frameStoreKey, frameTime, type FrameStore } from './lib/frame-key';
 import { isIncomplete } from './lib/incomplete';
-import { markRobot } from './lib/robot-visit';
 import { damagedState, ROUTER_STATE } from './lib/router-state';
 import { accountResponse } from './server/accounts';
-import { botLabel, checkAlerts, isInternal, isPlainRobot, logRequest, recordHit, saveSnapshot, type AnalyticsEnv } from './server/analytics';
+import { checkAlerts, isInternal, isPlainRobot, logRequest, recordHit, saveSnapshot, type AnalyticsEnv } from './server/analytics';
 import { isReady } from './server/env';
 import { cleanMatches, matchResponse } from './server/matches';
+import { prepareResponse } from './server/prepare';
 import { currentUser } from './server/session';
 
 interface Env extends AnalyticsEnv {
@@ -149,6 +149,11 @@ const worker = {
     async fetch(request: Request, env: Env, ctx: Context): Promise<Response> {
         const url = new URL(request.url);
         if (url.pathname === '/api/hit') return recordHit(request, env);
+        if (url.pathname === '/api/prepare') return prepareResponse(request, env, ctx, async path => {
+            const ready = await cachedFrame(new URL(path, url), path.slice(path.lastIndexOf('/') + 1), env, ctx);
+            await ready?.body?.cancel();
+            return Boolean(ready);
+        });
         // Next répond 500 quand cet en-tête est abîmé. Sans lui, il envoie simplement la page entière.
         // Retiré avant Next, et pas après l'erreur : Next redirige selon ces en-têtes, et tournerait en rond.
         const damage = damagedState(request.headers);
@@ -158,8 +163,6 @@ const worker = {
             headers.delete(ROUTER_STATE);
             asked = new Request(request, { headers });
         }
-        // Robots, et pages que le site rafraîchit lui-même : aucune image préparée d'avance.
-        if (botLabel(request)) markRobot(ctx);
         let response: Response;
         try {
             response = await handle(asked, url, env, ctx);

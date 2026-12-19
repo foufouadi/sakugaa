@@ -8,7 +8,7 @@ export interface Database {
     prepare(sql: string): Statement;
     batch(statements: Statement[]): Promise<unknown>;
 }
-interface Limiter { limit(options: { key: string }): Promise<{ success: boolean }> }
+export interface Limiter { limit(options: { key: string }): Promise<{ success: boolean }> }
 
 export interface AccountEnv {
     DB?: Database;
