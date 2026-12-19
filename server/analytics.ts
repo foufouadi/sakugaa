@@ -317,8 +317,8 @@ export interface Stats {
     visits: VisitStats | null;
     /** Personnes sur le site dans la dernière demi-heure ; absent des anciens résumés. */
     active?: number;
-    totals: { visitors: number; views: number; humanRequests: number; botRequests: number; humanErrors: number; botErrors: number; searches: number; compares: number; emptySearches: number; contacts: number; accounts: number; comments: number; favorites: number; totalAccounts: number };
-    daily: { day: string; visitors: number; views: number; humans: number; bots: number; humanErrors: number; botErrors: number; cut: number; accounts: number; comments: number; favorites: number }[];
+    totals: { visitors: number; views: number; humanRequests: number; botRequests: number; humanErrors: number; botErrors: number; searches: number; compares: number; emptySearches: number; contacts: number; accounts: number; comments: number; favorites: number; totalAccounts: number; totalFavorites: number };
+    daily: { day: string; visitors: number; views: number; humans: number; bots: number; humanErrors: number; botErrors: number; cut: number; accounts: number; comments: number }[];
     pages: (Omit<Watched, 'people'> & { people?: number })[];
     /** Scènes les plus vues, recherches et ce qui monte ; absents des anciens résumés. */
     clips?: Watched[];
@@ -399,7 +399,7 @@ export async function collectStats(env: AnalyticsEnv, days: number): Promise<Sta
         [], problems, table,
     );
 
-    const [requests, visitors, views, earlier, origins, events, empty, typed, referrers, countries, cities, devices, browsers, systems, languages, errors, notes, users, comments, favorites, totalAccounts, cloud, members, visits, active, tidiedAt] = await Promise.all([
+    const [requests, visitors, views, earlier, origins, events, empty, typed, referrers, countries, cities, devices, browsers, systems, languages, errors, notes, users, comments, totalFavorites, totalAccounts, cloud, members, visits, active, tidiedAt] = await Promise.all([
         q('requêtes', `SELECT ${day} AS day, blob5 AS bot, double1 >= 500 AS failed, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'req' AND ${period} GROUP BY day, bot, failed`),
         q('visiteurs', `SELECT ${day} AS day, blob6 AS visitor, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'view' AND blob5 = '' AND ${period} GROUP BY day, visitor LIMIT 50000`),
         q('pages', `SELECT blob2 AS path, blob8 AS title, blob3 AS query, blob6 AS visitor, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'view' AND blob5 = '' AND ${period} GROUP BY path, title, query, visitor ORDER BY n DESC LIMIT ${MAX_VIEWS}`),
@@ -419,8 +419,7 @@ export async function collectStats(env: AnalyticsEnv, days: number): Promise<Sta
         q('notes', `SELECT blob3 AS note, blob2 AS path, blob5 AS bot, ${quarter} AS slot, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'req' AND blob3 != '' AND double1 < 500 AND ${period} GROUP BY note, path, bot, slot ORDER BY slot DESC LIMIT 5000`),
         perDay('users', 'created_at'),
         perDay('comments', 'created_at'),
-        // Seule date en millisecondes : elle départage des favoris ajoutés ensemble.
-        perDay('favorites', 'added_at / 1000'),
+        settle(db.prepare('SELECT count(*) AS n FROM favorites').first<{ n: number }>().then(row => row?.n ?? 0), 0, problems, 'favoris'),
         settle(db.prepare('SELECT count(*) AS n FROM users').first<{ n: number }>().then(row => row?.n ?? 0), 0, problems, 'comptes'),
         configured ? settle(outcomes(env, new Date(since * 1000)), null, problems, 'Cloudflare') : Promise.resolve(null),
         settle(db.prepare('SELECT name, created_at AS createdAt FROM users ORDER BY created_at DESC LIMIT 20').all<Stats['members'][number]>().then(r => r.results), [], problems, 'pseudos'),
@@ -430,7 +429,7 @@ export async function collectStats(env: AnalyticsEnv, days: number): Promise<Sta
     ]);
 
     const list = slotsBack(hourly ? 24 : days, hourly);
-    const daily = new Map(list.map(d => [d, { day: d, visitors: 0, views: 0, humans: 0, bots: 0, humanErrors: 0, botErrors: 0, cut: 0, accounts: 0, comments: 0, favorites: 0 }]));
+    const daily = new Map(list.map(d => [d, { day: d, visitors: 0, views: 0, humans: 0, bots: 0, humanErrors: 0, botErrors: 0, cut: 0, accounts: 0, comments: 0 }]));
     const bots = new Map<string, number>();
     for (const row of requests) {
         if (row.bot === INTERNAL) continue;
@@ -451,7 +450,7 @@ export async function collectStats(env: AnalyticsEnv, days: number): Promise<Sta
         entry.visitors += 1;
         entry.views += n(row.n);
     }
-    for (const [rows, field] of [[users, 'accounts'], [comments, 'comments'], [favorites, 'favorites']] as const) {
+    for (const [rows, field] of [[users, 'accounts'], [comments, 'comments']] as const) {
         for (const row of rows) {
             const entry = daily.get(row.day);
             if (entry) entry[field] += row.n;
@@ -503,7 +502,9 @@ export async function collectStats(env: AnalyticsEnv, days: number): Promise<Sta
             visitors: people.size, views: sum('views'), humanRequests: sum('humans'), botRequests: sum('bots'),
             humanErrors: sum('humanErrors'), botErrors: sum('botErrors'),
             searches: viewed.reduce((total, row) => total + (row.query ? row.n : 0), 0), compares: event('compare'), emptySearches: event('empty'), contacts: event('contact'),
-            accounts: sum('accounts'), comments: sum('comments'), favorites: sum('favorites'), totalAccounts,
+            accounts: sum('accounts'), comments: sum('comments'), totalAccounts, totalFavorites,
+            // Cœurs cliqués, avec ou sans compte : les favoris enregistrés ne montrent que ceux des comptes.
+            favorites: event('favorite'),
         },
         daily: rows,
         pages: watched(viewed, 15),

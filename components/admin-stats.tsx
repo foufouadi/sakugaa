@@ -240,7 +240,7 @@ function Overview({ stats, open, todo }: { stats: Stats; open: (tab: Tab) => voi
             <TwoColumns>
                 <VisitorChart stats={stats} />
                 <Card title="Comptes et messages">
-                    <Facts rows={[['Comptes créés', `${fmt(t.accounts)} (${fmt(t.totalAccounts)} en tout)`], ['Commentaires', fmt(t.comments)], ['Favoris', fmt(t.favorites)], ['Messages de contact', fmt(t.contacts)]]} />
+                    <Facts rows={[['Comptes créés', `${fmt(t.accounts)} (${fmt(t.totalAccounts)} en tout)`], ['Commentaires', fmt(t.comments)], ['Favoris ajoutés', `${fmt(t.favorites)} (${fmt(t.totalFavorites)} gardés sur les comptes)`], ['Messages de contact', fmt(t.contacts)]]} />
                 </Card>
                 <Rising stats={stats} />
             </TwoColumns>
