@@ -79,6 +79,14 @@ const WORDS: Record<string, string> = {
     fight: 'fighting', fights: 'fighting', battle: 'fighting', dance: 'dancing', fly: 'flying', fall: 'falling',
     robot: 'mecha', robots: 'mecha', transformation: 'henshin', smear: 'smears', 'impact frame': 'impact_frames',
     'key animation': 'genga', storyboards: 'storyboard', layouts: 'layout', thunder: 'lightning', electricity: 'lightning',
+    走路: 'walk_cycle', 跑步: 'running', 战斗: 'fighting', 打斗: 'fighting',
+};
+
+/** Mots sans étiquette à eux, rapprochés de la plus voisine. En dernier recours : « sword stranger » reste un titre. */
+const NEAR: Record<string, string> = {
+    sword: 'fighting', swords: 'fighting', katana: 'fighting', slash: 'fighting', slashes: 'fighting', parry: 'fighting', combat: 'fighting',
+    kick: 'fighting', kicks: 'fighting', punches: 'fighting', punching: 'fighting',
+    turning: 'rotation', spin: 'rotation', spinning: 'rotation', rain: 'liquid', waves: 'liquid', splash: 'liquid',
 };
 
 /** Un nom déjà pris par une vraie étiquette, sauf si elle est presque vide : l'animateur « saitama » n'a que 2 clips. */
@@ -315,7 +323,7 @@ const SMALL = new Set('a an and at de for from in la le no of on san the to wa w
 export const SCENE = new Set(`angry anime animation aura back best bike bird birds blood boat body boxing boy boys camera car cat cats city clip clips
     cloud clouds combat cute dark death dog dogs door drawing dress drinking eating effect ending energy epic eye eyes face faces fast feet finger fish
     flower flowers forest game ghost girl girls good gun guns hand hands happy head heart horse house hug hugging jumping kick kicks kiss kissing laugh
-    laughing leaf leaves legs light looking love magic man martial men monkey moon morning mouth movement movie music new night ocean old opening piano
+    laughing leaf leaves legs light looking love magic man martial medieval men monkey moon morning mouth movement movie music new night ocean old opening parry piano
     plane power punches rain red river rock scene school sea shadow ship shot sitting sky sleep sleeping slow smile smiling snow space standing star stars
     street sun sunset super sword swords talking time train transform tree trees turning walk war water wave waves white wings woman women world writing`.split(/\s+/));
 const AHEAD = 2.5;
@@ -365,14 +373,14 @@ function betterKnown(index: TagIndex, entry: Entry, text: string): Entry | undef
 }
 
 /** Étiquettes d'une saison : la sienne si elle existe, sinon l'anime et « season:2 », cherchée dans la source des clips. */
-function seasonTags(index: TagIndex, anime: string, season: Season): string[] | null {
+function seasonTags(index: TagIndex, anime: string, season: Season, sure: boolean): string[] | null {
     const part = familyOf(index.parts, anime)?.parts.find(p => seasonNumber(p) === season);
     if (part) return part[0].split(' ');
     const base = anime.replace(/_series$/, '');
     const tagOf = (n: Season) => seasonNames(base, n).find(name => index.byName.get(name)?.[1] === 's');
     const own = tagOf(season);
     if (own) return [own];
-    if (season === 'final') return null;
+    if (season === 'final' || !sure) return null;
     const main = index.byName.has(base) ? base : anime;
     // Les saisons suivantes ont leur étiquette : le nom seul est donc la première.
     if (season === 1 && main === base && tagOf(2)) return [base];
@@ -397,12 +405,15 @@ export function understand(index: TagIndex, text: string, picked = false): Under
         return { tags: [(known ?? whole)[0]], missed: '', otherAnime: [], ...(known && { typed: text.trim() }) };
     }
 
-    const asked = picked ? null : askedSeason(nameKey(text));
+    const written = picked ? null : askedSeason(nameKey(text));
+    // « cyberpunk edgerunners 2 » : un chiffre à la fin est une saison, si l'anime en a bien une de ce numéro.
+    const number = picked || written ? null : /^(.*\D) ([2-9])$/.exec(nameKey(text));
+    const asked = number ? { rest: number[1]!, season: Number(number[2]) } : written;
     if (asked?.rest) {
         const rest = understand(index, asked.rest);
         const anime = rest.tags.find(tag => index.byName.get(tag)?.[1] === 's');
-        const found = anime && seasonTags(index, anime, asked.season);
-        if (found) return { ...rest, tags: rest.tags.flatMap(tag => tag === anime ? found : [tag]), ...(rest.typed && { typed: text.trim() }) };
+        const found = anime && seasonTags(index, anime, asked.season, !number);
+        if (found && !(number && rest.missed)) return { ...rest, tags: rest.tags.flatMap(tag => tag === anime ? found : [tag]), ...(rest.typed && { typed: text.trim() }) };
     }
 
     const all = nameKey(text).split(' ').filter(Boolean);
@@ -422,6 +433,8 @@ export function understand(index: TagIndex, text: string, picked = false): Under
     // Il reste un mot inconnu : c'est peut-être un personnage mal écrit.
     const person = missed.length && !picked ? closestCharacter(index, words.join(' ')) : undefined;
     if (person) return { tags: [person.entry[0]], missed: '', otherAnime: [], typed: text.trim() };
+    const near = found.length || picked ? undefined : words.map(word => NEAR[word]).find(tag => tag && index.byName.has(tag));
+    if (near) return { tags: [near], missed: '', otherAnime: [], typed: text.trim() };
     // Rien de reconnu : on cherche le texte tel quel, la page dira qu'il n'y a rien.
     if (!found.length) return { tags: typed ? [typed] : [], missed: '', otherAnime: [] };
     const names = (kind: (k: TagKind) => boolean) => [...new Set(found.filter(entry => kind(entry[1])).map(entry => entry[0]))];
