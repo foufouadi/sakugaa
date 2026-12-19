@@ -8,7 +8,7 @@ import { clipLabel, ClipGrid } from '@/components/clip-card';
 import { ClipImageViewer } from '@/components/clip-image-viewer';
 import { ClipPlayer } from '@/components/clip-player';
 import { ClipTags } from '@/components/clip-tags';
-import { ClipVersions, CompareButton } from '@/components/clip-versions';
+import { ClipVersions, CompareButton, CompareInvite } from '@/components/clip-versions';
 import { Comments } from '@/components/comments';
 import { FavoriteButton } from '@/components/favorite-button';
 import { ShareButton } from '@/components/share-button';
@@ -17,6 +17,7 @@ import { prepareFrames } from '@/lib/frames';
 import { animeHref, artistHref } from '@/lib/featured-artists';
 import { playerLink, readPlayerStart } from '@/lib/player-link';
 import { imageUrl } from '@/lib/proxy';
+import { bothStages } from '@/lib/stage';
 import { getClip, getClips, prettyTag } from '@/lib/sakuga';
 import type { ClipCardData, ClipDetail } from '@/app/type/sakugabooru';
 
@@ -123,12 +124,15 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-10 mt-6">
                     <div className="lg:col-span-2 space-y-8 min-w-0">
-                        <div className="rounded-2xl overflow-hidden bg-black border border-border">
+                        <div className="space-y-4">
+                            <div className="rounded-2xl overflow-hidden bg-black border border-border">
                                 {clip.isVideo ? (
                                     <ClipPlayer primary key={clip.id} clipId={clip.id} start={start} src={clip.videoSrc} poster={clip.frame || clip.poster} width={clip.width} height={clip.height} title={clipLabel(clip)} />
                                 ) : (
                                     <ClipImageViewer src={clip.imageSrc} fullSrc={imageUrl(clip.fileUrl) || clip.imageSrc} alt={clipLabel(clip)} width={clip.width} height={clip.height} />
                                 )}
+                            </div>
+                            {clip.versions.length > 0 && <CompareInvite versions={clip.versions} currentId={clip.id} />}
                         </div>
 
                         <div className="flex flex-wrap justify-between items-start gap-6">
@@ -150,7 +154,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                                 </div>
                             </div>
                             <div className="flex flex-wrap gap-2">
-                                {clip.versions.length > 0 && <CompareButton />}
+                                {clip.versions.length > 0 && !bothStages(clip.versions) && <CompareButton />}
                                 <FavoriteButton clip={card} />
                                 <ShareButton clipId={clip.id} title={clipLabel(clip)} isVideo={clip.isVideo} />
                                 <DownloadButton fileUrl={clip.fileUrl} clipId={clip.id} fileSize={clip.fileSize} ext={clip.ext} />

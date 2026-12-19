@@ -4,10 +4,16 @@ import { Columns2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ClipCompare } from "@/components/clip-compare";
+import { ClipImage } from "@/components/clip-image";
 import { Thumbnail, thumbnailClass } from "@/components/clip-thumbnail";
 import { LinkPending } from "@/components/link-pending";
 import type { ClipVersion } from "@/app/type/sakugabooru";
+import { knownPieces } from "@/lib/known-matches";
+import { bothStages } from "@/lib/stage";
 import { track } from "@/lib/track";
+
+/** Milieu de la première image d'un passage, à 24 images par seconde. */
+const HALF_FRAME = 1001 / 48000;
 
 const pill = "btn-smooth inline-flex items-center justify-center gap-2 h-10 shrink-0 rounded-full border border-border bg-surface-muted text-sm font-semibold text-foreground hover:border-white/35";
 
@@ -36,11 +42,56 @@ function Group({ title, versions, currentId, className = '' }: { title: string; 
 }
 
 const OPEN_COMPARE = 'sakugaa:compare';
+/** La fenêtre elle-même appartient à ClipVersions. */
+const openCompare = () => window.dispatchEvent(new Event(OPEN_COMPARE));
 
-/** À côté de Download ; la fenêtre elle-même appartient à ClipVersions. */
+const pickFrom = (side: ClipVersion[], ...ids: number[]) => ids.map(id => side.find(version => version.id === id)).find(Boolean) ?? side[0];
+
+/** Image d'un calage déjà connu : les deux moitiés montrent alors le même instant. */
+const frameAt = (version: ClipVersion, time?: number) => version.frame && time !== undefined ? `${version.frame}?t=${time.toFixed(3)}` : version.frame;
+
+/** Sous la vidéo : une image coupée en deux, animation et dessin, qui ouvre la comparaison. */
+export function CompareInvite({ versions, currentId }: { versions: ClipVersion[]; currentId: number }) {
+    const stages = bothStages(versions);
+    const finished = stages && pickFrom(stages.finished, currentId);
+    const drawing = stages && pickFrom(stages.drawings, currentId);
+    if (!finished || !drawing) return null;
+    const piece = knownPieces(finished.movingSrc, drawing.movingSrc)?.[0];
+    const start = piece && piece.from + HALF_FRAME;
+    // Qui regarde déjà un clip explicite n'a pas besoin d'un flou juste en dessous.
+    const watched = versions.find(version => version.id === currentId);
+    const blur = !watched?.explicit && (finished.explicit || drawing.explicit) ? 'blur-xl scale-110' : '';
+    return (
+        <button type="button" onClick={openCompare} className="group btn-smooth flex w-full items-center gap-4 sm:gap-6 rounded-2xl border border-border bg-card p-2.5 sm:p-3 text-left hover:border-white/35">
+            <span aria-hidden="true" className="relative block aspect-video w-36 sm:w-60 shrink-0 overflow-hidden rounded-xl bg-black">
+                <span className={`absolute inset-0 ${blur}`}>
+                    <ClipImage frame={frameAt(finished, start)} poster={finished.poster} alt="" />
+                </span>
+                <span className="absolute inset-0 [clip-path:inset(0_0_0_50%)]">
+                    <span className={`absolute inset-0 bg-black ${blur}`}>
+                        <ClipImage frame={frameAt(drawing, piece && start! + piece.offset)} poster={drawing.poster} alt="" />
+                    </span>
+                </span>
+                <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-white" />
+            </span>
+            <span className="min-w-0 flex-1">
+                <span className="block text-base sm:text-lg font-bold text-foreground">See the drawings behind this clip</span>
+                <span className="mt-1 hidden sm:block text-sm text-muted-foreground">Watch the animation and its drawings side by side, frame by frame.</span>
+                <span className="mt-1.5 inline-flex items-center gap-2 text-sm font-semibold text-foreground sm:hidden">
+                    <Columns2 size={16} aria-hidden="true" /> Compare
+                </span>
+            </span>
+            <span className="mr-3 hidden sm:inline-flex shrink-0 items-center gap-2 rounded-full bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition-colors duration-200 group-hover:bg-white">
+                <Columns2 size={18} aria-hidden="true" /> Compare
+            </span>
+        </button>
+    );
+}
+
+/** À côté de Download, quand il n'y a pas de dessins à montrer. */
 export function CompareButton() {
     return (
-        <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_COMPARE))} className="btn-smooth flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-foreground text-background hover:bg-white">
+        <button type="button" onClick={openCompare} className="btn-smooth flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-foreground text-background hover:bg-white">
             <Columns2 size={18} aria-hidden="true" />
             Compare
         </button>
@@ -99,12 +150,10 @@ export function ClipVersions({ versions, currentId }: { versions: ClipVersion[];
     const current = versions.find(version => version.id === currentId);
     if (!current) return null;
 
-    const finished = versions.filter(version => !version.stage);
-    const drawings = versions.filter(version => version.stage);
-    const mixed = finished.length > 0 && drawings.length > 0;
-    const left = mixed ? finished : [current];
-    const right = mixed ? drawings : versions.filter(version => version.id !== currentId);
-    const pick = (side: ClipVersion[]) => side.find(version => version.id === currentId) ?? side.find(version => version.id === wanted) ?? side[0] ?? current;
+    const mixed = bothStages(versions);
+    const left = mixed ? mixed.finished : [current];
+    const right = mixed ? mixed.drawings : versions.filter(version => version.id !== currentId);
+    const pick = (side: ClipVersion[]) => pickFrom(side, currentId, wanted) ?? current;
 
     return (
         <section aria-labelledby="versions-title">
@@ -114,12 +163,12 @@ export function ClipVersions({ versions, currentId }: { versions: ClipVersion[];
 
             {mixed ? (
                 <div className="flex flex-col sm:flex-row gap-5 sm:gap-6">
-                    <Group title="Finished animation" versions={finished} currentId={currentId} className="sm:shrink-0 sm:max-w-[50%]" />
+                    <Group title="Finished animation" versions={mixed.finished} currentId={currentId} className="sm:shrink-0 sm:max-w-[50%]" />
                     <div aria-hidden="true" className="hidden sm:block w-px shrink-0 bg-border" />
-                    <Group title="Drawings" versions={drawings} currentId={currentId} className="sm:flex-1" />
+                    <Group title="Drawings" versions={mixed.drawings} currentId={currentId} className="sm:flex-1" />
                 </div>
             ) : (
-                <Group title={drawings.length ? 'Drawings' : 'Finished animation'} versions={versions} currentId={currentId} />
+                <Group title={current.stage ? 'Drawings' : 'Finished animation'} versions={versions} currentId={currentId} />
             )}
 
             <dialog
