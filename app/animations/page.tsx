@@ -67,6 +67,9 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     };
 }
 
+/** Proposées quand un mot ne donne rien : des choses très différentes, qui ont toutes beaucoup de clips. */
+const IDEAS = ['fighting', 'running', 'hair', 'crying', 'explosions', 'food', 'animals', 'dancing'];
+
 async function Results({ tags, page, anime }: { tags: string[]; page: number; anime: string[] }) {
     const [clips, total] = await Promise.all([getClips(tags.join(' '), page), getClipCount(tags.join(' '))]);
     const last = total === null ? undefined : Math.max(1, Math.min(5000, Math.ceil(total / PAGE_SIZE)));
@@ -83,11 +86,20 @@ async function Results({ tags, page, anime }: { tags: string[]; page: number; an
                         : season && anime.length === 1 ? `Sakugabooru doesn't say which clips are from season ${seasonOf(season)}. You can see them all together:`
                         : anime.length > 1 ? 'A clip belongs to one anime only. Pick one:'
                             : wanted.length > 1 ? 'No clip has all of these at once. Try one:'
-                                : 'Try another spelling, or pick a suggestion while typing.'}
+                                : 'Clips are sorted by anime, animator and what moves on screen. Try another word, or one of these:'}
                 </p>
                 {page === 1 && (wanted.length > 1 || season) && (
                     <div className="mb-8 flex flex-wrap justify-center gap-2.5">
                         {(anime.length > 1 ? anime : wanted).map(tag => (
+                            <Link key={tag} href={listHref([tag])} prefetch={false} className="btn-smooth text-sm px-4 py-2 rounded-full font-medium border bg-card text-foreground border-border hover:border-white/30">
+                                <PendingLabel>{prettyTag(tag)}</PendingLabel>
+                            </Link>
+                        ))}
+                    </div>
+                )}
+                {page === 1 && wanted.length <= 1 && !season && (
+                    <div className="mb-8 flex flex-wrap justify-center gap-2.5">
+                        {IDEAS.map(tag => (
                             <Link key={tag} href={listHref([tag])} prefetch={false} className="btn-smooth text-sm px-4 py-2 rounded-full font-medium border bg-card text-foreground border-border hover:border-white/30">
                                 <PendingLabel>{prettyTag(tag)}</PendingLabel>
                             </Link>

@@ -49,6 +49,7 @@ interface Visit {
     pages: number;
     /** A vu une erreur ou une recherche vide, et n'a rien ouvert ensuite. */
     leftAfter: 'error' | 'empty' | null;
+    /** « interested » : une action, ou plusieurs clips ouverts. Le temps n'en dit rien : on peut rester longtemps à chercher. */
     verdict: 'interested' | 'short' | 'left';
     steps: Step[];
 }
@@ -81,6 +82,8 @@ export interface VisitStats {
 export interface PageCount { path: string; title: string; visits: number }
 
 const ACTIONS = ['compare', 'favorite', 'share', 'download'];
+/** Clips différents ouverts pendant la même visite. */
+const HOOKED_CLIPS = 3;
 
 function placeOf(step: Pick<Step, 'path' | 'detail'>): string {
     const { path } = step;
@@ -120,7 +123,8 @@ function buildVisits(rows: StepRow[]): Visit[] {
         const lastView = group.findLastIndex(row => row.kind === 'view');
         const ending = group.slice(lastView);
         const leftAfter = ending.some(row => row.kind === 'error') ? 'error' : ending.some(row => row.kind === 'empty') ? 'empty' : null;
-        const verdict = acted || views.length >= 4 || (seconds ?? 0) >= 60 ? 'interested' : views.length === 1 && seconds !== null && seconds < 15 ? 'left' : 'short';
+        const clips = new Set(views.filter(row => row.path.startsWith('/clips/')).map(row => row.path)).size;
+        const verdict = acted || clips >= HOOKED_CLIPS ? 'interested' : views.length === 1 && seconds !== null && seconds < 15 ? 'left' : 'short';
         // Plusieurs mesures de la même page (onglet quitté puis repris) n'en font qu'une.
         const steps: Step[] = [];
         for (const { kind, path, detail, title, seconds: spent } of group) {

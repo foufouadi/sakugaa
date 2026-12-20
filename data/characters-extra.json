@@ -1,9 +1,10 @@
 {
+  "boruto:_naruto_next_generations": ["Baryon Mode", "Naruto Baryon Mode"],
   "naruto": ["Itachi", "Boruto", "Minato", "Jiraiya", "Pain", "Tobi", "Might Guy", "Kaguya Otsutsuki", "Kawaki", "Hashirama", "Tobirama", "サスケ", "佐助", "鸣人", "卡卡西", "ナルト", "カカシ", "Sakura Haruno", "Hinata"],
   "one_piece": ["Luffy", "Gear 5", "Gear Fifth", "Kaido", "Shanks", "Whitebeard", "Trafalgar Law", "Portgas D. Ace", "Big Mom", "Blackbeard", "Boa Hancock", "Yamato One Piece", "Katakuri", "Sabo", "Jinbe", "Lucci", "ルフィ", "路飞", "ゾロ", "索隆", "Law", "Ace D. Portgas"],
   "dragon_ball_series": ["Goku", "Gogeta", "Vegito", "Broly", "Cell", "Majin Buu", "Buu", "Bardock", "Goku Black", "Kid Buu", "Freezer", "Ultra Instinct", "Kamehameha", "Son Goku", "悟空", "贝吉塔", "ベジータ", "Trunks", "Gohan", "Sayayin", "Super Sayayin", "Saiyajin"],
   "bleach_series": ["Aizen", "Sosuke Aizen", "Zaraki", "Kenpachi", "Kenpachi Zaraki", "Grimmjow", "Yamamoto Genryusai", "Yhwach", "Toshiro Hitsugaya", "Hitsugaya", "Gin Ichimaru"],
-  "jujutsu_kaisen_series": ["Gojo", "Sukuna", "Toji", "Toji Fushiguro", "Mahito", "Jogo", "Nanami", "Kento Nanami", "Choso", "Mahoraga", "Aoi Todo", "Kenjaku", "Naoya Zenin", "Hakari", "Inumaki", "Dagon", "Hanami", "五条", "宿傩", "Yuta", "Yuji"],
+  "jujutsu_kaisen_series": ["Gojo", "Sukuna", "Toji", "Toji Fushiguro", "Mahito", "Jogo", "Nanami", "Kento Nanami", "Choso", "Mahoraga", "Aoi Todo", "Kenjaku", "Naoya Zenin", "Zenin Naoya", "Naoya", "Hakari", "Inumaki", "Dagon", "Hanami", "五条", "宿傩", "Yuta", "Yuji"],
   "my_hero_academia_series": ["Deku", "Bakugo", "Todoroki", "Endeavor", "All For One", "Shigaraki", "Tomura Shigaraki", "Himiko Toga", "Uraraka", "Eraserhead", "Aizawa", "Kirishima", "Mirko", "Stain", "Overhaul", "Lemillion"],
   "shingeki_no_kyojin_series": ["Levi", "Eren", "Mikasa", "Armin", "Erwin", "Zeke", "Zeke Yeager", "Beast Titan", "Colossal Titan", "Armored Titan", "Female Titan", "Hange", "Falco", "Gabi"],
   "kimetsu_no_yaiba_series": ["Tanjiro", "Zenitsu", "Inosuke", "Rengoku", "Kyojuro Rengoku", "Akaza", "Giyu", "Tengen Uzui", "Uzui", "Tomioka", "Muzan", "Kokushibo", "Muichiro", "Muichiro Tokito", "Mitsuri", "Mitsuri Kanroji", "Obanai", "Gyomei", "Sanemi", "Daki", "Gyutaro", "Doma", "Shinobu"],

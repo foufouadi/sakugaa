@@ -18,6 +18,7 @@ export function Footer() {
                     <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
                     <Link href="/legal" className="hover:text-foreground transition-colors">Legal</Link>
                     <a href="https://www.tiktok.com/@sakugaa" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors">TikTok</a>
+                    <a href="https://x.com/foufouadi_" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors">Twitter</a>
                     <a href="https://github.com/foufouadi/sakugaa" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors">GitHub</a>
                     <KofiLink />
                 </nav>

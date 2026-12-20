@@ -72,13 +72,24 @@ function wholeSeries(byName: Map<string, Entry>, entry: Entry): Entry {
     return series && series[1] === 's' && series[2] >= entry[2] ? series : entry;
 }
 
+/** Mots qui ne précisent rien ici, sauf seuls : « sakuga » montre alors tous les clips animés. */
+const FILLER = new Set(['sakuga', 'clip', 'clips']);
+
 /** Mots courants que Sakugabooru nomme autrement. */
 const WORDS: Record<string, string> = {
+    sakuga: 'animated', clip: 'animated', clips: 'animated',
     run: 'running', runs: 'running', sprint: 'running', walk: 'walk_cycle',
     sad: 'crying', sadness: 'crying', cry: 'crying', tears: 'crying',
     fight: 'fighting', fights: 'fighting', battle: 'fighting', dance: 'dancing', fly: 'flying', fall: 'falling',
     robot: 'mecha', robots: 'mecha', transformation: 'henshin', transform: 'henshin', transforms: 'henshin', transforming: 'henshin', smear: 'smears', 'impact frame': 'impact_frames',
     'key animation': 'genga', storyboards: 'storyboard', layouts: 'layout', thunder: 'lightning', electricity: 'lightning',
+    // Français et espagnol : beaucoup de visiteurs tapent dans leur langue.
+    feu: 'fire', flamme: 'fire', flammes: 'fire', eau: 'liquid', vent: 'wind', glace: 'ice', foudre: 'lightning', eclair: 'lightning', eclairs: 'lightning',
+    fumee: 'smoke', etincelles: 'sparks', cheveux: 'hair', bagarre: 'fighting', courir: 'running', course: 'running', marcher: 'walk_cycle', marche: 'walk_cycle',
+    danse: 'dancing', danser: 'dancing', pleurer: 'crying', larmes: 'crying', triste: 'crying', voler: 'flying', tomber: 'falling', chute: 'falling',
+    animaux: 'animals', nourriture: 'food', foule: 'crowd', voiture: 'vehicle', voitures: 'vehicle', 'noir et blanc': 'black_and_white',
+    fuego: 'fire', agua: 'liquid', viento: 'wind', hielo: 'ice', rayos: 'lightning', humo: 'smoke', pelea: 'fighting', peleas: 'fighting', correr: 'running',
+    bailar: 'dancing', baile: 'dancing', llorar: 'crying', volar: 'flying', animales: 'animals', comida: 'food', explosiones: 'explosions',
     走路: 'walk_cycle', 跑步: 'running', 战斗: 'fighting', 打斗: 'fighting',
 };
 
@@ -206,7 +217,9 @@ export function suggest(index: TagIndex, text: string, allowed: (name: string, k
         return close.map(([name, kind, count]) => ({ name, kind, count }));
     }
     const byCount = [...via.keys(), ...people.keys()].sort((a, b) => b[2] - a[2]);
-    return [...new Set([...(exact && ok(exact) ? [exact] : []), ...starts, ...byCount, ...contains])].slice(0, limit).map(entry => {
+    // « mob p » : Mob Psycho 100 passe avant un épisode spécial presque vide dont l'étiquette commence pareil.
+    const famous = byCount.filter(entry => nameKey(via.get(entry) ?? '').startsWith(query) && entry[2] >= (starts[0]?.[2] ?? Infinity) * OBSCURE);
+    return [...new Set([...(exact && ok(exact) ? [exact] : []), ...famous, ...starts, ...byCount, ...contains])].slice(0, limit).map(entry => {
         const other = via.get(entry) ?? people.get(entry);
         return { name: entry[0], kind: entry[1], count: entry[2], ...(other && !nameKey(entry[0]).startsWith(query) ? { via: other } : {}) };
     });
@@ -417,7 +430,10 @@ export function understand(index: TagIndex, text: string, picked = false): Under
 
     const all = nameKey(text).split(' ').filter(Boolean);
     // « gojo vs sukuna » : le mot de liaison ne compte pas.
-    const words = all.length > 2 ? all.filter(word => word !== 'vs' && word !== 'versus') : all;
+    const linked = all.length > 2 ? all.filter(word => word !== 'vs' && word !== 'versus') : all;
+    // « naruto sakuga » : tout le site en est.
+    const precise = linked.filter(word => !FILLER.has(word));
+    const words = precise.length ? precise : linked;
     const exact = split(index, words, false);
     // Un mot du titre passe avant une faute de frappe, sans ajouter un deuxième anime ou animateur.
     const fromWords = exact.missed.length ? keywords(index, exact.missed, exact.found) : [];

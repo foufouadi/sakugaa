@@ -8,12 +8,12 @@ const ACTIONS: Record<string, string> = { compare: 'Ont ouvert le comparateur', 
 /** Les visites en trois groupes, avec la règle écrite à côté : un pourcentage seul ne se comprend pas. */
 export function VisitGroups({ visits: v }: { visits: VisitStats }) {
     const groups = [
-        { label: 'Sont restés', rule: 'Au moins 1 minute, 4 pages, ou une action comme un favori', count: v.interested, color: HUMAN },
-        { label: 'Ont regardé un peu', rule: 'Entre les deux', count: v.total - v.interested - v.left, color: '#7d8494' },
+        { label: 'Ont accroché', rule: 'Au moins 3 clips ouverts, ou une action : favori, partage, téléchargement, comparateur', count: v.interested, color: HUMAN },
+        { label: 'Ont jeté un œil', rule: 'Moins de 3 clips ouverts, et aucune action', count: v.total - v.interested - v.left, color: '#7d8494' },
         { label: 'Sont repartis aussitôt', rule: 'Une seule page, moins de 15 secondes', count: v.left, color: '#3f4450' },
     ];
     return (
-        <Card title="Est-ce que le site leur plaît ?" hint={`${plural(v.total, 'visite')}. Quelqu'un qui revient après une demi-heure fait une nouvelle visite.`}>
+        <Card title="Est-ce qu'ils accrochent ?" hint={`Sur ${plural(v.total, 'visite')}. On ne peut pas savoir s'ils aiment, seulement ce qu'ils font. Le temps passé ne compte pas : on peut rester longtemps sans rien trouver.`}>
             <div aria-hidden="true" className="mt-4 flex h-3 gap-0.5 overflow-hidden rounded-full">
                 {groups.map(({ label, count, color }) => count > 0 && <span key={label} style={{ flexGrow: count, background: color }} />)}
             </div>
