@@ -51,8 +51,7 @@ export default function PrivacyPage() {
                 <p>
                     If you sign in, Sakugaa uses a cookie to remember that it&apos;s you for up to 30 days. Cloudflare, the company
                     that hosts the site, also adds one of its own to tell real people from robots, because some of them try to copy
-                    everything. Neither is used for ads or to follow you on other sites, and that&apos;s why you didn&apos;t see a
-                    cookie banner when you arrived.
+                    everything.
                 </p>
                 <p>
                     If your visit looks like it comes from a robot, Cloudflare may ask you to pass a quick check first. It then
