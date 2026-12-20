@@ -145,7 +145,7 @@ export function requestKind(request: Request, url: URL): RequestKind {
 }
 
 /** Une requête vue par le Worker. Les miniatures sont regroupées, sauf en cas d'incident : on garde alors laquelle. */
-export async function logRequest(env: AnalyticsEnv, request: Request, url: URL, status: number, note = '', made = 0): Promise<void> {
+export async function logRequest(env: AnalyticsEnv, request: Request, url: URL, status: number, note = '', made = 0, bot = botLabel(request)): Promise<void> {
     // Une erreur reste une erreur, même vue par l'admin.
     if (status < 500 && !note && !made && await isAdmin(request, env)) return;
     const kind = requestKind(request, url);
@@ -153,7 +153,7 @@ export async function logRequest(env: AnalyticsEnv, request: Request, url: URL, 
     const cf = (request as Request & { cf?: CfProperties }).cf;
     env.ANALYTICS?.writeDataPoint({
         indexes: ['req'],
-        blobs: [kind, path, cut(note, 200), country(request), botLabel(request),
+        blobs: [kind, path, cut(note, 200), country(request), bot,
             cf?.httpProtocol ?? '', cut(cf?.asOrganization ?? '', 80), cut(request.headers.get('user-agent') ?? '', 150), cut(env.VERSION?.id ?? '', 8)],
         doubles: [status, made],
     });
