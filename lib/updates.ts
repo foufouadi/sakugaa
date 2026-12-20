@@ -11,6 +11,21 @@ export interface Update {
 
 export const UPDATES: { date: string; items: Update[] }[] = [
     {
+        date: '2026-12-20',
+        items: [
+            {
+                title: 'Suggestions that fit your search',
+                text: 'The buttons under the search bar used to be the same everywhere, and many of them led to an empty page. They now come from the best rated clips of what you searched, so there is always something to watch behind them.',
+                link: { href: '/animations?search=mecha', label: 'Try it with Mecha' },
+            },
+            {
+                title: 'Search in French or Spanish',
+                text: 'Common words like “feu”, “cheveux” or “pelea” now bring up the right clips. I also went through the searches that found nothing and fixed the ones I could, like Naoya or Baryon Mode.',
+                link: { href: '/animations?search=fighting', label: 'See fighting clips' },
+            },
+        ],
+    },
+    {
         date: '2026-12-19',
         items: [
             {
