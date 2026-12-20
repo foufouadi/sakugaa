@@ -12,12 +12,12 @@ import { FullTitle } from '@/components/full-title';
 import { EmptySearch } from '@/components/empty-search';
 import { animeHref, artistHref } from '@/lib/featured-artists';
 import { isSeasonTag, seasonOf } from '@/lib/season';
-import { getClipCount, getClips, PAGE_SIZE, prettyTag, resolveAnime, resolveArtist } from '@/lib/sakuga';
+import { getClipCount, getClips, getPopular, getRelated, PAGE_SIZE, prettyTag, resolveAnime, resolveArtist } from '@/lib/sakuga';
 
 export const dynamic = 'force-dynamic';
 
-const POPULAR_TAGS = ['yutaka_nakamura', 'jujutsu_kaisen', 'impact_frames', 'debris'];
-const POPULAR_ANIME = 'jujutsu_kaisen';
+/** Au-delà, l'adresse n'en garde pas plus. */
+const MAX_TAGS = 6;
 /** Étiquette de Sakugabooru pour les dessins : genga, layouts, storyboards… */
 const DRAWINGS = 'production_materials';
 
@@ -27,7 +27,7 @@ interface PageProps {
 
 async function parse(searchParams: PageProps['searchParams']) {
     const { search, page } = await searchParams;
-    const tags = [...new Set(String(search ?? '').split(/[\s,]+/).filter(Boolean))].slice(0, 6);
+    const tags = [...new Set(String(search ?? '').split(/[\s,]+/).filter(Boolean))].slice(0, MAX_TAGS);
     const pageNumber = Math.min(5000, Math.max(1, parseInt(String(page ?? '1'), 10) || 1));
     return { tags, page: pageNumber };
 }
@@ -69,6 +69,30 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 
 /** Proposées quand un mot ne donne rien : des choses très différentes, qui ont toutes beaucoup de clips. */
 const IDEAS = ['fighting', 'running', 'hair', 'crying', 'explosions', 'food', 'animals', 'dancing'];
+
+/** Sans recherche : l'anime et l'animateur de la semaine. Sinon, ce qu'on trouve dans les clips affichés. */
+async function suggestedTags(tags: string[], hasAnime: boolean): Promise<string[]> {
+    if (tags.length >= MAX_TAGS) return [];
+    if (tags.length) return getRelated(tags, hasAnime).catch(() => []);
+    const popular = await getPopular('week').catch(() => null);
+    return [popular?.series[0]?.tag, popular?.artists[0]?.tag, 'impact_frames', 'debris'].filter(tag => tag !== undefined);
+}
+
+async function Suggested({ tags, hasAnime }: { tags: string[]; hasAnime: boolean }) {
+    const suggested = await suggestedTags(tags, hasAnime);
+    if (!suggested.length) return null;
+    return (
+        <>
+            <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+            <span className="text-xs font-medium text-muted-foreground mr-1">{tags.length ? 'In these clips:' : 'Popular:'}</span>
+            {suggested.map(tag => (
+                <Link key={tag} href={listHref([...tags, tag])} prefetch={false} rel="nofollow" className="btn-smooth text-xs px-3.5 py-1.5 rounded-full font-medium border bg-card text-muted-foreground border-border hover:border-white/30 hover:text-foreground">
+                    <PendingLabel>{prettyTag(tag)}</PendingLabel>
+                </Link>
+            ))}
+        </>
+    );
+}
 
 async function Results({ tags, page, anime }: { tags: string[]; page: number; anime: string[] }) {
     const [clips, total] = await Promise.all([getClips(tags.join(' '), page), getClipCount(tags.join(' '))]);
@@ -161,27 +185,7 @@ export default async function AnimationsPage({ searchParams }: PageProps) {
                         >
                             <PendingLabel>Drawings only</PendingLabel>
                         </Link>
-                        <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
-                        <span className="text-xs font-medium text-muted-foreground mr-1">Popular:</span>
-                        {POPULAR_TAGS.map(tag => {
-                            const active = tags.includes(tag);
-                            // Un clip n'appartient qu'à un seul anime : celui-ci remplace l'autre.
-                            const others = tag === POPULAR_ANIME ? tags.filter(t => !anime.includes(t)) : tags;
-                            return (
-                                <Link
-                                    key={tag}
-                                    href={listHref(active ? tags.filter(t => t !== tag) : [...others, tag])}
-                                    prefetch={false}
-                                    className={`btn-smooth text-xs px-3.5 py-1.5 rounded-full font-medium border ${
-                                        active
-                                            ? 'bg-[#2A2A35] text-foreground border-white/25'
-                                            : 'bg-card text-muted-foreground border-border hover:border-white/30 hover:text-foreground'
-                                    }`}
-                                >
-                                    <PendingLabel>{prettyTag(tag)}</PendingLabel>
-                                </Link>
-                            );
-                        })}
+                        <Suggested tags={tags} hasAnime={anime.length > 0} />
                     </div>
                 </div>
             </div>

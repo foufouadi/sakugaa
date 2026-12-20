@@ -135,6 +135,32 @@ export async function getClips(tags = '', page = 1, limit = PAGE_SIZE, revalidat
     return posts.map(p => toCard(p, types));
 }
 
+/** Étiquettes qui ne disent rien de la scène. */
+const VAGUE = new Set(['animated', 'effects', 'artist_unknown', 'presumed', 'tagme', 'production_materials', 'western', 'eastern', 'web', 'remake', 'test', 'screencap']);
+
+/**
+ * Étiquettes à ajouter à une recherche, prises dans ses clips les mieux notés : chacune mène donc
+ * toujours à des clips. Un anime seulement si la recherche n'en a pas : un clip n'en a qu'un.
+ */
+export async function getRelated(tags: string[], hasAnime: boolean): Promise<string[]> {
+    const { season, others } = splitSeason(tags.join(' '));
+    const first = season === 1 ? await getFirstSeason(withoutOrder(others)) : null;
+    const { posts, types } = first ?? await getPosts(`${season && season > 1 ? withSource(withoutOrder(others), season) : withoutOrder(others)} order:score`, 100, 1, 21_600);
+    const used = new Set(tags.map(tag => tag.replace(/^-/, '')));
+    const counts = new Map<string, number>();
+    for (const post of posts) {
+        const { tags: all, seriesTag } = describe(post, types);
+        for (const tag of all) {
+            if (used.has(tag) || VAGUE.has(tag) || (types[tag] === 'copyright' && tag !== seriesTag)) continue;
+            counts.set(tag, (counts.get(tag) ?? 0) + 1);
+        }
+    }
+    // Présente partout, elle ne trierait rien ; sur un seul clip, elle ne mène pas loin.
+    const ranked = [...counts].filter(([, n]) => n > 1 && n < posts.length * 0.9).sort((a, b) => b[1] - a[1]).map(([tag]) => tag);
+    const top = (type: TagType, n: number) => ranked.filter(tag => types[tag] === type).slice(0, n);
+    return [...(hasAnime ? [] : top('copyright', 2)), ...top('artist', hasAnime ? 3 : 2), ...top('general', 2)];
+}
+
 export interface TrendingSeries {
     tag: string;
     name: string;
