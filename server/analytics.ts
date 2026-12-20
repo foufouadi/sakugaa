@@ -45,7 +45,7 @@ export interface AnalyticsEnv extends AccountEnv {
     VERSION?: { id: string; timestamp?: string };
 }
 
-interface CfProperties { country?: string; city?: string; verifiedBotCategory?: string; httpProtocol?: string; asOrganization?: string }
+interface CfProperties { country?: string; city?: string; verifiedBotCategory?: string; httpProtocol?: string; asn?: number; asOrganization?: string }
 
 /** Robots qui se présentent comme tels, et outils qui ne sont pas des navigateurs. */
 const BOT_AGENT = /(bot|crawl|spider|slurp|scrape|fetch|preview|monitor|curl|wget|python|go-http|java\/|okhttp|axios|node-fetch|headless|lighthouse|facebookexternalhit|whatsapp|telegram|discord|embedly|vercel|uptime)/i;
@@ -185,10 +185,18 @@ function searchOf(address: URL): string {
     return '';
 }
 
+/**
+ * Hébergeurs qui louent des connexions aux programmes. Depuis le 20 décembre 2026, un robot y lance de vrais navigateurs,
+ * une page de 2 secondes chacun : rien d'autre ne le distingue d'un visiteur. Les rares personnes
+ * qui passent par un VPN chez eux ne sont pas comptées non plus.
+ */
+const RENTED = new Set([212238, 9009, 62874, 30058, 64249, 46635, 27411, 18779, 55470, 396356, 201341, 47007, 3257]);
+const isRented = (request: Request) => RENTED.has((request as Request & { cf?: CfProperties }).cf?.asn ?? 0);
+
 /** Signal envoyé par les vrais navigateurs (POST /api/hit) : page vue ou événement. */
 export async function recordHit(request: Request, env: AnalyticsEnv): Promise<Response> {
     const done = new Response(null, { status: 204 });
-    if (request.method !== 'POST' || !env.ANALYTICS) return done;
+    if (request.method !== 'POST' || !env.ANALYTICS || isRented(request)) return done;
     // Un autre site ne peut pas gonfler les chiffres.
     const origin = request.headers.get('origin');
     if (!origin || ![siteOrigin(env), new URL(request.url).origin].includes(origin)) return done;
