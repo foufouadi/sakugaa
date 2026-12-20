@@ -12,7 +12,7 @@ import { FullTitle } from '@/components/full-title';
 import { EmptySearch } from '@/components/empty-search';
 import { animeHref, artistHref } from '@/lib/featured-artists';
 import { isSeasonTag, seasonOf } from '@/lib/season';
-import { getClipCount, getClips, getPopular, getRelated, PAGE_SIZE, prettyTag, resolveAnime, resolveArtist } from '@/lib/sakuga';
+import { getClipCount, getClips, getRelated, PAGE_SIZE, prettyTag, resolveAnime, resolveArtist } from '@/lib/sakuga';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,19 +67,8 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     };
 }
 
-/** Proposées quand un mot ne donne rien : des choses très différentes, qui ont toutes beaucoup de clips. */
-const IDEAS = ['fighting', 'running', 'hair', 'crying', 'explosions', 'food', 'animals', 'dancing'];
-
-/** Sans recherche : l'anime et l'animateur de la semaine. Sinon, ce qu'on trouve dans les clips affichés. */
-async function suggestedTags(tags: string[], hasAnime: boolean): Promise<string[]> {
-    if (tags.length >= MAX_TAGS) return [];
-    if (tags.length) return getRelated(tags, hasAnime).catch(() => []);
-    const popular = await getPopular('week').catch(() => null);
-    return [popular?.series[0]?.tag, popular?.artists[0]?.tag, 'impact_frames', 'debris'].filter(tag => tag !== undefined);
-}
-
 async function Suggested({ tags, hasAnime }: { tags: string[]; hasAnime: boolean }) {
-    const suggested = await suggestedTags(tags, hasAnime);
+    const suggested = tags.length < MAX_TAGS ? await getRelated(tags.join(' '), hasAnime).catch(() => []) : [];
     if (!suggested.length) return null;
     return (
         <>
@@ -101,6 +90,7 @@ async function Results({ tags, page, anime }: { tags: string[]; page: number; an
     if (clips.length === 0) {
         const season = tags.find(isSeasonTag);
         const wanted = tags.filter(tag => !tag.startsWith('-') && !isSeasonTag(tag));
+        const popular = page === 1 && wanted.length <= 1 && !season ? await getRelated('', false).catch(() => []) : [];
         return (
             <div className="text-center py-24">
                 {page === 1 && (anime.length > 1 ? <TrackEmpty query={tags.join(' ')} /> : <EmptySearch query={tags.join(' ')} />)}
@@ -110,7 +100,7 @@ async function Results({ tags, page, anime }: { tags: string[]; page: number; an
                         : season && anime.length === 1 ? `Sakugabooru doesn't say which clips are from season ${seasonOf(season)}. You can see them all together:`
                         : anime.length > 1 ? 'A clip belongs to one anime only. Pick one:'
                             : wanted.length > 1 ? 'No clip has all of these at once. Try one:'
-                                : 'Clips are sorted by anime, animator and what moves on screen. Try another word, or one of these:'}
+                                : `Clips are sorted by anime, animator and what moves on screen. Try another word${popular.length ? ', or something popular this week:' : '.'}`}
                 </p>
                 {page === 1 && (wanted.length > 1 || season) && (
                     <div className="mb-8 flex flex-wrap justify-center gap-2.5">
@@ -121,9 +111,9 @@ async function Results({ tags, page, anime }: { tags: string[]; page: number; an
                         ))}
                     </div>
                 )}
-                {page === 1 && wanted.length <= 1 && !season && (
+                {popular.length > 0 && (
                     <div className="mb-8 flex flex-wrap justify-center gap-2.5">
-                        {IDEAS.map(tag => (
+                        {popular.map(tag => (
                             <Link key={tag} href={listHref([tag])} prefetch={false} className="btn-smooth text-sm px-4 py-2 rounded-full font-medium border bg-card text-foreground border-border hover:border-white/30">
                                 <PendingLabel>{prettyTag(tag)}</PendingLabel>
                             </Link>

@@ -141,25 +141,30 @@ const VAGUE = new Set(['animated', 'effects', 'artist_unknown', 'presumed', 'tag
 /**
  * Étiquettes à ajouter à une recherche, prises dans ses clips les mieux notés : chacune mène donc
  * toujours à des clips. Un anime seulement si la recherche n'en a pas : un clip n'en a qu'un.
+ * Sans recherche, ce sont les étiquettes de la semaine.
  */
-export async function getRelated(tags: string[], hasAnime: boolean): Promise<string[]> {
-    const { season, others } = splitSeason(tags.join(' '));
+export const getRelated = cache(async (search: string, hasAnime: boolean): Promise<string[]> => {
+    const tags = search.split(' ').filter(Boolean);
+    const { season, others } = splitSeason(search);
+    const wanted = !tags.length ? `order:score date:>=${daysAgo(PERIODS.week)} ${SAFE_TAGS}`
+        : `${season && season > 1 ? withSource(withoutOrder(others), season) : withoutOrder(others)} order:score`;
     const first = season === 1 ? await getFirstSeason(withoutOrder(others)) : null;
-    const { posts, types } = first ?? await getPosts(`${season && season > 1 ? withSource(withoutOrder(others), season) : withoutOrder(others)} order:score`, 100, 1, 21_600);
+    const { posts, types } = first ?? await getPosts(wanted, 100, 1, 21_600);
     const used = new Set(tags.map(tag => tag.replace(/^-/, '')));
-    const counts = new Map<string, number>();
+    const counts = new Map<string, { clips: number; score: number }>();
     for (const post of posts) {
         const { tags: all, seriesTag } = describe(post, types);
         for (const tag of all) {
             if (used.has(tag) || VAGUE.has(tag) || (types[tag] === 'copyright' && tag !== seriesTag)) continue;
-            counts.set(tag, (counts.get(tag) ?? 0) + 1);
+            const { clips, score } = counts.get(tag) ?? { clips: 0, score: 0 };
+            counts.set(tag, { clips: clips + 1, score: score + post.score });
         }
     }
     // Présente partout, elle ne trierait rien ; sur un seul clip, elle ne mène pas loin.
-    const ranked = [...counts].filter(([, n]) => n > 1 && n < posts.length * 0.9).sort((a, b) => b[1] - a[1]).map(([tag]) => tag);
+    const ranked = [...counts].filter(([, { clips }]) => clips > 1 && clips < posts.length * 0.9).sort((a, b) => b[1].score - a[1].score).map(([tag]) => tag);
     const top = (type: TagType, n: number) => ranked.filter(tag => types[tag] === type).slice(0, n);
     return [...(hasAnime ? [] : top('copyright', 2)), ...top('artist', hasAnime ? 3 : 2), ...top('general', 2)];
-}
+});
 
 export interface TrendingSeries {
     tag: string;
