@@ -49,8 +49,13 @@ export default function PrivacyPage() {
 
             <LegalSection title="Cookies">
                 <p>
-                    Sakugaa only uses cookies if you sign in, to remember that it&apos;s you for up to 30 days. That&apos;s why you
-                    didn&apos;t see a cookie banner when you arrived.
+                    If you sign in, Sakugaa uses a cookie to remember that it&apos;s you for up to 30 days. Otherwise you normally
+                    won&apos;t get any, and that&apos;s why you didn&apos;t see a cookie banner when you arrived.
+                </p>
+                <p>
+                    The one exception is when your visit looks like a robot copying the site. Cloudflare, the company that hosts
+                    Sakugaa, may then check that you&apos;re a real person, and it keeps a cookie for a week so you don&apos;t have to
+                    do it again.
                 </p>
             </LegalSection>
 
