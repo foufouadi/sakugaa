@@ -190,7 +190,7 @@ function searchOf(address: URL): string {
  * une page de 2 secondes chacun : rien d'autre ne le distingue d'un visiteur. Les rares personnes
  * qui passent par un VPN chez eux ne sont pas comptées non plus.
  */
-const RENTED = new Set([212238, 9009, 62874, 30058, 64249, 46635, 27411, 18779, 55470, 396356, 201341, 47007, 3257]);
+const RENTED = new Set([212238, 9009, 62874, 30058, 64249, 46635, 27411, 18779, 55470, 396356, 201341, 47007, 3257, 263740]);
 const isRented = (request: Request) => RENTED.has((request as Request & { cf?: CfProperties }).cf?.asn ?? 0);
 
 /** Signal envoyé par les vrais navigateurs (POST /api/hit) : page vue ou événement. */
