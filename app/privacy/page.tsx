@@ -54,8 +54,8 @@ export default function PrivacyPage() {
                 </p>
                 <p>
                     The one exception is when your visit looks like a robot copying the site. Cloudflare, the company that hosts
-                    Sakugaa, may then check that you&apos;re a real person, and it keeps a cookie for a week so you don&apos;t have to
-                    do it again.
+                    Sakugaa, may then check that you&apos;re a real person, and it keeps a cookie for a day so you don&apos;t have to
+                    do it again on every page.
                 </p>
             </LegalSection>
 

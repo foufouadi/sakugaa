@@ -11,14 +11,16 @@ import { isIncomplete } from './lib/incomplete';
 import { damagedState, ROUTER_STATE } from './lib/router-state';
 import { accountResponse } from './server/accounts';
 import { checkAlerts, isInternal, isPlainRobot, logRequest, recordHit, saveSnapshot, type AnalyticsEnv } from './server/analytics';
-import { isReady } from './server/env';
+import { isReady, type Limiter } from './server/env';
 import { cleanMatches, matchResponse } from './server/matches';
+import { isTooFast, tooFastResponse } from './server/page-limit';
 import { prepareResponse } from './server/prepare';
 import { currentUser } from './server/session';
 
 interface Env extends AnalyticsEnv {
     WORKER_SELF_REFERENCE?: { fetch(request: Request): Promise<Response> };
     FRAMES?: FrameStore;
+    PAGE_LIMIT?: Limiter;
 }
 interface Context { waitUntil(task: Promise<unknown>): void }
 /** Note laissée par une route pour les statistiques (« overloaded »…), retirée avant l'envoi. */
@@ -154,6 +156,10 @@ const worker = {
             await ready?.body?.cancel();
             return Boolean(ready);
         });
+        if (await isTooFast(request, url, env.PAGE_LIMIT)) {
+            ctx.waitUntil(logRequest(env, request, url, 429));
+            return tooFastResponse();
+        }
         // Next répond 500 quand cet en-tête est abîmé. Sans lui, il envoie simplement la page entière.
         // Retiré avant Next, et pas après l'erreur : Next redirige selon ces en-têtes, et tournerait en rond.
         const damage = damagedState(request.headers);
