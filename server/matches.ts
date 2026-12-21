@@ -25,9 +25,11 @@ type Clips = [number, number];
 const now = () => Math.floor(Date.now() / 1000);
 
 /** Créées au premier besoin : rien à lancer à la mise en ligne. */
-let ready: Promise<unknown> | null = null;
+// Un booléen, pas une promesse : sur Workers, une promesse créée par une requête ne peut pas être attendue par une autre.
+let ready = false;
 function prepare(db: Database): Promise<unknown> {
-    ready ??= db.batch([
+    if (ready) return Promise.resolve();
+    return db.batch([
         // « verified » : contrôlé à la main. « doubted » : une vérification au hasard a trouvé autre chose.
         db.prepare(`CREATE TABLE IF NOT EXISTS matches (pair TEXT PRIMARY KEY, left_id INTEGER NOT NULL, right_id INTEGER NOT NULL, version INTEGER NOT NULL,
             result TEXT NOT NULL, verified INTEGER NOT NULL DEFAULT 0, doubted INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL) WITHOUT ROWID`),
@@ -39,8 +41,7 @@ function prepare(db: Database): Promise<unknown> {
         // Images où le dessin n'est pas le bon.
         db.prepare(`CREATE TABLE IF NOT EXISTS match_wrong (pair TEXT NOT NULL, voter TEXT NOT NULL, frame INTEGER NOT NULL, drawing INTEGER NOT NULL,
             time REAL NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (pair, voter, frame)) WITHOUT ROWID`),
-    ]).catch(error => { ready = null; throw error; });
-    return ready;
+    ]).then(() => { ready = true; });
 }
 
 interface Stored { result: string; verified: number }
