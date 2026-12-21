@@ -1,6 +1,6 @@
 /**
  * Images du bas de la page, fabriquées d'avance pour être prêtes quand on y descend. C'est le navigateur
- * qui le demande, une fois la page ouverte : un programme qui ne fait que télécharger les pages, même
+ * qui le demande, une fois la page ouverte et après un geste du visiteur : un programme qui ne fait que télécharger les pages, même
  * déguisé en visiteur, ne fait donc rien fabriquer.
  */
 import { MAX_PREPARED } from '../lib/prepare-limit';

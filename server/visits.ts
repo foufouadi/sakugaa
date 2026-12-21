@@ -25,16 +25,17 @@ export interface Step {
 export interface StepRow extends Step { visitor: string; at: number; country: string; device: string; source: string }
 
 /** Créées au premier besoin, comme la table des alertes : rien à lancer à la mise en ligne. */
-let ready: Promise<unknown> | null = null;
+// Un booléen, pas une promesse : sur Workers, une promesse créée par une requête ne peut pas être attendue par une autre.
+let ready = false;
 export function prepareTables(db: Database): Promise<unknown> {
-    ready ??= db.batch([
+    if (ready) return Promise.resolve();
+    return db.batch([
         db.prepare(`CREATE TABLE IF NOT EXISTS steps (id INTEGER PRIMARY KEY, visitor TEXT NOT NULL, at INTEGER NOT NULL, kind TEXT NOT NULL,
             path TEXT NOT NULL, detail TEXT NOT NULL, title TEXT NOT NULL, seconds INTEGER NOT NULL, country TEXT NOT NULL, device TEXT NOT NULL, source TEXT NOT NULL)`),
         db.prepare('CREATE INDEX IF NOT EXISTS steps_at ON steps(at)'),
         db.prepare('CREATE TABLE IF NOT EXISTS snapshots (at INTEGER PRIMARY KEY, quarter TEXT NOT NULL, day TEXT)'),
         db.prepare('CREATE TABLE IF NOT EXISTS marks (name TEXT PRIMARY KEY, at INTEGER NOT NULL)'),
-    ]).catch(error => { ready = null; throw error; });
-    return ready;
+    ]).then(() => { ready = true; });
 }
 
 export async function recordStep(db: Database, row: Omit<StepRow, 'at'>): Promise<void> {
