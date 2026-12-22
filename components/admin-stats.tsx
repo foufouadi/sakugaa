@@ -1,8 +1,9 @@
 "use client";
 
-import { Activity, ChevronRight, Clapperboard, LayoutDashboard, RotateCw, Search, Users, type LucideIcon } from "lucide-react";
+import { Activity, CalendarDays, ChevronRight, Clapperboard, LayoutDashboard, RotateCw, Search, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
+import { AdminDaily } from "@/components/admin-daily";
 import { AdminEmpty, useEmptySearches } from "@/components/admin-empty";
 import { AdminMatches } from "@/components/admin-matches";
 import { AdminHealth, AdminTech, problemsOf } from "@/components/admin-tech";
@@ -42,9 +43,10 @@ function periodText(stats: Stats, days: Days): string {
     return `${text[0]!.toUpperCase()}${text.slice(1)}. ${versus}`;
 }
 
-type Tab = 'apercu' | 'visiteurs' | 'contenu' | 'recherche' | 'technique';
+type Tab = 'jours' | 'apercu' | 'visiteurs' | 'contenu' | 'recherche' | 'technique';
 const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
     { id: 'apercu', label: 'Aperçu', icon: LayoutDashboard },
+    { id: 'jours', label: 'Jours', icon: CalendarDays },
     { id: 'visiteurs', label: 'Visiteurs', icon: Users },
     { id: 'contenu', label: 'Contenu', icon: Clapperboard },
     { id: 'recherche', label: 'Recherche', icon: Search },
@@ -156,7 +158,7 @@ function Dashboard() {
                         </button>
                     ))}
                 </nav>
-                <div className="flex flex-1 items-center gap-2 lg:flex-none">
+                <div className={`flex-1 items-center gap-2 lg:flex-none ${tab === 'jours' ? 'hidden' : 'flex'}`}>
                     <div className="flex-1 lg:w-96"><Segments label="Période" choices={PERIODS} value={days} onChange={show} /></div>
                     <button type="button" onClick={refresh} disabled={loading} aria-label="Actualiser" title={at ? `Lu le ${moment.format(new Date(at))}` : 'Actualiser'}
                         className="btn-smooth flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-surface-muted text-foreground hover:border-white/30 md:h-9 md:w-9 touch-manipulation">
@@ -174,7 +176,8 @@ function Dashboard() {
             {!stats && !problem && <Waiting />}
             {stats && (
                 <div aria-busy={loading} className={`mt-2 space-y-3 transition-opacity md:space-y-4 ${loading ? 'opacity-60' : ''}`}>
-                    <p className="text-sm text-muted-foreground">{periodText(stats, days)}</p>
+                    <p className="text-sm text-muted-foreground">{tab === 'jours' ? 'Les 7 derniers jours, de minuit à minuit à Paris.' : periodText(stats, days)}</p>
+                    {tab === 'jours' && <AdminDaily />}
                     {!stats.configured && (
                         <Card hint="Les statistiques de visite ne sont pas encore lisibles : il manque le jeton Cloudflare CF_ANALYTICS_TOKEN. Seuls les comptes, commentaires et favoris s'affichent." />
                     )}

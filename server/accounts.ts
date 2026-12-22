@@ -8,6 +8,7 @@ import { MAX_FAVORITES, mentions, parseComment, parseName, REPORT_REASONS } from
 import { PAIR } from '../lib/match-record';
 import { rateLimitKey } from '../lib/rate-limit';
 import { collectStats, tidyEmpty, type AnalyticsEnv } from './analytics';
+import { dailyReport } from './daily';
 import { saveAvatar, serveAvatar } from './avatar';
 import { allowed, isReady, siteOrigin, type AccountEnv, type ReadyEnv } from './env';
 import { finishLogin, startLogin } from './google';
@@ -230,6 +231,7 @@ async function moderate(request: Request, [kind, id = '', action]: string[], env
         const asked = new URL(request.url).searchParams.get('period');
         return json(await collectStats(env as AnalyticsEnv, PERIODS.find(id => id === asked) ?? 'today'));
     }
+    if (request.method === 'GET' && kind === 'daily') return json(await dailyReport(env as AnalyticsEnv));
     if (request.method === 'POST' && kind === 'tidy') {
         await tidyEmpty(env.DB);
         return json({ ok: true });
