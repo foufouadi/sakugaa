@@ -251,7 +251,7 @@ export function recordServerEvent(env: AnalyticsEnv, request: Request, name: str
 type Row = Record<string, string | number>;
 
 /** Requête SQL sur Analytics Engine. */
-async function sql(env: AnalyticsEnv, query: string): Promise<Row[]> {
+export async function sql(env: AnalyticsEnv, query: string): Promise<Row[]> {
     const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/analytics_engine/sql`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${env.CF_ANALYTICS_TOKEN}` },
@@ -293,7 +293,7 @@ const CUT = new Set(['exceededResources', 'exceededCpu', 'exceededMemory', 'load
 const DAY = 86_400;
 const HOUR = 3_600;
 /** Premier jour compté en entier (19 décembre 2026, minuit à Paris) : avant, une comparaison serait fausse. */
-const COMPLETE_SINCE = 1_797_634_800;
+export const COMPLETE_SINCE = 1_797_634_800;
 
 /** Date d'une réponse SQL (« 2026-12-18 09:15:00 », temps universel) en ISO. */
 const isoOf = (value: unknown) => `${String(value).replace(' ', 'T').slice(0, 19)}Z`;
