@@ -72,9 +72,11 @@ export async function TagClips({ tag, title, subtitle, basePath, state, withAnim
     const drawings = state.tags.includes(DRAWINGS);
     const filtered = narrowed.length > 1;
 
-    const [clips, total] = await Promise.all([
+    // Sans aucun dessin, le bouton ne menait qu'à une page vide, que les robots suivaient aussi.
+    const [clips, total, drawn] = await Promise.all([
         getClips([...narrowed, state.sort === 'best' ? 'order:score' : ''].filter(Boolean).join(' '), state.page, PAGE_SIZE, 3600).catch(() => []),
         getClipCount(narrowed.join(' ')),
+        drawings ? null : getClipCount([...narrowed.filter(t => t !== `-${DRAWINGS}`), DRAWINGS].join(' ')),
     ]);
     const last = total === null ? undefined : Math.max(1, Math.min(MAX_PAGE, Math.ceil(total / PAGE_SIZE)));
     const go = (change: Partial<ListState>) => listHref(basePath, { ...state, page: 1, ...change });
@@ -108,10 +110,15 @@ export async function TagClips({ tag, title, subtitle, basePath, state, withAnim
                                 <PendingLabel>{sort === 'best' ? 'Best' : 'Newest'}</PendingLabel>
                             </Link>
                         ))}
-                        <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
-                        <Link href={go({ tags: drawings ? state.tags.filter(t => t !== DRAWINGS) : [...state.tags.filter(t => t !== `-${DRAWINGS}`), DRAWINGS] })} prefetch={false} scroll={false} aria-pressed={drawings} className={drawings ? CHIP_ON : CHIP_OFF}>
-                            <PendingLabel>Drawings only</PendingLabel>
-                        </Link>
+                        {/* Compte illisible (null) : on laisse le bouton. */}
+                        {drawn !== 0 && (
+                            <>
+                                <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+                                <Link href={go({ tags: drawings ? state.tags.filter(t => t !== DRAWINGS) : [...state.tags.filter(t => t !== `-${DRAWINGS}`), DRAWINGS] })} prefetch={false} scroll={false} aria-pressed={drawings} className={drawings ? CHIP_ON : CHIP_OFF}>
+                                    <PendingLabel>Drawings only</PendingLabel>
+                                </Link>
+                            </>
+                        )}
                         {total !== null && (
                             <span className="ml-2 text-sm text-muted-foreground">{total.toLocaleString('en-US')} {total === 1 ? 'clip' : 'clips'}</span>
                         )}
