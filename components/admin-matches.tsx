@@ -3,9 +3,7 @@
 import { useState } from "react";
 import { button, Card, moment, Nothing, plural } from "@/components/admin-ui";
 import { api, errorCode } from "@/lib/account";
-import type { MatchOverview, MatchToCheck, MatchUse } from "@/server/matches";
-
-const compareHref = (leftId: number, rightId: number) => `/clips/${leftId}?compare=1&with=${rightId}`;
+import type { MatchRow, MatchState } from "@/server/matches";
 
 /** Les deux vidéos d'une comparaison, d'après leurs fichiers : l'animation, puis les dessins. */
 function Images({ pair }: { pair: string }) {
@@ -18,100 +16,88 @@ function Images({ pair }: { pair: string }) {
     );
 }
 
-const STATES: Record<MatchUse['state'], string> = {
-    verified: 'Vérifié par toi',
-    confirmed: 'Confirmé par deux personnes',
-    once: 'Calculé par une personne, pas encore confirmé',
-    split: 'Plusieurs résultats différents',
-    none: 'Aucun calage gardé',
+const GROUPS: Record<MatchState, { label: string; hint: string; none: string }> = {
+    flagged: { label: 'Signalés', hint: 'Quelqu\'un a répondu « No ». À toi de décider.', none: 'Aucun clip signalé.' },
+    pending: { label: 'Pas encore vérifiés', hint: 'L\'analyse a été faite une fois et sert à tout le monde, mais moins de deux personnes ont répondu « Yes ».', none: 'Tout est vérifié.' },
+    checked: { label: 'Vérifiés', hint: 'Au moins deux « Yes » et aucun « No », ou validés par toi.', none: 'Aucun clip vérifié pour l\'instant.' },
 };
-const FIRST = 6;
+const STEP = 12;
 
-/** Toutes les comparaisons ouvertes ou calculées, les plus ouvertes d'abord. */
-export function AdminComparisons({ overview }: { overview: MatchOverview | null }) {
-    const [open, setOpen] = useState(false);
-    if (!overview) return null;
-    const rows = open ? overview.all : overview.all.slice(0, FIRST);
+type Decide = (row: MatchRow, action: 'keep' | 'redo' | 'none' | 'accept', voter?: string) => void;
+
+function Comparison({ row, decide }: { row: MatchRow; decide: Decide }) {
+    const { pair, leftId, rightId, people, good, bad, verified, empty, last, state } = row;
+    const href = leftId && rightId ? `/clips/${leftId}?compare=1&with=${rightId}` : null;
+    const facts = [
+        people > 0 && `ouvert par ${plural(people, 'personne')}`, (good > 0 || bad > 0) && `${good} oui, ${bad} non`,
+        empty === 1 && 'aucun calage trouvé', verified === 1 && 'validé par toi', moment.format(new Date(last * 1000)),
+    ].filter(Boolean).join(' · ');
     return (
-        <Card title="Comparaisons ouvertes" hint="Personnes qui ont ouvert chaque comparaison, sur 30 jours au plus. Compté depuis le 27 décembre, sans toi.">
-            {!rows.length && <Nothing>Aucune pour l&apos;instant.</Nothing>}
-            <ul className="mt-4 grid grid-cols-1 gap-5 empty:hidden sm:grid-cols-2">
-                {rows.map(({ pair, leftId, rightId, people, state }) => {
-                    const content = (
-                        <>
-                            <Images pair={pair} />
-                            <span className="mt-2 block text-sm font-semibold text-foreground">{people ? plural(people, 'personne') : 'Pas encore comptée'}</span>
-                            <span className="block text-[13px] text-muted-foreground">{STATES[state]}</span>
-                        </>
-                    );
-                    // Les plus anciennes n'ont pas encore de numéro de clip : il arrive à la prochaine ouverture.
-                    return <li key={pair}>{leftId && rightId ? <a href={compareHref(leftId, rightId)} target="_blank" className="block hover:opacity-80">{content}</a> : content}</li>;
-                })}
-            </ul>
-            {overview.all.length > FIRST && <button type="button" onClick={() => setOpen(!open)} className={`${button} mt-5`}>{open ? 'Voir moins' : `Voir les ${overview.all.length}`}</button>}
-        </Card>
+        <li className="min-w-0">
+            {href ? <a href={href} target="_blank" aria-label="Ouvrir la comparaison" className="block hover:opacity-80"><Images pair={pair} /></a> : <Images pair={pair} />}
+            <p className="mt-2 text-[13px] text-muted-foreground first-letter:uppercase">{facts}</p>
+            {row.wrong.length > 0 && href && (
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+                    Images signalées
+                    {/* Nouvel onglet : la liste reste ouverte pendant la vérification. */}
+                    {row.wrong.map(({ frame, drawing, time, votes }) => (
+                        <a key={frame} href={`${href}&at=${time}`} target="_blank" title={`Dessin ${drawing}`} className={`${button} tabular-nums`}>
+                            {frame}{votes > 1 && <span className="ml-1.5 text-muted-foreground">{votes} fois</span>}
+                        </a>
+                    ))}
+                </div>
+            )}
+            {href && row.proposed.map(({ voter, fixes }, index) => (
+                <div key={voter} className="mt-3">
+                    <p className="text-[13px] text-muted-foreground">Correction {index + 1} : {fixes.map(({ frame, drawing, none, pose }) => (none ? `pas de dessin pour le plan de l'image ${frame}` : `image ${frame} avec dessin ${drawing}${pose ? ' (elle seule)' : ' et autour'}`)).join(', ')}</p>
+                    <div className="mt-1.5 flex flex-wrap gap-2">
+                        <a href={`${href}&at=${fixes[0]?.time}&fix=${fixes.map(({ time, other, none, pose }) => [time, other, ...(none ? [none.from, none.to] : pose ? [pose.from, pose.to, 1] : [])].join(':')).join(',')}`} target="_blank" className={button}>Voir</a>
+                        <button type="button" onClick={() => decide(row, 'accept', voter)} className={button}>Accepter pour tout le monde</button>
+                    </div>
+                </div>
+            ))}
+            {href ? (
+                <div className="mt-3 flex flex-wrap gap-2">
+                    {(state !== 'checked' || !verified) && <button type="button" onClick={() => decide(row, 'keep')} className={button}>C&apos;est bon</button>}
+                    <button type="button" onClick={() => decide(row, 'redo')} className={button}>Refaire l&apos;analyse</button>
+                    {state === 'flagged' && <button type="button" onClick={() => decide(row, 'none')} className={button}>Aucun calage possible</button>}
+                </div>
+            ) : <p className="mt-1 text-[13px] text-muted-foreground">Le lien arrivera quand quelqu&apos;un l&apos;ouvrira.</p>}
+        </li>
     );
 }
 
-/** Comparaisons critiquées par des visiteurs, ou dont une vérification au hasard a trouvé autre chose. */
-export function AdminMatches({ overview, failed, onDone }: { overview: MatchOverview | null; failed: string; onDone: (pair: string) => void }) {
+/** Toutes les comparaisons analysées, rangées selon ce que les visiteurs en disent. */
+export function AdminMatches({ rows, failed, onDone }: { rows: MatchRow[] | null; failed: string; onDone: () => Promise<void> }) {
+    const [chosen, setChosen] = useState<MatchState | null>(null);
+    const [shown, setShown] = useState(STEP);
     const [problem, setProblem] = useState('');
-    const decide = async (row: MatchToCheck, action: 'keep' | 'redo' | 'none' | 'accept', voter?: string) => {
+    const decide: Decide = (row, action, voter) => {
         setProblem('');
-        try {
-            await api(`admin/matches/${row.pair}/${action}`, 'POST', { clips: [row.leftId, row.rightId], voter });
-            onDone(row.pair);
-        } catch (error) {
-            setProblem(errorCode(error));
-        }
+        api(`admin/matches/${row.pair}/${action}`, 'POST', { clips: [row.leftId, row.rightId], voter }).then(onDone).catch(error => setProblem(errorCode(error)));
     };
+    const of = (state: MatchState) => rows?.filter(row => row.state === state) ?? [];
+    // On arrive sur ce qui attend une décision.
+    const group = chosen ?? (of('flagged').length || !rows ? 'flagged' : 'pending');
+    const list = of(group);
 
     return (
-        <Card title="Comparaisons à vérifier" hint={overview ? `Calages gardés : ${overview.accepted}, dont ${overview.verified} ${overview.verified > 1 ? 'vérifiés' : 'vérifié'} par toi. Calculés une fois, à confirmer : ${overview.waiting}.` : undefined}>
+        <Card>
+            <div role="group" aria-label="Clips" className="flex flex-wrap gap-2">
+                {(Object.keys(GROUPS) as MatchState[]).map(id => (
+                    <button key={id} type="button" aria-pressed={id === group} onClick={() => { setChosen(id); setShown(STEP); }}
+                        className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors md:min-h-9 touch-manipulation ${id === group ? 'border-white bg-white text-black' : 'border-border text-muted-foreground hover:text-foreground'}`}>
+                        {GROUPS[id].label}{rows && <span className="tabular-nums opacity-60">{of(id).length}</span>}
+                    </button>
+                ))}
+            </div>
+            <p className="mt-4 text-sm text-muted-foreground">{GROUPS[group].hint}</p>
             {(problem || failed) && <p role="alert" className="mt-2 text-sm text-rose-400">Ça n&apos;a pas marché ({problem || failed}).</p>}
-            {overview && !overview.list.length && <Nothing>Rien à vérifier.</Nothing>}
-            <ul className="mt-3 divide-y divide-border text-sm empty:hidden">
-                {overview?.list.map(row => {
-                    const href = compareHref(row.leftId, row.rightId);
-                    const people = overview.all.find(({ pair }) => pair === row.pair)?.people;
-                    return (
-                        <li key={row.pair} className="py-4 first:pt-0 last:pb-0">
-                            <a href={href} target="_blank" aria-label="Ouvrir la comparaison" className="block max-w-sm hover:opacity-80"><Images pair={row.pair} /></a>
-                            <p className="mt-2 text-muted-foreground">
-                                {[`${row.bad} non, ${row.good} oui`, people && `ouverte par ${plural(people, 'personne')}`, row.doubted && 'un visiteur a trouvé un autre calage', row.verified && 'déjà vérifié', moment.format(new Date(row.last * 1000))].filter(Boolean).join(' · ')}
-                            </p>
-                            {row.wrong.length > 0 && (
-                                <>
-                                    <p className="mt-3 text-[13px] text-muted-foreground">Images signalées</p>
-                                    <div className="mt-1.5 flex flex-wrap gap-2">
-                                        {/* Nouvel onglet : la liste reste ouverte pendant la vérification. */}
-                                        {row.wrong.map(({ frame, drawing, time, votes }) => (
-                                            <a key={frame} href={`${href}&at=${time}`} target="_blank" title={`Dessin ${drawing}`} className={`${button} tabular-nums`}>
-                                                {frame}{votes > 1 && <span className="ml-1.5 text-muted-foreground">{votes} fois</span>}
-                                            </a>
-                                        ))}
-                                    </div>
-                                </>
-                            )}
-                            {row.proposed.map(({ voter, fixes }, index) => (
-                                <div key={voter} className="mt-3">
-                                    <p className="text-[13px] text-muted-foreground">Correction {index + 1} : {fixes.map(({ frame, drawing, none, pose }) => (none ? `pas de dessin pour le plan de l'image ${frame}` : `image ${frame} avec dessin ${drawing}${pose ? ' (elle seule)' : ' et autour'}`)).join(', ')}</p>
-                                    <div className="mt-1.5 flex flex-wrap gap-2">
-                                        <a href={`${href}&at=${fixes[0]?.time}&fix=${fixes.map(({ time, other, none, pose }) => [time, other, ...(none ? [none.from, none.to] : pose ? [pose.from, pose.to, 1] : [])].join(':')).join(',')}`} target="_blank" className={button}>Voir</a>
-                                        <button type="button" onClick={() => void decide(row, 'accept', voter)} className={button}>Accepter pour tout le monde</button>
-                                    </div>
-                                </div>
-                            ))}
-                            <div className="mt-4 grid gap-2 sm:flex sm:flex-wrap">
-                                <a href={href} target="_blank" className="btn-smooth inline-flex min-h-11 items-center justify-center rounded-full bg-white px-4 text-sm font-semibold text-black md:min-h-9">Ouvrir la comparaison</a>
-                                <button type="button" onClick={() => void decide(row, 'keep')} className={button}>Le calage est bon</button>
-                                <button type="button" onClick={() => void decide(row, 'redo')} className={button}>Refaire la recherche</button>
-                                <button type="button" onClick={() => void decide(row, 'none')} className={button}>Aucun calage possible</button>
-                            </div>
-                        </li>
-                    );
-                })}
+            {rows && !list.length && <Nothing>{GROUPS[group].none}</Nothing>}
+            <ul className="mt-5 grid grid-cols-1 gap-x-6 gap-y-8 empty:hidden md:grid-cols-2 xl:grid-cols-3">
+                {list.slice(0, shown).map(row => <Comparison key={row.pair} row={row} decide={decide} />)}
             </ul>
+            {list.length > shown && <button type="button" onClick={() => setShown(shown + STEP)} className={`${button} mt-6`}>Voir plus ({list.length - shown})</button>}
         </Card>
     );
 }

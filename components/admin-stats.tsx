@@ -1,18 +1,18 @@
 "use client";
 
-import { Activity, CalendarDays, ChevronRight, Clapperboard, LayoutDashboard, RotateCw, Search, Users, type LucideIcon } from "lucide-react";
+import { Activity, CalendarDays, ChevronRight, Clapperboard, Columns2, LayoutDashboard, RotateCw, Search, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { AdminDaily } from "@/components/admin-daily";
 import { AdminEmpty, useEmptySearches } from "@/components/admin-empty";
-import { AdminComparisons, AdminMatches } from "@/components/admin-matches";
+import { AdminMatches } from "@/components/admin-matches";
 import { AdminHealth, AdminTech, problemsOf } from "@/components/admin-tech";
 import { button, Card, Chart, duration, Facts, fmt, HUMAN, moment, Nothing, plural, Ranking, Rankings, Section, Segments, share, Tile, Tiles, TwoColumns, words, type RankRow, type Versus } from "@/components/admin-ui";
 import { PlaceTimes, VisitActions, VisitDurations, VisitGroups } from "@/components/admin-visits";
 import { GoogleButton } from "@/components/google-button";
 import { api, errorCode, useAccount } from "@/lib/account";
 import type { Share, Stats } from "@/server/analytics";
-import type { MatchOverview } from "@/server/matches";
+import type { MatchRow } from "@/server/matches";
 import type { PageCount } from "@/server/visits";
 
 const DEVICES: Record<string, string> = { mobile: 'Mobile', tablet: 'Tablette', desktop: 'Ordinateur' };
@@ -43,12 +43,13 @@ function periodText(stats: Stats, days: Days): string {
     return `${text[0]!.toUpperCase()}${text.slice(1)}. ${versus}`;
 }
 
-type Tab = 'jours' | 'apercu' | 'visiteurs' | 'contenu' | 'recherche' | 'technique';
+type Tab = 'jours' | 'apercu' | 'visiteurs' | 'contenu' | 'clips' | 'recherche' | 'technique';
 const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
     { id: 'apercu', label: 'Aperçu', icon: LayoutDashboard },
     { id: 'jours', label: 'Jours', icon: CalendarDays },
     { id: 'visiteurs', label: 'Visiteurs', icon: Users },
     { id: 'contenu', label: 'Contenu', icon: Clapperboard },
+    { id: 'clips', label: 'Clips', icon: Columns2 },
     { id: 'recherche', label: 'Recherche', icon: Search },
     { id: 'technique', label: 'Technique', icon: Activity },
 ];
@@ -101,22 +102,22 @@ function useStats() {
 
 /** Comparaisons à vérifier et commentaires signalés. */
 function useToCheck() {
-    const [matches, setMatches] = useState<MatchOverview | null>(null);
+    const [matches, setMatches] = useState<MatchRow[] | null>(null);
     const [failed, setFailed] = useState('');
     const [reports, setReports] = useState(0);
+    const loadMatches = () => api<{ rows: MatchRow[] }>('admin/matches').then(({ rows }) => setMatches(rows), error => setFailed(errorCode(error)));
     useEffect(() => {
-        api<MatchOverview>('admin/matches').then(setMatches, error => setFailed(errorCode(error)));
+        void loadMatches();
         api<{ reports: unknown[] }>('admin/reports').then(data => setReports(data.reports.length), () => {});
     }, []);
-    const checked = (pair: string) => setMatches(current => current && { ...current, list: current.list.filter(row => row.pair !== pair) });
-    return { matches, failed, reports, checked };
+    return { matches, failed, reports, loadMatches };
 }
 
 function Dashboard() {
     // La rubrique est dans l'adresse : recharger la page y revient.
     const [tab, setTab] = useState<Tab>(() => TABS.find(({ id }) => `#${id}` === window.location.hash)?.id ?? 'apercu');
     const { days, stats, at, loading, problem, show, refresh } = useStats();
-    const { matches, failed, reports, checked } = useToCheck();
+    const { matches, failed, reports, loadMatches } = useToCheck();
     const searches = useEmptySearches(stats);
 
     const open = (next: Tab) => {
@@ -133,9 +134,9 @@ function Dashboard() {
         );
     }
 
-    const toMatch = matches?.list.length ?? 0;
+    const toMatch = matches?.filter(({ state }) => state === 'flagged').length ?? 0;
     const toRead = searches?.open.length ?? 0;
-    const badges: Partial<Record<Tab, number>> = { contenu: toMatch, recherche: toRead, technique: stats ? problemsOf(stats).length : 0 };
+    const badges: Partial<Record<Tab, number>> = { clips: toMatch, recherche: toRead, technique: stats ? problemsOf(stats).length : 0 };
 
     return (
         <>
@@ -158,7 +159,7 @@ function Dashboard() {
                         </button>
                     ))}
                 </nav>
-                <div className={`flex-1 items-center gap-2 lg:flex-none ${tab === 'jours' ? 'hidden' : 'flex'}`}>
+                <div className={`flex-1 items-center gap-2 lg:flex-none ${tab === 'jours' || tab === 'clips' ? 'hidden' : 'flex'}`}>
                     <div className="flex-1 lg:w-96"><Segments label="Période" choices={PERIODS} value={days} onChange={show} /></div>
                     <button type="button" onClick={refresh} disabled={loading} aria-label="Actualiser" title={at ? `Lu le ${moment.format(new Date(at))}` : 'Actualiser'}
                         className="btn-smooth flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-surface-muted text-foreground hover:border-white/30 md:h-9 md:w-9 touch-manipulation">
@@ -176,18 +177,19 @@ function Dashboard() {
             {!stats && !problem && <Waiting />}
             {stats && (
                 <div aria-busy={loading} className={`mt-2 space-y-3 transition-opacity md:space-y-4 ${loading ? 'opacity-60' : ''}`}>
-                    <p className="text-sm text-muted-foreground">{tab === 'jours' ? 'Les 7 derniers jours, de minuit à minuit à Paris.' : periodText(stats, days)}</p>
+                    <p className="text-sm text-muted-foreground">{tab === 'jours' ? 'Les 7 derniers jours, de minuit à minuit à Paris.' : tab === 'clips' ? 'Comparaisons déjà analysées. Les personnes et les réponses sont comptées sur 30 jours au plus, sans tes ouvertures.' : periodText(stats, days)}</p>
                     {tab === 'jours' && <AdminDaily />}
                     {!stats.configured && (
                         <Card hint="Les statistiques de visite ne sont pas encore lisibles : il manque le jeton Cloudflare CF_ANALYTICS_TOKEN. Seuls les comptes, commentaires et favoris s'affichent." />
                     )}
                     {tab === 'apercu' && <Overview stats={stats} days={days} open={open} todo={[
-                        { key: 'matches', text: plural(toMatch, 'comparaison à vérifier', 'comparaisons à vérifier'), count: toMatch, go: () => open('contenu') },
+                        { key: 'matches', text: plural(toMatch, 'clip signalé', 'clips signalés'), count: toMatch, go: () => open('clips') },
                         { key: 'empty', text: plural(toRead, 'recherche sans résultat', 'recherches sans résultat'), count: toRead, go: () => open('recherche') },
                         { key: 'reports', text: plural(reports, 'commentaire signalé', 'commentaires signalés'), count: reports, href: '/account' },
                     ]} />}
                     {tab === 'visiteurs' && <Visitors stats={stats} days={days} />}
-                    {tab === 'contenu' && <Content stats={stats} matches={<AdminMatches overview={matches} failed={failed} onDone={checked} />} comparisons={<AdminComparisons overview={matches} />} />}
+                    {tab === 'contenu' && <Content stats={stats} />}
+                    {tab === 'clips' && <AdminMatches rows={matches} failed={failed} onDone={loadMatches} />}
                     {tab === 'recherche' && <Searches stats={stats} empty={<AdminEmpty searches={searches} />} />}
                     {tab === 'technique' && <AdminTech stats={stats} />}
                 </div>
@@ -198,7 +200,7 @@ function Dashboard() {
                 <div className="mx-auto flex max-w-lg px-1">
                     {TABS.map(({ id, label, icon: Icon }) => (
                         <button key={id} type="button" onClick={() => open(id)} aria-current={id === tab ? 'page' : undefined}
-                            className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium touch-manipulation ${id === tab ? 'text-foreground' : 'text-muted-foreground'}`}>
+                            className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[10px] font-medium touch-manipulation ${id === tab ? 'text-foreground' : 'text-muted-foreground'}`}>
                             <span className="relative">
                                 <Icon size={21} strokeWidth={id === tab ? 2.4 : 1.8} aria-hidden="true" />
                                 <span className="absolute -top-1.5 left-3.5 flex"><Badge tab={id} count={badges[id]} /></span>
@@ -356,15 +358,13 @@ function Comparator({ stats: { comparisons: c } }: { stats: Stats }) {
     );
 }
 
-function Content({ stats, matches, comparisons }: { stats: Stats; matches: ReactNode; comparisons: ReactNode }) {
+function Content({ stats }: { stats: Stats }) {
     return (
         <TwoColumns>
             <Ranking title="Clips les plus vus" hint="Nombre de personnes" rows={(stats.clips ?? []).map(watched)} />
             <Ranking title="Pages les plus vues" hint="Nombre de personnes" rows={stats.pages.map(watched)} />
             <Comparator stats={stats} />
             {stats.visits && <PlaceTimes visits={stats.visits} />}
-            {matches}
-            {comparisons}
             <Rising stats={stats} />
         </TwoColumns>
     );
