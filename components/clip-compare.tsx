@@ -600,7 +600,9 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
         if (!a || !b || !fixKey) return null;
         pause();
         const [timeA, timeB] = [a.time(), b.time()];
-        if (pieces && Math.abs(placeFor(pieces, timeA).time - timeB) < FRAME) return null;
+        // Une seule image d'écart est déjà une correction : on compare les images, pas les secondes.
+        const before = pieces && within(placeFor(pieces, timeA).time, b.video);
+        if (before !== null && (filmB ? filmB.at(before) === filmB.at(timeB) : Math.abs(before - timeB) < FRAME / 2)) return null;
         const numberOf = (film: FrameReader | null | undefined, time: number, fps = 1 / FRAME) => (film ? film.at(time) : Math.floor(time * fps)) + 1;
         const fix = { time: timeA, other: timeB, frame: numberOf(filmA, timeA, found?.fps?.[0]), drawing: numberOf(filmB, timeB, found?.fps?.[1]) };
         // Une correction au même endroit remplace la précédente.
