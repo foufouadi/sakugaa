@@ -170,7 +170,7 @@ export function TagSearch({ tags, basePath = '/animations', param = 'search', ke
                             A clip belongs to one anime only. Left out:{' '}
                             {otherAnime.map((tag, i) => (
                                 <span key={tag}>
-                                    {i > 0 && ', '}
+                                    {i > 0 && <span>, </span>}
                                     <Link href={`/animations?${new URLSearchParams({ search: tag })}`} prefetch={false} className="text-foreground underline underline-offset-4">{label(tag)}</Link>
                                 </span>
                             ))}

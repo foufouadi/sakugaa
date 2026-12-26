@@ -61,8 +61,8 @@ export function ContactForm() {
                 {status === 'sending' ? 'Sending…' : 'Send message'}
             </button>
             <p role="alert" className="text-sm text-rose-400">
-                {status === 'limited' && 'Too many messages in a short time. Please try again in a minute.'}
-                {status === 'error' && 'Your message could not be sent. Please try again later.'}
+                {status === 'limited' && <span>Too many messages in a short time. Please try again in a minute.</span>}
+                {status === 'error' && <span>Your message could not be sent. Please try again later.</span>}
             </p>
         </form>
     );

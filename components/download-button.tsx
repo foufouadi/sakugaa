@@ -138,7 +138,8 @@ export function DownloadButton({ fileUrl, clipId, fileSize, ext }: DownloadButto
                 ) : (
                     <Download size={18} className="transition-transform duration-200 group-hover:translate-y-0.5" aria-hidden="true" />
                 )}
-                {downloading ? "Downloading…" : "Download"}
+                {/* Dans un span : un texte nu à côté de l'icône qui change fait planter la page quand le navigateur la traduit. */}
+                <span>{downloading ? "Downloading…" : "Download"}</span>
             </button>
 
             {isClient && showPopup && createPortal(
