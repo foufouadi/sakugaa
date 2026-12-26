@@ -103,15 +103,15 @@ export async function toggleFavorite({ id, title, animators, score, isVideo, vid
 
 export const savedIds = (): ReadonlySet<number> => new Set(read().map(clip => clip.id));
 
-/** Ajoute plusieurs clips d'un coup, dans la limite de la liste ; rend le nombre ajouté. */
-export async function addFavorites(clips: ClipCardData[]): Promise<number> {
+/** Ajoute plusieurs clips d'un coup, dans la limite de la liste ; rend les numéros ajoutés. */
+export async function addFavorites(clips: ClipCardData[]): Promise<number[]> {
     const account = await loadAccount();
     if (account) await synced();
     cache = null;
     const saved = read();
     const ids = savedIds();
     const fresh = clips.filter(clip => !ids.has(clip.id)).slice(0, Math.max(0, MAX_FAVORITES - saved.length));
-    if (!fresh.length) return 0;
+    if (!fresh.length) return [];
     if (account) save(await send(fresh));
     else {
         localStorage.removeItem(OWNER_KEY);
@@ -119,7 +119,18 @@ export async function addFavorites(clips: ClipCardData[]): Promise<number> {
     }
     // Ce qui a vraiment été gardé : le stockage peut être plein.
     const now = savedIds();
-    return fresh.filter(clip => now.has(clip.id)).length;
+    return fresh.map(clip => clip.id).filter(id => now.has(id));
+}
+
+/** Retire plusieurs clips d'un coup ; en cas d'échec, rien ne change. */
+export async function removeFavorites(ids: number[]) {
+    if (await loadAccount()) {
+        await synced();
+        await api('favorites', 'DELETE', { ids });
+    } else localStorage.removeItem(OWNER_KEY);
+    cache = null;
+    const gone = new Set(ids);
+    save(read().filter(clip => !gone.has(clip.id)));
 }
 
 /** À la déconnexion : rien ne reste sur un ordinateur partagé. */

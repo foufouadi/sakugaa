@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { ClipCardData } from "@/app/type/sakugabooru";
 import { errorCode } from "@/lib/account";
 import { BOORU_NAME, MAX_FAVORITES } from "@/lib/account-rules";
-import { type Added, checkBooru, follow, missingFrom, readBooru, unfollow, useFollowed } from "@/lib/booru-favorites";
+import { type Added, checkBooru, follow, importedClips, missingFrom, readBooru, stopFollowing, useFollowed } from "@/lib/booru-favorites";
 
 const ERRORS: Record<string, string> = {
     slow: 'Too many tries. Wait a minute and try again.',
@@ -47,7 +47,9 @@ export function BooruImport() {
     const [message, setMessage] = useState('');
     /** Trouvés mais pas encore ajoutés : une faute dans le pseudo donnerait les favoris de quelqu'un d'autre. */
     const [found, setFound] = useState<{ name: string; clips: ClipCardData[]; missing: number } | null>(null);
-    const name = followed?.name;
+    const [stopping, setStopping] = useState(false);
+    const active = followed && !followed.stopped ? followed : null;
+    const name = active?.name;
 
     useEffect(() => {
         if (!name) return;
@@ -84,12 +86,39 @@ export function BooruImport() {
     });
 
     const status = <p role="status" className="text-sm text-muted-foreground empty:hidden">{message}</p>;
-    if (followed) {
+    if (active && stopping) {
+        const { ids, unsure } = importedClips(active);
+        const stop = (remove: boolean) => run(async () => {
+            const removed = await stopFollowing(remove);
+            setStopping(false);
+            setMessage(remove ? `Stopped. ${clipsOf(removed)} removed.` : 'Stopped. The clips already here stay.');
+        });
+        return (
+            <div className="mt-6 max-w-xl p-5 rounded-3xl border border-border bg-card space-y-4">
+                <p className="text-sm text-foreground">
+                    New favorites from <span className="font-semibold">{active.name}</span> won&apos;t show up here anymore.
+                    {ids.length > 0 && ' What about the clips already imported?'}
+                </p>
+                {ids.length > 0 && (
+                    <p className="text-sm text-muted-foreground">
+                        {unsure ? 'Removing them may also take out some you had already saved here yourself.' : 'The ones you had saved here yourself stay either way.'}
+                    </p>
+                )}
+                <div className="flex flex-wrap gap-3">
+                    <button type="button" onClick={() => void stop(false)} disabled={busy} className={primary}>{ids.length ? 'Keep the clips' : 'Stop'}</button>
+                    {ids.length > 0 && <button type="button" onClick={() => void stop(true)} disabled={busy} className={plain}>Remove {clipsOf(ids.length)}</button>}
+                </div>
+                {status}
+                <button type="button" onClick={() => { setStopping(false); setMessage(''); }} disabled={busy} className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground touch-manipulation">Cancel</button>
+            </div>
+        );
+    }
+    if (active) {
         return (
             <div className="mt-6 space-y-2">
                 <p className="text-sm text-muted-foreground">
-                    New favorites from <span className="font-semibold text-foreground">{followed.name}</span> on Sakugabooru show up here too.{' '}
-                    <button type="button" onClick={() => { unfollow(); setMessage('Stopped. The clips already here stay.'); }} className="underline underline-offset-4 hover:text-foreground touch-manipulation">Stop</button>
+                    New favorites from <span className="font-semibold text-foreground">{active.name}</span> on Sakugabooru show up here too.{' '}
+                    <button type="button" onClick={() => { setStopping(true); setMessage(''); }} className="underline underline-offset-4 hover:text-foreground touch-manipulation">Stop</button>
                 </p>
                 {status}
             </div>

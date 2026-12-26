@@ -75,7 +75,11 @@ async function listFavorites(env: ReadyEnv, userId: string): Promise<unknown[]> 
 async function favorites(request: Request, id: string | undefined, env: ReadyEnv, user: SessionUser): Promise<Response> {
     if (request.method === 'GET') return json({ clips: await listFavorites(env, user.id) });
     if (request.method === 'DELETE') {
-        await env.DB.prepare('DELETE FROM favorites WHERE user_id = ? AND clip_id = ?').bind(user.id, parseId(id)).run();
+        // Sans numéro dans l'adresse : plusieurs clips d'un coup.
+        const wanted = id === undefined ? (await readJson(request))?.ids : [id];
+        if (!Array.isArray(wanted) || wanted.length > MAX_FAVORITES) return fail(400, 'invalid');
+        const ids = wanted.map(parseId).filter(clip => clip !== null);
+        await env.DB.prepare('DELETE FROM favorites WHERE user_id = ? AND clip_id IN (SELECT value FROM json_each(?))').bind(user.id, JSON.stringify(ids)).run();
         return json({ ok: true });
     }
     if (request.method !== 'PUT') return fail(405, 'method');
