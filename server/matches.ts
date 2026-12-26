@@ -3,7 +3,7 @@
  * pas savoir si un résultat est vrai. Il n'est donc servi aux autres qu'une fois trouvé, à l'identique,
  * par deux connexions différentes, ou vérifié à la main dans /admin.
  */
-import { MATCH_VERSION, PAIR, parseRecord, parseWrongFrame, sameRecord, type MatchRecord, type WrongFrame } from '../lib/match-record';
+import { MATCH_VERSION, PAIR, parseFixes, parseRecord, parseWrongFrame, sameRecord, type MatchRecord, type SentFix, type WrongFrame } from '../lib/match-record';
 import { rateLimitKey } from '../lib/rate-limit';
 import { hmac } from './crypto';
 import { allowed, type AccountEnv, type Database } from './env';
@@ -41,6 +41,9 @@ function prepare(db: Database): Promise<unknown> {
         // Images où le dessin n'est pas le bon.
         db.prepare(`CREATE TABLE IF NOT EXISTS match_wrong (pair TEXT NOT NULL, voter TEXT NOT NULL, frame INTEGER NOT NULL, drawing INTEGER NOT NULL,
             time REAL NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (pair, voter, frame)) WITHOUT ROWID`),
+        // Calage choisi à la main : les images visées, et le résultat complet qui en découle.
+        db.prepare(`CREATE TABLE IF NOT EXISTS match_fixes (pair TEXT NOT NULL, voter TEXT NOT NULL, fixes TEXT NOT NULL, result TEXT NOT NULL,
+            at INTEGER NOT NULL, PRIMARY KEY (pair, voter)) WITHOUT ROWID`),
     ]).then(() => { ready = true; });
 }
 
@@ -125,6 +128,12 @@ export async function matchResponse(request: Request, url: URL, env: AccountEnv)
                     SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE (SELECT COUNT(*) FROM match_wrong WHERE pair = ?1 AND voter = ?2) < ?7`)
                     .bind(body.pair, voter, wrong.frame, wrong.drawing, wrong.time, now(), MAX_WRONG));
             }
+            const fixes = body.good ? null : parseFixes(body.fixes);
+            const corrected = fixes && parseRecord(body.result);
+            if (fixes && corrected && 'pieces' in corrected && corrected.pieces) {
+                statements.push(env.DB.prepare('INSERT OR REPLACE INTO match_fixes (pair, voter, fixes, result, at) VALUES (?, ?, ?, ?, ?)')
+                    .bind(body.pair, voter, JSON.stringify(fixes), JSON.stringify(corrected), now()));
+            }
             await env.DB.batch(statements);
             return json({ ok: true });
         }
@@ -136,13 +145,13 @@ export async function matchResponse(request: Request, url: URL, env: AccountEnv)
     }
 }
 
-export interface MatchToCheck { pair: string; leftId: number; rightId: number; good: number; bad: number; doubted: number; verified: number; last: number; wrong: (WrongFrame & { votes: number })[] }
+export interface MatchToCheck { pair: string; leftId: number; rightId: number; good: number; bad: number; doubted: number; verified: number; last: number; wrong: (WrongFrame & { votes: number })[]; proposed: { voter: string; fixes: SentFix[] }[] }
 export interface MatchOverview { list: MatchToCheck[]; accepted: number; verified: number; waiting: number }
 
 /** Pour /admin : calages critiqués ou mis en doute, les plus critiqués d'abord. */
 export async function matchesToCheck(db: Database): Promise<MatchOverview> {
     await prepare(db);
-    const [list, counts, waiting, wrong] = await Promise.all([
+    const [list, counts, waiting, wrong, proposed] = await Promise.all([
         db.prepare(`
             WITH votes AS (SELECT pair, MAX(left_id) AS l, MAX(right_id) AS r, SUM(good) AS good, SUM(1 - good) AS bad, MAX(at) AS last FROM match_feedback GROUP BY pair)
             SELECT v.pair, v.l AS leftId, v.r AS rightId, v.good, v.bad, COALESCE(m.doubted, 0) AS doubted, COALESCE(m.verified, 0) AS verified, v.last
@@ -150,16 +159,22 @@ export async function matchesToCheck(db: Database): Promise<MatchOverview> {
             UNION ALL
             SELECT m.pair, m.left_id, m.right_id, COALESCE(v.good, 0), 0, 1, m.verified, m.at
                 FROM matches m LEFT JOIN votes v ON v.pair = m.pair WHERE m.doubted = 1 AND COALESCE(v.bad, 0) = 0
-            ORDER BY 5 DESC, 8 DESC LIMIT ?`).bind(MAX_LISTED).all<Omit<MatchToCheck, 'wrong'>>(),
+            ORDER BY 5 DESC, 8 DESC LIMIT ?`).bind(MAX_LISTED).all<Omit<MatchToCheck, 'wrong' | 'proposed'>>(),
         db.prepare('SELECT COUNT(*) AS accepted, COALESCE(SUM(verified), 0) AS verified FROM matches').first<{ accepted: number; verified: number }>(),
         db.prepare('SELECT COUNT(DISTINCT pair) AS waiting FROM match_proposals').first<{ waiting: number }>(),
         db.prepare('SELECT pair, frame, MAX(drawing) AS drawing, MAX(time) AS time, COUNT(*) AS votes FROM match_wrong GROUP BY pair, frame ORDER BY frame LIMIT ?').bind(MAX_LISTED * MAX_WRONG)
             .all<WrongFrame & { pair: string; votes: number }>(),
+        db.prepare('SELECT pair, voter, fixes FROM match_fixes ORDER BY at DESC LIMIT ?').bind(MAX_LISTED).all<{ pair: string; voter: string; fixes: string }>(),
     ]);
-    return { list: list.results.map(row => ({ ...row, wrong: wrong.results.filter(({ pair }) => pair === row.pair) })), accepted: counts?.accepted ?? 0, verified: counts?.verified ?? 0, waiting: waiting?.waiting ?? 0 };
+    return { list: list.results.map(row => ({
+        ...row,
+        wrong: wrong.results.filter(({ pair }) => pair === row.pair),
+        proposed: proposed.results.filter(({ pair }) => pair === row.pair).map(({ voter, fixes }) => ({ voter, fixes: parseFixes(JSON.parse(fixes)) ?? [] })),
+    })), accepted: counts?.accepted ?? 0, verified: counts?.verified ?? 0, waiting: waiting?.waiting ?? 0 };
 }
 
-const forget = (db: Database, pair: string) => ['match_proposals', 'match_feedback', 'match_wrong'].map(table => db.prepare(`DELETE FROM ${table} WHERE pair = ?`).bind(pair));
+const TEMPORARY = ['match_proposals', 'match_feedback', 'match_wrong', 'match_fixes'];
+const forget = (db: Database, pair: string) => TEMPORARY.map(table => db.prepare(`DELETE FROM ${table} WHERE pair = ?`).bind(pair));
 
 /** Décision prise à la main : ces deux vidéos ne vont pas ensemble. */
 export async function refuseMatch(db: Database, pair: string, clips: Clips): Promise<void> {
@@ -180,7 +195,18 @@ export async function keepMatch(db: Database, pair: string): Promise<void> {
         db.prepare('UPDATE matches SET verified = 1, doubted = 0 WHERE pair = ?').bind(pair),
         db.prepare('DELETE FROM match_feedback WHERE pair = ?').bind(pair),
         db.prepare('DELETE FROM match_wrong WHERE pair = ?').bind(pair),
+        db.prepare('DELETE FROM match_fixes WHERE pair = ?').bind(pair),
     ]);
+}
+
+/** La correction d'un visiteur devient le calage de tout le monde. */
+export async function acceptFix(db: Database, pair: string, clips: Clips, voter: string): Promise<boolean> {
+    await prepare(db);
+    const row = await db.prepare('SELECT result FROM match_fixes WHERE pair = ? AND voter = ?').bind(pair, voter).first<{ result: string }>();
+    const record = row && parseRecord(JSON.parse(row.result));
+    if (!record) return false;
+    await db.batch([store(db, pair, clips, record, 1), ...forget(db, pair)]);
+    return true;
 }
 
 /** Efface les vieilles empreintes (toutes les 15 minutes, voir worker.ts). */
@@ -188,5 +214,5 @@ export async function cleanMatches(env: AccountEnv): Promise<void> {
     const db = env.DB;
     if (!db) return;
     await prepare(db);
-    await db.batch(['match_proposals', 'match_feedback', 'match_wrong'].map(table => db.prepare(`DELETE FROM ${table} WHERE at < ?`).bind(now() - KEEP_SECONDS)));
+    await db.batch(TEMPORARY.map(table => db.prepare(`DELETE FROM ${table} WHERE at < ?`).bind(now() - KEEP_SECONDS)));
 }

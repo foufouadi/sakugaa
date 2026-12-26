@@ -35,6 +35,8 @@ export interface FrameReader {
     middle: (order: number) => number;
     /** Images à préparer, la plus urgente d'abord ; les autres sont oubliées. */
     want: (orders: number[]) => void;
+    /** Cette image est-elle encore demandée ? Un autre a pu demander autre chose depuis. */
+    wants: (order: number) => boolean;
     get: (order: number) => ImageBitmap | undefined;
     close: () => void;
 }
@@ -209,6 +211,7 @@ export async function openFrames(source: Source, onFail: () => void): Promise<Fr
             wantedSet = new Set(orders);
             void pump();
         },
+        wants: order => wantedSet.has(order),
         get: order => cache.get(order),
         close: () => {
             closed = true;

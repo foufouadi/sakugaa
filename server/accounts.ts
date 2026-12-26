@@ -13,7 +13,7 @@ import { saveAvatar, serveAvatar } from './avatar';
 import { allowed, isReady, siteOrigin, type AccountEnv, type ReadyEnv } from './env';
 import { finishLogin, startLogin } from './google';
 import { fail, json, readJson as readBody } from './http';
-import { keepMatch, matchesToCheck, parseClips, redoMatch, refuseMatch } from './matches';
+import { acceptFix, keepMatch, matchesToCheck, parseClips, redoMatch, refuseMatch } from './matches';
 import { PERIODS } from './period';
 import { clearedCookies, currentUser, now, type SessionUser } from './session';
 
@@ -244,6 +244,9 @@ async function moderate(request: Request, [kind, id = '', action]: string[], env
         if (action === 'keep') await keepMatch(env.DB, id);
         else if (action === 'redo') await redoMatch(env.DB, id);
         else if (action === 'none') await refuseMatch(env.DB, id, clips);
+        else if (action === 'accept') {
+            if (!await acceptFix(env.DB, id, clips, String(body?.voter))) return fail(404, 'missing');
+        }
         else return fail(400, 'invalid');
         return json({ ok: true });
     }

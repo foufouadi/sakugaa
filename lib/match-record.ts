@@ -68,6 +68,19 @@ export function parseWrongFrame(value: unknown): WrongFrame | null {
     return within(time, 0, MAX_SECONDS) && within(frame, 1, MAX_FRAMES) && within(drawing, 1, MAX_FRAMES) ? { time: tidy(time), frame: Math.round(frame), drawing: Math.round(drawing) } : null;
 }
 
+/** Calage choisi à la main par un visiteur : moments en secondes, images comptées à partir de 1. */
+export interface SentFix { time: number; other: number; frame: number; drawing: number }
+export const MAX_FIXES = 30;
+export function parseFixes(value: unknown): SentFix[] | null {
+    if (!Array.isArray(value) || !value.length || value.length > MAX_FIXES) return null;
+    const fixes = value.map(item => {
+        const image = parseWrongFrame(item);
+        const other = object(item)?.other;
+        return image && within(other, 0, MAX_SECONDS) ? { ...image, other: tidy(other) } : null;
+    });
+    return fixes.every(Boolean) ? fixes as SentFix[] : null;
+}
+
 /** Résultat reçu, contrôlé champ par champ ; undefined s'il n'est pas valable. */
 export function parseRecord(value: unknown): MatchRecord | undefined {
     const body = object(value);

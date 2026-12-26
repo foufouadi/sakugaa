@@ -1,5 +1,5 @@
 import { knownPieces } from '@/lib/known-matches';
-import { parseRecord, type MatchRecord, type WrongFrame } from '@/lib/match-record';
+import { parseFixes, parseRecord, type MatchRecord, type SentFix } from '@/lib/match-record';
 
 /** Sans réponse à temps, on fait la recherche comme avant. */
 const TIMEOUT_MS = 2500;
@@ -24,4 +24,22 @@ export function shareMatch(pair: string, clips: [number, number], result: MatchR
     if (pair) void send('/api/match', { pair, clips, result });
 }
 
-export const rateMatch = (pair: string, clips: [number, number], good: boolean, wrong?: WrongFrame) => send('/api/match/feedback', { pair, clips, good, wrong });
+export const rateMatch = (pair: string, clips: [number, number], good: boolean, correction?: { fixes: SentFix[]; result: MatchRecord }) =>
+    send('/api/match/feedback', { pair, clips, good, ...correction });
+
+const FIXES_KEY = 'sakugaa-fix:';
+/** Corrections de ce visiteur pour cette paire, gardées dans son navigateur. */
+export function readFixes(pair: string): SentFix[] {
+    if (!pair) return [];
+    try {
+        return parseFixes(JSON.parse(localStorage.getItem(FIXES_KEY + pair) ?? 'null')) ?? [];
+    } catch {
+        return [];
+    }
+}
+export function saveFixes(pair: string, fixes: SentFix[]) {
+    try {
+        if (fixes.length) localStorage.setItem(FIXES_KEY + pair, JSON.stringify(fixes));
+        else localStorage.removeItem(FIXES_KEY + pair);
+    } catch { /* Stockage refusé : la correction vaut pour cette fois. */ }
+}

@@ -8,10 +8,10 @@ import type { MatchOverview, MatchToCheck } from "@/server/matches";
 /** Comparaisons critiquées par des visiteurs, ou dont une vérification au hasard a trouvé autre chose. */
 export function AdminMatches({ overview, failed, onDone }: { overview: MatchOverview | null; failed: string; onDone: (pair: string) => void }) {
     const [problem, setProblem] = useState('');
-    const decide = async (row: MatchToCheck, action: 'keep' | 'redo' | 'none') => {
+    const decide = async (row: MatchToCheck, action: 'keep' | 'redo' | 'none' | 'accept', voter?: string) => {
         setProblem('');
         try {
-            await api(`admin/matches/${row.pair}/${action}`, 'POST', { clips: [row.leftId, row.rightId] });
+            await api(`admin/matches/${row.pair}/${action}`, 'POST', { clips: [row.leftId, row.rightId], voter });
             onDone(row.pair);
         } catch (error) {
             setProblem(errorCode(error));
@@ -44,6 +44,15 @@ export function AdminMatches({ overview, failed, onDone }: { overview: MatchOver
                                     </div>
                                 </>
                             )}
+                            {row.proposed.map(({ voter, fixes }, index) => (
+                                <div key={voter} className="mt-3">
+                                    <p className="text-[13px] text-muted-foreground">Correction {index + 1} : {fixes.map(({ frame, drawing }) => `image ${frame} avec dessin ${drawing}`).join(', ')}</p>
+                                    <div className="mt-1.5 flex flex-wrap gap-2">
+                                        <a href={`${href}&at=${fixes[0]?.time}&fix=${fixes.map(({ time, other }) => `${time}:${other}`).join(',')}`} target="_blank" className={button}>Voir</a>
+                                        <button type="button" onClick={() => void decide(row, 'accept', voter)} className={button}>Accepter pour tout le monde</button>
+                                    </div>
+                                </div>
+                            ))}
                             <div className="mt-4 grid gap-2 sm:flex sm:flex-wrap">
                                 <a href={href} target="_blank" className="btn-smooth inline-flex min-h-11 items-center justify-center rounded-full bg-white px-4 text-sm font-semibold text-black md:min-h-9">Ouvrir la comparaison</a>
                                 <button type="button" onClick={() => void decide(row, 'keep')} className={button}>Le calage est bon</button>

@@ -42,6 +42,16 @@ export interface ClipPlayerHandle {
     screen: HTMLElement;
 }
 
+/** Les deux côtés d'une comparaison, pilotés ensemble. */
+export interface Together {
+    playing: boolean;
+    speed: number;
+    /** `aligned` : reprendre le calage trouvé, même si un côté vient de bouger seul. */
+    play: (aligned?: boolean) => void;
+    pause: () => void;
+    setSpeed: (speed: number) => void;
+}
+
 /** Passage d'un clip et ses animateurs, à nommer pendant qu'il est à l'écran. */
 export interface PlayerCredit {
     from: number;
@@ -64,6 +74,10 @@ interface ClipPlayerProps {
     primary?: boolean;
     /** Sans commandes : la vue superposée a les siennes. */
     bare?: boolean;
+    /** Lecture, pause et vitesse de ce lecteur valent pour les deux côtés. */
+    together?: Together | undefined;
+    /** Ce côté vient d'être déplacé à la main. */
+    onMove?: (() => void) | undefined;
     credits?: PlayerCredit[] | undefined;
 }
 
@@ -104,7 +118,7 @@ export function SpeedPicker({ speed, onChange, className = '' }: { speed: number
  * temps précise. Sans « film », c'est la vidéo du navigateur : sa cadence est mesurée pendant
  * la lecture, car le fichier vient d'un autre site et ne peut pas être analysé ici.
  */
-export function ClipPlayer({ ref, clipId, src, film, poster, width, height, title, start, primary = false, bare = false, credits }: ClipPlayerProps) {
+export function ClipPlayer({ ref, clipId, src, film, poster, width, height, title, start, primary = false, bare = false, together, onMove, credits }: ClipPlayerProps) {
     const boxRef = useRef<HTMLDivElement>(null);
     const [own] = useState(() => (film ? new FilmVideo(film) : null));
     // Notre lecteur se pilote comme celui du navigateur.
@@ -195,6 +209,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
         if (!video || !Number.isFinite(video.duration)) return;
         // Touche ou bouton maintenu : on attend que l'image précédente soit affichée.
         if (repeated && video.seeking) return;
+        onMove?.();
         video.pause();
         const length = duration.current;
         const from = target.current ?? shown.current + length / 2;
@@ -202,14 +217,21 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
         if (next < 0) next = video.duration - length / 2;
         else if (next >= video.duration) next = length / 2;
         seek(next);
-    }, [seek]);
+    }, [seek, onMove]);
 
     const togglePlay = useCallback(() => {
         const video = videoRef.current;
         if (!video) return;
+        if (together) return together.playing ? together.pause() : together.play();
         if (video.paused) video.play().catch(() => setPlaying(false));
         else video.pause();
-    }, []);
+    }, [together]);
+
+    /** Reprend la lecture après un réglage. */
+    const resumePlay = (aligned = false) => {
+        if (together) return together.play(aligned);
+        videoRef.current?.play().catch(() => undefined);
+    };
 
     const toggleFullscreen = useCallback(() => {
         const box = boxRef.current;
@@ -443,7 +465,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
         const from = Math.max(duration.current / 2, Math.min(currentTime(), last - length));
         loop.current = { from, to: Math.min(from + length, last) };
         setLooping(true);
-        video.play().catch(() => undefined);
+        resumePlay(true);
     };
 
     const moveLoop = (edge: keyof Region, frame: number) => {
@@ -452,6 +474,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
         const time = (frame - 0.5) * duration.current;
         const value = edge === 'from' ? Math.min(time, region.to - duration.current) : Math.max(time, region.from + duration.current);
         loop.current = { ...region, [edge]: value };
+        onMove?.();
         videoRef.current?.pause();
         seek(value);
     };
@@ -560,12 +583,13 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
                         aria-label="Frame"
                         className="frame-slider"
                         onPointerDown={() => {
-                            resume.current = !videoRef.current?.paused;
+                            resume.current = together ? together.playing : !videoRef.current?.paused;
                             videoRef.current?.pause();
                         }}
-                        onPointerUp={() => { if (resume.current) videoRef.current?.play().catch(() => undefined); resume.current = false; }}
+                        onPointerUp={() => { if (resume.current) resumePlay(); resume.current = false; }}
                         onPointerCancel={() => { resume.current = false; }}
                         onChange={event => {
+                            onMove?.();
                             videoRef.current?.pause();
                             seek((Number(event.target.value) - 0.5) * duration.current);
                         }}
@@ -581,7 +605,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
                                     defaultValue={1}
                                     aria-label={edge === 'from' ? 'Loop start' : 'Loop end'}
                                     onChange={event => moveLoop(edge, Number(event.target.value))}
-                                    onPointerUp={() => videoRef.current?.play().catch(() => undefined)}
+                                    onPointerUp={() => resumePlay(true)}
                                 />
                             ))}
                         </div>
@@ -604,7 +628,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
                     </p>
 
                     <div className="order-last @2xl:order-none w-full @2xl:w-auto @2xl:ml-auto flex items-center gap-1">
-                        <SpeedPicker speed={speed} onChange={setSpeed} className="flex-1" />
+                        <SpeedPicker speed={together?.speed ?? speed} onChange={together?.setSpeed ?? setSpeed} className="flex-1" />
                         <button
                             type="button"
                             className={`${iconButton} ${looping ? 'bg-white/15' : ''}`}

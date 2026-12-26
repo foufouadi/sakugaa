@@ -117,3 +117,36 @@ export function placeFor(pieces: Piece[], time: number): Place {
 
 /** Y a-t-il des images qui n'existent que dans la première vidéo ? */
 export const hasExtra = (pieces: Piece[]): boolean => pieces.some((piece, index) => (pieces[index + 1]?.from ?? piece.to) - piece.to > HALF_FRAME);
+
+/** Correction faite à la main : à ce moment de la première vidéo, la deuxième doit en être là. */
+export interface Fix { time: number; other: number }
+const NO_END = 36_000;
+
+/**
+ * Applique des corrections au calage trouvé. Chacune vaut pour son passage, et deux dans le même passage
+ * se le partagent à mi-chemin. La fenêtre suit : le passage montre les mêmes dessins qu'avant.
+ */
+export function applyFixes(pieces: Piece[] | null, fixes: Fix[]): Piece[] | null {
+    if (!fixes.length) return pieces;
+    const sorted = [...fixes].sort((a, b) => a.time - b.time);
+    const gap = sorted[0]!.other - sorted[0]!.time;
+    const base = pieces?.length ? pieces : [{ from: Math.max(0, -gap), to: NO_END, offset: gap }];
+    const owner = (time: number) => Math.max(0, base.findLastIndex(piece => piece.from <= time));
+    const result: Piece[] = [];
+    base.forEach((piece, index) => {
+        const own = sorted.filter(fix => owner(fix.time) === index);
+        if (!own.length) return void result.push({ ...piece });
+        const { rate = 1 } = piece;
+        const shift = (fix: Fix) => (fix.other - momentIn(piece, fix.time)) / (rate || 1);
+        own.forEach((fix, order) => {
+            const before = own[order - 1];
+            const after = own[order + 1];
+            const floor = result.at(-1)?.to ?? 0;
+            const ceiling = base[index + 1]?.from ?? NO_END;
+            const from = before ? (before.time + fix.time) / 2 : Math.min(fix.time, Math.max(floor, piece.from - shift(fix)));
+            const to = after ? (fix.time + after.time) / 2 : Math.max(fix.time + 2 * HALF_FRAME, Math.min(ceiling, piece.to - shift(fix)));
+            result.push({ from, to: Math.min(to, NO_END), offset: fix.other - from - (fix.time - from) * rate, ...(rate !== 1 && { rate }) });
+        });
+    });
+    return result;
+}

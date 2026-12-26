@@ -131,7 +131,8 @@ export class FilmVideo extends EventTarget {
         }
 
         if (this.paused || this.seeking) {
-            if (order !== this.#asked) {
+            // Redemandée aussi si la lecture à deux a demandé autre chose entre-temps : sinon on attendrait toujours.
+            if (order !== this.#asked || (!film.get(order) && !film.wants(order))) {
                 this.#asked = order;
                 const around = [...Array.from({ length: AFTER + 1 }, (_, i) => order + i), ...Array.from({ length: BEFORE }, (_, i) => order - i - 1)];
                 film.want(around.filter(wanted => wanted >= 0 && wanted < film.count));
