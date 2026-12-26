@@ -8,6 +8,7 @@ import { SharedTimeline } from "@/components/shared-timeline";
 import { HoldButton } from "@/components/hold-button";
 import { caption, Thumbnail, thumbnailClass } from "@/components/clip-thumbnail";
 import { NoMatchNote } from "@/components/no-match-note";
+import { CompareVideo } from "@/components/compare-video";
 import { MatchOpinion } from "@/components/match-opinion";
 import { MatchPreview, MatchProgressBar, showProgress } from "@/components/match-progress";
 import { matchClips, matchStill, unlockVideos, type FoundStill, type Match } from "@/lib/align";
@@ -623,6 +624,8 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
             const forward = event.key === 'ArrowRight' || event.key === '.';
             const backward = event.key === 'ArrowLeft' || event.key === ',';
             const space = event.key === ' ' && !(event.target as HTMLElement).closest('button, a');
+            // La fenêtre de la vidéo à partager garde le clavier pour elle.
+            if ((event.target as HTMLElement).closest('dialog[aria-label="Comparison video"]')) return;
             if (!forward && !backward && !space) return;
             event.preventDefault();
             event.stopImmediatePropagation();
@@ -665,6 +668,20 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
                     <input type="checkbox" checked={gray} onChange={event => changeGray(event.target.checked)} className="w-4 h-4 accent-white" />
                     Black and white when there is no drawing
                 </label>
+            )}
+            {linked && !searching && pieces && filmA && filmB && rightClip.stage && !leftClip.stage && (
+                <CompareVideo
+                    key={pair}
+                    finished={filmA}
+                    drawings={filmB}
+                    pieces={pieces}
+                    fileName={`sakugaa-${leftClip.id}-comparison.mp4`}
+                    onStart={pause}
+                    onClose={() => {
+                        // Les images gardées ont changé : chaque lecteur redessine la sienne.
+                        for (const player of [leftRef.current, rightRef.current]) player?.seek(player.time());
+                    }}
+                />
             )}
             </div>
             <div ref={stageRef} className={stacked ? `grid grid-cols-1 w-full max-w-[min(100%,124vh)] mx-auto mt-auto ${searching ? 'mb-auto' : ''}` : `grid grid-cols-1 lg:grid-cols-2 ${bare ? 'gap-3' : 'gap-6'} my-auto`}>
