@@ -11,6 +11,7 @@ import { keepIncomplete } from '@/lib/incomplete';
 import { prettyTag } from '@/lib/pretty-tag';
 import { frameUrl, imageUrl, videoUrl } from '@/lib/proxy';
 import { isFirstSeason, isSeasonTag, seasonOf } from '@/lib/season';
+import { COMPARABLE, isComparableSearch, NEWEST } from '@/lib/comparable';
 import { drawingStage } from '@/lib/stage';
 import type { ArtistTag, ClipCardData, ClipDetail, ClipVersion, SakugabooruPost, TagType } from '@/app/type/sakugabooru';
 
@@ -121,7 +122,70 @@ const getFirstSeason = cache(async (others: string) => {
     };
 });
 
+/** Pages de 100 dessins lues pour le filtre : de quoi remplir des dizaines de pages. */
+const DRAWING_PAGES = 10;
+
+/** Ce que le filtre cherche : les dessins d'une recherche, et ce qu'on demande aux clips qu'ils accompagnent. */
+function comparableQuery(search: string) {
+    const list = search.split(' ').filter(Boolean);
+    const { season, others } = splitSeason(list.filter(tag => tag !== COMPARABLE && tag !== NEWEST && !/^-?production_materials$/.test(tag)).join(' '));
+    const wanted = withoutOrder(others);
+    return {
+        newest: list.includes(NEWEST),
+        since: /date:>=(\S+)/.exec(wanted)?.[1],
+        drawings: `${season && season > 1 ? withSource(wanted, season) : wanted} production_materials order:score`,
+    };
+}
+
+/** Animations terminées dont un de ces dessins animés est l'enfant : presque tous les dessins sont rangés ainsi. */
+async function getFinished(drawings: SakugabooruPost[]) {
+    const moving = drawings.filter(post => post.parent_id && (VIDEO_EXTS.has(post.file_ext) || post.file_ext === 'gif'));
+    const ids = [...new Set(moving.map(post => post.parent_id!))];
+    const chunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, (i + 1) * 100));
+    const results = await Promise.all(chunks.map(chunk => getPosts(`id:${chunk.join(',')}`, 100, 1, 21_600)));
+    // Parfois le parent est lui aussi un dessin.
+    return results.flatMap(result => result.posts).filter(post => VIDEO_EXTS.has(post.file_ext) && !drawingStage(post.tags.split(' ')));
+}
+
+/**
+ * Clips qu'on peut comparer à leurs dessins, les mieux notés ou les plus récents d'abord. On part
+ * des dessins, puisque Sakugabooru ne sait pas chercher ça.
+ */
+const getComparableIds = cache(async (search: string): Promise<number[]> => {
+    const { newest, since, drawings } = comparableQuery(search);
+    const read = (page: number) => getPosts(drawings, 100, page, 21_600).then(result => result.posts);
+    const first = await read(1);
+    const rest = first.length < 100 ? [] : await Promise.all(Array.from({ length: DRAWING_PAGES - 1 }, (_, i) => read(i + 2)));
+    let clips = await getFinished([first, ...rest].flat());
+    // Une période : des dessins récents peuvent accompagner un vieux clip.
+    if (since) clips = clips.filter(post => new Date(typeof post.created_at === 'number' ? post.created_at * 1000 : post.created_at) >= new Date(since));
+    return clips.sort((a, b) => (newest ? b.id - a.id : b.score - a.score)).map(post => post.id);
+});
+
+/** Y a-t-il de quoi montrer ? Sans lire toutes les pages quand la première suffit à répondre. */
+export async function hasComparable(search: string): Promise<boolean> {
+    const { since, drawings } = comparableQuery(search);
+    if (!since) {
+        const { posts } = await getPosts(drawings, 100, 1, 21_600);
+        if ((await getFinished(posts)).length) return true;
+        if (posts.length < 100) return false;
+    }
+    return (await getComparableIds(search)).length > 0;
+}
+
+async function getComparable(search: string, page: number, limit: number): Promise<ClipCardData[]> {
+    const ids = (await getComparableIds(search)).slice((page - 1) * limit, page * limit);
+    if (!ids.length) return [];
+    const { posts, types } = await getPosts(`id:${ids.join(',')}`, limit, 1, 21_600);
+    const byId = new Map(posts.map(post => [post.id, post]));
+    return ids.flatMap(id => {
+        const post = byId.get(id);
+        return post ? [toCard(post, types)] : [];
+    });
+}
+
 export async function getClips(tags = '', page = 1, limit = PAGE_SIZE, revalidate = 300): Promise<ClipCardData[]> {
+    if (isComparableSearch(tags.split(' '))) return getComparable(tags, page, limit);
     const { season, others } = splitSeason(tags);
     if (season === 1) {
         // Le même appel que pour compter les clips : les pages de Sakugabooru ne sont lues qu'une fois.
@@ -145,8 +209,8 @@ const VAGUE = new Set(['animated', 'effects', 'artist_unknown', 'presumed', 'tag
  */
 export const getRelated = cache(async (search: string, hasAnime: boolean): Promise<string[]> => {
     const tags = search.split(' ').filter(Boolean);
-    const { season, others } = splitSeason(search);
-    const wanted = !tags.length ? `order:score date:>=${daysAgo(PERIODS.week)} ${SAFE_TAGS}`
+    const { season, others } = splitSeason(tags.filter(tag => tag !== COMPARABLE).join(' '));
+    const wanted = !others && !season ? `order:score date:>=${daysAgo(PERIODS.week)} ${SAFE_TAGS}`
         : `${season && season > 1 ? withSource(withoutOrder(others), season) : withoutOrder(others)} order:score`;
     const first = season === 1 ? await getFirstSeason(withoutOrder(others)) : null;
     const { posts, types } = first ?? await getPosts(wanted, 100, 1, 21_600);
@@ -347,6 +411,7 @@ export async function getTopSeries(limit: number): Promise<ArtistTag[]> {
 
 /** Nombre exact de clips d'une recherche (l'API JSON ne le donne pas, la version XML oui). */
 export async function getClipCount(tags: string): Promise<number | null> {
+    if (isComparableSearch(tags.split(' '))) return (await getComparableIds(tags).catch(() => null))?.length ?? null;
     const { season, others } = splitSeason(tags);
     if (season && season > 1) return getClipCount(withSource(others, season));
     if (season) return (await getFirstSeason(withoutOrder(others)).catch(() => null))?.posts.length ?? getClipCount(others);

@@ -7,12 +7,14 @@ import { Pagination } from '@/components/pagination';
 import { ReadyFrames, VISIBLE_CARDS } from '@/components/ready-frames';
 import { SeasonBar } from '@/components/season-bar';
 import { TagSearch } from '@/components/tag-search';
+import { SortToggle } from '@/components/sort-toggle';
 import { TrackEmpty } from '@/components/page-views';
 import { FullTitle } from '@/components/full-title';
 import { EmptySearch } from '@/components/empty-search';
 import { animeHref, artistHref } from '@/lib/featured-artists';
 import { isSeasonTag, seasonOf } from '@/lib/season';
-import { getClipCount, getClips, getRelated, PAGE_SIZE, prettyTag, resolveAnime, resolveArtist } from '@/lib/sakuga';
+import { COMPARABLE, isComparableSearch, NEWEST } from '@/lib/comparable';
+import { getClipCount, getClips, getRelated, hasComparable, PAGE_SIZE, prettyTag, resolveAnime, resolveArtist } from '@/lib/sakuga';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,14 +24,16 @@ const MAX_TAGS = 6;
 const DRAWINGS = 'production_materials';
 
 interface PageProps {
-    searchParams: Promise<{ search?: string | string[]; page?: string | string[] }>;
+    searchParams: Promise<{ search?: string | string[]; page?: string | string[]; sort?: string | string[] }>;
 }
 
 async function parse(searchParams: PageProps['searchParams']) {
-    const { search, page } = await searchParams;
+    const { search, page, sort } = await searchParams;
     const tags = [...new Set(String(search ?? '').split(/[\s,]+/).filter(Boolean))].slice(0, MAX_TAGS);
     const pageNumber = Math.min(5000, Math.max(1, parseInt(String(page ?? '1'), 10) || 1));
-    return { tags, page: pageNumber };
+    // Sans choix dans l'adresse : les plus récents, sauf les clips à comparer, les mieux notés d'abord.
+    const top = sort === 'top' || (sort !== 'new' && isComparableSearch(tags));
+    return { tags, page: pageNumber, top };
 }
 
 /** « fighting -cgi » → « Fighting, without Cgi » */
@@ -39,9 +43,10 @@ function describeTags(tags: string[]): string {
     return [kept, dropped && `without ${dropped}`].filter(Boolean).join(', ');
 }
 
-function listHref(tags: string[], page = 1) {
+function listHref(tags: string[], page = 1, top = isComparableSearch(tags)) {
     const params = new URLSearchParams();
     if (tags.length) params.set('search', tags.join(' '));
+    if (top !== isComparableSearch(tags)) params.set('sort', top ? 'top' : 'new');
     if (page > 1) params.set('page', String(page));
     const query = params.toString();
     return query ? `/animations?${query}` : '/animations';
@@ -83,8 +88,11 @@ async function Suggested({ tags, hasAnime }: { tags: string[]; hasAnime: boolean
     );
 }
 
-async function Results({ tags, page, anime }: { tags: string[]; page: number; anime: string[] }) {
-    const [clips, total] = await Promise.all([getClips(tags.join(' '), page), getClipCount(tags.join(' '))]);
+async function Results({ tags, page, anime, top }: { tags: string[]; page: number; anime: string[]; top: boolean }) {
+    // Le filtre des dessins classe par note de lui-même ; la liste de Sakugabooru, par date.
+    const order = isComparableSearch(tags) ? (top ? [] : [NEWEST]) : (top ? ['order:score'] : []);
+    const wanted = [...tags, ...order].join(' ');
+    const [clips, total] = await Promise.all([getClips(wanted, page), getClipCount(wanted)]);
     const last = total === null ? undefined : Math.max(1, Math.min(5000, Math.ceil(total / PAGE_SIZE)));
 
     if (clips.length === 0) {
@@ -131,16 +139,22 @@ async function Results({ tags, page, anime }: { tags: string[]; page: number; an
         <>
             <ReadyFrames clips={clips} />
             <ClipGrid clips={clips} priorityCount={VISIBLE_CARDS} />
-            <Pagination page={page} hasNext={clips.length >= PAGE_SIZE && page < (last ?? 5000)} href={next => listHref(tags, next)} last={last} />
+            <Pagination page={page} hasNext={(isComparableSearch(tags) || clips.length >= PAGE_SIZE) && page < (last ?? 5000)} href={next => listHref(tags, next, top)} last={last} />
         </>
     );
 }
 
 export default async function AnimationsPage({ searchParams }: PageProps) {
-    const { tags, page } = await parse(searchParams);
+    const { tags, page, top } = await parse(searchParams);
     const subject = describeTags(tags);
     const found = await Promise.all(tags.map(tag => tag.startsWith('-') ? null : resolveAnime(tag).catch(() => null)));
     const anime = tags.filter((_, i) => found[i]);
+    // Un bouton qui mènerait à une page vide n'est pas montré. Sans réponse de Sakugabooru, on le laisse.
+    const others = tags.filter(tag => tag !== DRAWINGS && tag !== `-${DRAWINGS}` && tag !== COMPARABLE);
+    const [canCompare, drawn] = await Promise.all([
+        isComparableSearch(tags) || hasComparable(others.join(' ')).catch(() => true),
+        tags.includes(DRAWINGS) ? null : getClipCount([...others, DRAWINGS].join(' ')),
+    ]);
 
     return (
         <main className="min-h-screen bg-background text-foreground">
@@ -163,7 +177,7 @@ export default async function AnimationsPage({ searchParams }: PageProps) {
                     )}
 
                     <div className="flex flex-wrap gap-2.5 items-center mt-1">
-                        <Link
+                        {drawn !== 0 && <Link
                             href={listHref(tags.includes(DRAWINGS) ? tags.filter(t => t !== DRAWINGS) : [...tags.filter(t => t !== `-${DRAWINGS}`), DRAWINGS])}
                             prefetch={false}
                             aria-pressed={tags.includes(DRAWINGS)}
@@ -174,14 +188,31 @@ export default async function AnimationsPage({ searchParams }: PageProps) {
                             }`}
                         >
                             <PendingLabel>Drawings only</PendingLabel>
-                        </Link>
+                        </Link>}
+                        {canCompare && <Link
+                            href={listHref(isComparableSearch(tags) ? tags.filter(t => t !== COMPARABLE) : [...tags.filter(t => t !== DRAWINGS && t !== `-${DRAWINGS}`), COMPARABLE])}
+                            prefetch={false}
+                            rel="nofollow"
+                            aria-pressed={isComparableSearch(tags)}
+                            className={`btn-smooth text-xs px-3.5 py-1.5 rounded-full font-medium border ${
+                                isComparableSearch(tags)
+                                    ? 'bg-white text-black border-white'
+                                    : 'bg-card text-foreground border-border hover:border-white/30'
+                            }`}
+                        >
+                            <PendingLabel>Compare with drawings</PendingLabel>
+                        </Link>}
+                        <SortToggle
+                            selected={top ? 1 : 0}
+                            choices={[{ label: 'Newest', href: listHref(tags, 1, false) }, { label: 'Top rated', href: listHref(tags, 1, true) }]}
+                        />
                         <Suggested tags={tags} hasAnime={anime.length > 0} />
                     </div>
                 </div>
             </div>
 
             <div className={`${CONTAINER} pb-20 min-h-[60vh]`}>
-                <Results tags={tags} page={page} anime={anime} />
+                <Results tags={tags} page={page} anime={anime} top={top} />
             </div>
         </main>
     );
