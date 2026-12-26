@@ -3,7 +3,7 @@
 /** Favoris gardés dans le navigateur, et recopiés sur le compte quand il y en a un. */
 import { useSyncExternalStore } from "react";
 import { api, loadAccount } from "@/lib/account";
-import { MAX_FAVORITES } from "@/lib/account-rules";
+import { FAVORITES_BATCH, MAX_FAVORITES } from "@/lib/account-rules";
 import type { ClipCardData } from "@/app/type/sakugabooru";
 import { track } from '@/lib/track';
 
@@ -41,14 +41,19 @@ function save(clips: ClipCardData[]) {
     notify();
 }
 
+/** Ajoute des clips au compte, les plus anciens d'abord, et rend toute sa liste. */
+async function send(clips: ClipCardData[]): Promise<ClipCardData[]> {
+    for (let end = clips.length; end > 0; end -= FAVORITES_BATCH) {
+        await api('favorites', 'PUT', { clips: clips.slice(Math.max(0, end - FAVORITES_BATCH), end), quiet: true });
+    }
+    return (await api<{ clips: ClipCardData[] }>('favorites')).clips;
+}
+
 async function sync() {
     const account = await loadAccount();
     if (!account) return;
     const waiting = localStorage.getItem(OWNER_KEY) ? EMPTY : read().slice(0, MAX_FAVORITES);
-    const { clips } = await (waiting.length
-        ? api<{ clips: ClipCardData[] }>('favorites', 'PUT', { clips: waiting })
-        : api<{ clips: ClipCardData[] }>('favorites'));
-    save(clips);
+    save(await send(waiting));
     localStorage.setItem(OWNER_KEY, account.id);
 }
 const synced = () => syncing ??= sync().catch(() => { syncing = null; });
@@ -88,12 +93,33 @@ export async function toggleFavorite({ id, title, animators, score, isVideo, vid
     await synced();
     try {
         if (removing) await api(`favorites/${id}`, 'DELETE');
-        else await api('favorites', 'PUT', { clips: [clip] });
+        else await api('favorites', 'PUT', { clips: [clip], quiet: true });
         apply(removing);
     } catch {
         // Le compte n'a pas suivi : on revient à ce qu'il contient vraiment.
         apply(!removing);
     }
+}
+
+export const savedIds = (): ReadonlySet<number> => new Set(read().map(clip => clip.id));
+
+/** Ajoute plusieurs clips d'un coup, dans la limite de la liste ; rend le nombre ajouté. */
+export async function addFavorites(clips: ClipCardData[]): Promise<number> {
+    const account = await loadAccount();
+    if (account) await synced();
+    cache = null;
+    const saved = read();
+    const ids = savedIds();
+    const fresh = clips.filter(clip => !ids.has(clip.id)).slice(0, Math.max(0, MAX_FAVORITES - saved.length));
+    if (!fresh.length) return 0;
+    if (account) save(await send(fresh));
+    else {
+        localStorage.removeItem(OWNER_KEY);
+        save([...fresh, ...saved]);
+    }
+    // Ce qui a vraiment été gardé : le stockage peut être plein.
+    const now = savedIds();
+    return fresh.filter(clip => now.has(clip.id)).length;
 }
 
 /** À la déconnexion : rien ne reste sur un ordinateur partagé. */

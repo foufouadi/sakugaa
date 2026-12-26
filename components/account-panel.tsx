@@ -10,6 +10,7 @@ import { Moderation } from "@/components/moderation";
 import { Notifications } from "@/components/notifications";
 import { api, errorCode, setAccount, useAccount, type Account } from "@/lib/account";
 import { LOCAL_PATH, NAME_PATTERN } from "@/lib/account-rules";
+import { unfollow } from "@/lib/booru-favorites";
 import { forgetFavorites } from "@/lib/favorites";
 
 const card = "rounded-2xl border border-border bg-card p-6 md:p-7";
@@ -66,6 +67,7 @@ function SessionCard() {
         try {
             await api(path, method);
             forgetFavorites();
+            unfollow();
             setAccount(null);
         } catch (error) {
             setProblem(errorCode(error));

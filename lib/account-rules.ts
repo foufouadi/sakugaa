@@ -1,6 +1,12 @@
 /** Règles communes au navigateur et au serveur ; seul le serveur fait foi. */
 export const COMMENT_MAX = 1000;
-export const MAX_FAVORITES = 1000;
+export const MAX_FAVORITES = 5000;
+/** Favoris envoyés au compte en une fois : le serveur refuse plus de 1 Mo. */
+export const FAVORITES_BATCH = 1000;
+/** Pseudo Sakugabooru : sans espace, qui ajouterait un mot à la recherche. */
+export const BOORU_NAME = /^[^\s;,:*]{2,40}$/;
+/** Pages de 100 favoris lues au plus : de quoi remplir la liste. */
+export const BOORU_PAGES = MAX_FAVORITES / 100;
 /** Côté de la photo de profil, en pixels, et poids maximal. */
 export const AVATAR_SIZE = 160;
 export const AVATAR_MAX_BYTES = 40_000;

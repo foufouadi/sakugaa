@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { ClipGrid } from "@/components/clip-card";
 import { useAccount } from "@/lib/account";
 import { useFavorites } from "@/lib/favorites";
@@ -15,8 +16,12 @@ export function FavoritesNote() {
     return <p key="browser" className={className}>Saved in this browser. <Link href="/account" prefetch={false} className="text-foreground underline underline-offset-4">Sign in</Link> to find them on all your devices.</p>;
 }
 
+/** Une longue liste ne s'affiche pas d'un coup : jusqu'à 5000 vignettes. */
+const STEP = 60;
+
 export function FavoritesList() {
     const clips = useFavorites();
+    const [shown, setShown] = useState(STEP);
     if (!clips) return null;
     if (!clips.length) {
         return (
@@ -28,5 +33,16 @@ export function FavoritesList() {
             </div>
         );
     }
-    return <ClipGrid clips={clips} />;
+    return (
+        <>
+            <ClipGrid clips={clips.slice(0, shown)} />
+            {clips.length > shown && (
+                <div className="mt-12 flex justify-center">
+                    <button type="button" onClick={() => setShown(shown + STEP)} className="btn-smooth px-6 py-3 rounded-full bg-foreground text-background text-sm font-semibold hover:bg-white">
+                        Show more ({clips.length - shown})
+                    </button>
+                </div>
+            )}
+        </>
+    );
 }
