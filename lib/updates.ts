@@ -14,6 +14,11 @@ export const UPDATES: { date: string; items: Update[] }[] = [
         date: '2026-12-26',
         items: [
             {
+                title: 'Both videos stay in sync',
+                text: 'When comparing, the drawings could drift away from the animation if you paused, skipped around or pressed play on one side. Both sides now always move together. Playback also loops on the part that has drawings, and each side shows its frame number.',
+                link: { href: '/clips/220741?compare=1', label: 'Open a comparison' },
+            },
+            {
                 title: 'Who animated what',
                 text: 'On clips with several animators, their names now show under the video while their part plays, when someone on Sakugabooru has timed it. And at the bottom you can see more clips from each of them, not just the first one.',
                 link: { href: '/clips/316590', label: 'See it on a clip' },

@@ -1,5 +1,5 @@
 import { knownPieces } from '@/lib/known-matches';
-import { parseFixes, parseRecord, type MatchRecord, type SentFix } from '@/lib/match-record';
+import { parseFixes, parseRecord, type MatchRecord, type SentFix, type WrongFrame } from '@/lib/match-record';
 
 /** Sans réponse à temps, on fait la recherche comme avant. */
 const TIMEOUT_MS = 2500;
@@ -24,8 +24,8 @@ export function shareMatch(pair: string, clips: [number, number], result: MatchR
     if (pair) void send('/api/match', { pair, clips, result });
 }
 
-export const rateMatch = (pair: string, clips: [number, number], good: boolean, correction?: { fixes: SentFix[]; result: MatchRecord }) =>
-    send('/api/match/feedback', { pair, clips, good, ...correction });
+export const rateMatch = (pair: string, clips: [number, number], good: boolean, more?: { fixes: SentFix[]; result: MatchRecord } | { wrong: WrongFrame }) =>
+    send('/api/match/feedback', { pair, clips, good, ...more });
 
 const FIXES_KEY = 'sakugaa-fix:';
 /** Corrections de ce visiteur pour cette paire, gardées dans son navigateur. */

@@ -21,7 +21,7 @@ interface NoMatchNoteProps {
  * et celle de gauche passe en noir et blanc pour qu'on le voie tout de suite.
  */
 export function NoMatchNote({ left, placeAt, silent, gray }: NoMatchNoteProps) {
-    const ref = useRef<HTMLParagraphElement>(null);
+    const ref = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         let request = 0;
@@ -53,5 +53,10 @@ export function NoMatchNote({ left, placeAt, silent, gray }: NoMatchNoteProps) {
         };
     }, [left, placeAt, silent, gray]);
 
-    return <p ref={ref} hidden className="absolute top-3 right-3 z-10 px-3 py-1 rounded-full bg-black/75 text-xs font-medium text-foreground pointer-events-none">Not in this version</p>;
+    return (
+        // Le dessin en attente est caché : il ferait croire que la vidéo est revenue en arrière.
+        <div ref={ref} hidden className="absolute inset-0 z-10 bg-surface-muted pointer-events-none">
+            <p className="flex h-full items-center justify-center text-sm font-semibold text-muted-foreground">No drawing here</p>
+        </div>
+    );
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { iconButton, type ClipPlayerHandle } from "@/components/clip-player";
 import { HoldButton } from "@/components/hold-button";
 
@@ -83,6 +83,8 @@ interface FixSyncProps {
     /** Barre et pas à pas des deux côtés à la fois. */
     bothBar: ReactNode;
     onStepBoth: (direction: 1 | -1, repeated: boolean) => void;
+    playing: boolean;
+    onPlay: () => void;
     /** Un côté a été déplacé sans l'autre. */
     changed: boolean;
     /** Au moins une correction gardée depuis l'ouverture. */
@@ -91,19 +93,30 @@ interface FixSyncProps {
     message: string;
     onFrame: () => void;
     onAround: () => void;
-    onNone: () => void;
+    /** Pas de dessin : pour cette image, ou pour tout son plan. */
+    onNone: (whole: boolean) => void;
+    onUndo: () => void;
     onDone: () => void;
     onCancel: () => void;
 }
 
 /** Corriger le calage : on avance les deux jusqu'à l'image décalée, puis on déplace un côté avec sa barre. */
-export function FixSync({ sides, moving, onMove, bothBar, onStepBoth, changed, saved, busy, message, onFrame, onAround, onNone, onDone, onCancel }: FixSyncProps) {
+export function FixSync({ sides, moving, onMove, bothBar, onStepBoth, playing, onPlay, changed, saved, busy, message, onFrame, onAround, onNone, onUndo, onDone, onCancel }: FixSyncProps) {
+    const [asking, setAsking] = useState(false);
+    const none = (whole: boolean) => {
+        setAsking(false);
+        onNone(whole);
+    };
     const step = (direction: 1 | -1, repeated: boolean) => {
         if (moving === 'both') onStepBoth(direction, repeated);
         else moveOne(sides[moving], direction, repeated, () => onMove(moving));
     };
     const stepRef = useRef(step);
-    useEffect(() => { stepRef.current = step; });
+    const playRef = useRef(onPlay);
+    useEffect(() => {
+        stepRef.current = step;
+        playRef.current = onPlay;
+    });
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
@@ -115,6 +128,7 @@ export function FixSync({ sides, moving, onMove, bothBar, onStepBoth, changed, s
             event.preventDefault();
             event.stopImmediatePropagation();
             if (!space) stepRef.current(forward ? 1 : -1, event.repeat);
+            else if (!event.repeat) playRef.current();
         };
         window.addEventListener('keydown', onKey, { capture: true });
         return () => window.removeEventListener('keydown', onKey, { capture: true });
@@ -124,19 +138,29 @@ export function FixSync({ sides, moving, onMove, bothBar, onStepBoth, changed, s
         <div role="group" aria-label="Fix the sync" className="w-full max-w-2xl px-3 pt-1 pb-3 rounded-3xl bg-surface-muted border border-white/15">
             <div className="flex items-center gap-2" onPointerDown={() => onMove('both')}>
                 <span className="shrink-0 pl-2 text-sm font-semibold text-foreground">Both</span>
+                <button type="button" onClick={onPlay} disabled={busy} aria-label={playing ? 'Pause' : 'Play'} title="Play or pause both (space)" className="btn-smooth w-9 h-9 shrink-0 flex items-center justify-center rounded-full bg-foreground text-background touch-manipulation">
+                    {playing ? <Pause size={16} className="fill-current" aria-hidden="true" /> : <Play size={16} className="fill-current" aria-hidden="true" />}
+                </button>
                 <div className="flex-1 min-w-0"><Row name="Both" onStep={onStepBoth}>{bothBar}</Row></div>
             </div>
-            <p role="status" className="mt-1 text-center text-sm text-muted-foreground">{message}</p>
+            <p role="status" className="mt-1 text-center text-sm text-muted-foreground">{asking && !changed ? 'What has no drawing?' : message}</p>
             <div className="mt-2 flex flex-wrap justify-center gap-2">
-                {(changed || !saved) && <button type="button" onClick={onCancel} disabled={busy} className={plain}>Cancel</button>}
+                {(changed || !saved) && !(asking && !changed) && <button type="button" onClick={onCancel} disabled={busy} className={plain}>Cancel</button>}
                 {changed ? (
                     <>
                         <button type="button" onClick={onAround} disabled={busy} className={plain}>Fix the frames around too</button>
                         <button type="button" onClick={onFrame} disabled={busy} className={main}>Fix this frame</button>
                     </>
+                ) : asking ? (
+                    <>
+                        <button type="button" onClick={() => setAsking(false)} className={plain}>Back</button>
+                        <button type="button" onClick={() => none(true)} className={plain}>The whole shot</button>
+                        <button type="button" onClick={() => none(false)} className={main}>Only this frame</button>
+                    </>
                 ) : (
                     <>
-                        <button type="button" onClick={onNone} disabled={busy} title="This shot will no longer be compared" className={plain}>{busy ? 'Looking for the shot…' : 'This shot has no drawings'}</button>
+                        {saved && <button type="button" onClick={onUndo} disabled={busy} className={plain}>Undo</button>}
+                        <button type="button" onClick={() => setAsking(true)} disabled={busy} className={plain}>{busy ? 'One moment…' : 'No drawing here'}</button>
                         <button type="button" onClick={onDone} disabled={busy} className={main}>{saved ? 'Done' : 'Already in sync'}</button>
                     </>
                 )}

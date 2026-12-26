@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { ClipPlayerHandle } from "@/components/clip-player";
 import { FixSync, type Moving } from "@/components/fix-sync";
 import type { MatchRecord, SentFix } from "@/lib/match-record";
@@ -20,6 +20,8 @@ interface MatchOpinionProps {
     onMove: (moving: Moving) => void;
     bothBar: ReactNode;
     onStepBoth: (direction: 1 | -1, repeated: boolean) => void;
+    playing: boolean;
+    onPlay: () => void;
     /** Un côté a été déplacé sans l'autre. */
     changed: boolean;
     /** Image de l'animation affichée, comptée à partir de 1. */
@@ -28,8 +30,10 @@ interface MatchOpinionProps {
     onFixing: (state: 'start' | 'kept' | 'back' | 'done' | 'cancelled') => void;
     /** Applique le calage affiché, à cette pose seule ou à tout son passage ; null si rien n'a été déplacé. Absent pour un dessin fixe. */
     applyMine?: ((alone: boolean) => Promise<Correction | null>) | undefined;
-    /** Le plan affiché n'a pas de dessin ; null s'il ne resterait rien à comparer. */
-    applyNone: () => Promise<Correction | null>;
+    /** L'image affichée, ou tout son plan, n'a pas de dessin ; null s'il ne resterait rien à comparer. */
+    applyNone: (whole: boolean) => Promise<Correction | null>;
+    /** Revient à la correction d'avant ; null s'il n'en reste aucune. */
+    undoMine: () => Correction | null;
 }
 
 const small = "btn-smooth rounded-full border border-white/15 bg-surface-muted px-3 py-1 text-xs font-semibold text-foreground hover:border-white/35 touch-manipulation";
@@ -38,12 +42,16 @@ const FAILED = 'That didn\'t go through. Please try again later.';
 const answered = new Set<string>();
 
 /** La recherche peut se tromper : le visiteur dit si le résultat est bon et, sinon, montre le bon dessin. */
-export function MatchOpinion({ pair, clips, question, manual = false, sides, moving, onMove, bothBar, onStepBoth, changed, frame, onFixing, applyMine, applyNone }: MatchOpinionProps) {
+export function MatchOpinion({ pair, clips, question, manual = false, sides, moving, onMove, bothBar, onStepBoth, playing, onPlay, changed, frame, onFixing, applyMine, applyNone, undoMine }: MatchOpinionProps) {
     const [step, setStep] = useState<'ask' | 'manual' | 'fix' | 'end'>(() => (manual ? 'manual' : answered.has(pair) ? 'end' : 'ask'));
     const [message, setMessage] = useState(manual ? 'Lined them up yourself? Send it to me.' : '');
 
     const [busy, setBusy] = useState(false);
-    const [saved, setSaved] = useState(false);
+    /** Corrections gardées depuis l'ouverture. */
+    const [count, setCount] = useState(0);
+    const saved = count > 0;
+    /** À envoyer en fin de correction, ou si la fenêtre se ferme avant. */
+    const unsent = useRef<Correction | null>(null);
     /** Le « No » envoyé avant de corriger, à reprendre si tout était calé. */
     const refusal = useRef<Promise<boolean> | null>(null);
 
@@ -55,7 +63,7 @@ export function MatchOpinion({ pair, clips, question, manual = false, sides, mov
     const finish = (text: string) => { setMessage(text); setStep('end'); };
     const fix = () => {
         setMessage('');
-        setSaved(false);
+        setCount(0);
         setStep('fix');
         onFixing('start');
     };
@@ -84,11 +92,16 @@ export function MatchOpinion({ pair, clips, question, manual = false, sides, mov
             onFixing('back');
             return setMessage(nothing);
         }
-        refusal.current = null;
-        setSaved(true);
+        unsent.current = mine;
+        setCount(count + 1);
         onFixing('kept');
-        setMessage(`${done} Fix another one, or you're done.`);
-        if (!await rate(false, mine)) setMessage(`${done} It couldn't be sent, so only you will see it.`);
+        setMessage(done);
+    };
+    const undo = () => {
+        unsent.current = undoMine();
+        setCount(count - 1);
+        onFixing(count > 1 ? 'kept' : 'start');
+        setMessage('Your last fix is undone.');
     };
     const keepMine = (alone: boolean) => {
         const number = frame();
@@ -96,14 +109,19 @@ export function MatchOpinion({ pair, clips, question, manual = false, sides, mov
     };
     const done = async () => {
         onFixing('done');
-        finish(saved ? 'Fixed for you, thanks!' : 'Thanks!');
-        // Finalement, tout était calé : l'avis envoyé en ouvrant la correction est repris.
-        const sent = refusal.current;
+        const [mine, sent] = [unsent.current, refusal.current];
+        unsent.current = null;
         refusal.current = null;
-        if (!sent) return;
+        finish(mine ? 'Fixed for you, thanks!' : 'Thanks!');
         await sent;
-        if (!await rate(true)) setMessage(FAILED);
+        if (mine && !await rate(false, mine)) setMessage('Fixed for you, but it couldn\'t be sent. Please try again later.');
+        // Finalement, tout était calé : l'avis envoyé en ouvrant la correction est repris.
+        else if (!mine && sent && !await rate(true)) setMessage(FAILED);
     };
+    // Fenêtre fermée sans « Done » : les corrections gardées partent quand même.
+    const leave = useRef(() => {});
+    useEffect(() => { leave.current = () => { if (unsent.current) void rateMatch(pair, clips, false, unsent.current); }; });
+    useEffect(() => () => leave.current(), []);
     const cancel = () => {
         onFixing('cancelled');
         // Une correction déjà gardée le reste : seul le déplacement en cours est abandonné.
@@ -126,7 +144,13 @@ export function MatchOpinion({ pair, clips, question, manual = false, sides, mov
                 message={changed ? guide : message || guide}
                 onFrame={() => keepMine(true)}
                 onAround={() => keepMine(false)}
-                onNone={() => void keep(applyNone, 'This shot is no longer compared.', 'That would leave nothing to compare.')}
+                onNone={whole => {
+                    const number = frame();
+                    void keep(() => applyNone(whole), whole ? 'This whole shot is marked: no drawing.' : `Frame ${number} is marked: no drawing.`, 'That would leave nothing to compare.');
+                }}
+                onUndo={undo}
+                playing={playing}
+                onPlay={onPlay}
                 onDone={() => void done()}
                 onCancel={cancel}
             />
