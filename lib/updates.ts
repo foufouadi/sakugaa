@@ -15,17 +15,12 @@ export const UPDATES: { date: string; items: Update[] }[] = [
         items: [
             {
                 title: 'Download a comparison',
-                text: 'Open a comparison and press Download both. You get one video with the drawings on top and the final cut below, ready to send to a friend. It has no sound.',
-                link: { href: '/clips/308743?compare=1', label: 'Try it on Chainsaw Man' },
+                text: 'Open a comparison and hit Download both: one video, drawings on top, final cut below.',
+                link: { href: '/clips/308743?compare=1', label: 'Try it' },
             },
             {
-                title: 'What is sakuga?',
-                text: 'A short page for people who are new to it, with clips to show what to look for.',
-                link: { href: '/sakuga', label: 'Read it' },
-            },
-            {
-                title: 'More searches work, and a crash is gone',
-                text: 'More anime titles, characters and animator names in Japanese or Chinese are now understood. Downloading a clip with browser translation turned on no longer breaks the page.',
+                title: 'Fixes',
+                text: 'Some anime, characters and animators that found nothing now show up. Downloading with your browser translation on no longer crashes the page.',
             },
         ],
     },
