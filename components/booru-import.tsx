@@ -17,6 +17,28 @@ const result = ({ added, left }: Added) => `${clipsOf(added)} added.${left ? ` $
 const primary = "btn-smooth h-11 px-6 rounded-full bg-foreground text-background text-sm font-semibold hover:bg-white touch-manipulation disabled:opacity-50";
 const plain = "btn-smooth h-11 px-6 rounded-full border border-white/15 text-sm font-semibold text-foreground hover:border-white/35 touch-manipulation disabled:opacity-50";
 
+/** Les derniers clips likés : on reconnaît son compte à ses clips, pas à un nombre. */
+function Latest({ clips }: { clips: ClipCardData[] }) {
+    return (
+        <div>
+            <p className="text-sm text-muted-foreground">{clips.length > 1 ? 'Last ones liked there:' : 'Liked there:'}</p>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-5 sm:gap-3">
+                {clips.map(clip => (
+                    <li key={clip.id} className="flex min-w-0 items-center gap-3 sm:block">
+                        <span className="block w-20 shrink-0 aspect-video overflow-hidden rounded-lg bg-white/5 sm:w-full">
+                            <img src={clip.poster} alt="" className={`h-full w-full object-cover ${clip.explicit ? 'blur-md scale-110' : ''}`} />
+                        </span>
+                        <span className="min-w-0 sm:mt-2 sm:block">
+                            <span className="block truncate text-xs font-semibold text-foreground" title={clip.title}>{clip.title}</span>
+                            <span className="block truncate text-xs text-muted-foreground" title={clip.animators}>{clip.animators || 'Unknown animator'}</span>
+                        </span>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}
+
 /** Recopie les favoris publics d'un compte Sakugabooru, d'après son seul pseudo. */
 export function BooruImport() {
     const followed = useFollowed();
@@ -89,6 +111,7 @@ export function BooruImport() {
                         Found {found.clips.length < MAX_FAVORITES ? clipsOf(found.clips.length) : `the latest ${MAX_FAVORITES} clips`} in the favorites of <span className="font-semibold">{found.name}</span>.
                         {found.missing < found.clips.length && ` ${found.missing ? `${found.missing} not in your list yet.` : 'They are all in your list already.'}`}
                     </p>
+                    <Latest clips={found.clips.slice(0, 5)} />
                     <div className="flex flex-wrap gap-3">
                         <button type="button" onClick={() => void add()} disabled={busy} className={primary}>{found.missing ? `Add ${clipsOf(found.missing)}` : 'Keep them in sync'}</button>
                         <button type="button" onClick={() => { setFound(null); setMessage(''); }} disabled={busy} className={plain}>Not me</button>
