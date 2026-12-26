@@ -127,7 +127,7 @@ export function commonRange(pieces: Piece[], duration: number, otherDuration: nu
 export const hasExtra = (pieces: Piece[]): boolean => pieces.some((piece, index) => (pieces[index + 1]?.from ?? piece.to) - piece.to > HALF_FRAME);
 
 /** Correction faite à la main : à ce moment de la première vidéo, la deuxième doit en être là. */
-export interface Fix { time: number; other: number }
+export interface Fix { time: number; other: number; /** Passage sans dessin, au lieu d'un calage. */ none?: { from: number; to: number } | undefined }
 const NO_END = 36_000;
 
 /**
@@ -135,6 +135,24 @@ const NO_END = 36_000;
  * se le partagent à mi-chemin. La fenêtre suit : le passage montre les mêmes dessins qu'avant.
  */
 export function applyFixes(pieces: Piece[] | null, fixes: Fix[]): Piece[] | null {
+    const moved = applyMoves(pieces, fixes.filter(fix => !fix.none));
+    return fixes.reduce((rest, { none }) => (none && rest ? withoutPart(rest, none) : rest), moved);
+}
+
+/** Retire un passage : la deuxième vidéo n'a rien à y montrer. */
+function withoutPart(pieces: Piece[], none: { from: number; to: number }): Piece[] {
+    return pieces.flatMap(piece => {
+        if (piece.to <= none.from || piece.from >= none.to) return [piece];
+        const { latest, ...start } = piece;
+        const { earliest, ...end } = piece;
+        return [
+            ...(none.from - piece.from > HALF_FRAME ? [{ ...start, to: none.from }] : []),
+            ...(piece.to - none.to > HALF_FRAME ? [{ ...end, from: none.to, offset: momentIn(piece, none.to) - none.to }] : []),
+        ];
+    });
+}
+
+function applyMoves(pieces: Piece[] | null, fixes: Fix[]): Piece[] | null {
     if (!fixes.length) return pieces;
     const sorted = [...fixes].sort((a, b) => a.time - b.time);
     const gap = sorted[0]!.other - sorted[0]!.time;

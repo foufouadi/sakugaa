@@ -46,9 +46,9 @@ export function AdminMatches({ overview, failed, onDone }: { overview: MatchOver
                             )}
                             {row.proposed.map(({ voter, fixes }, index) => (
                                 <div key={voter} className="mt-3">
-                                    <p className="text-[13px] text-muted-foreground">Correction {index + 1} : {fixes.map(({ frame, drawing }) => `image ${frame} avec dessin ${drawing}`).join(', ')}</p>
+                                    <p className="text-[13px] text-muted-foreground">Correction {index + 1} : {fixes.map(({ frame, drawing, none }) => (none ? `pas de dessin pour le plan de l'image ${frame}` : `image ${frame} avec dessin ${drawing}`)).join(', ')}</p>
                                     <div className="mt-1.5 flex flex-wrap gap-2">
-                                        <a href={`${href}&at=${fixes[0]?.time}&fix=${fixes.map(({ time, other }) => `${time}:${other}`).join(',')}`} target="_blank" className={button}>Voir</a>
+                                        <a href={`${href}&at=${fixes[0]?.time}&fix=${fixes.map(({ time, other, none }) => [time, other, ...(none ? [none.from, none.to] : [])].join(':')).join(',')}`} target="_blank" className={button}>Voir</a>
                                         <button type="button" onClick={() => void decide(row, 'accept', voter)} className={button}>Accepter pour tout le monde</button>
                                     </div>
                                 </div>

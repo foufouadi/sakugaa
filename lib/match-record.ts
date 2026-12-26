@@ -69,14 +69,18 @@ export function parseWrongFrame(value: unknown): WrongFrame | null {
 }
 
 /** Calage choisi à la main par un visiteur : moments en secondes, images comptées à partir de 1. */
-export interface SentFix { time: number; other: number; frame: number; drawing: number }
+export interface SentFix { time: number; other: number; frame: number; drawing: number; /** Passage de l'animation signalé sans dessin. */ none?: { from: number; to: number } }
 export const MAX_FIXES = 30;
 export function parseFixes(value: unknown): SentFix[] | null {
     if (!Array.isArray(value) || !value.length || value.length > MAX_FIXES) return null;
     const fixes = value.map(item => {
         const image = parseWrongFrame(item);
         const other = object(item)?.other;
-        return image && within(other, 0, MAX_SECONDS) ? { ...image, other: tidy(other) } : null;
+        const none = object(object(item)?.none);
+        const { from, to } = none ?? {};
+        if (!image || !within(other, 0, MAX_SECONDS)) return null;
+        if (!none) return { ...image, other: tidy(other) };
+        return within(from, 0, MAX_SECONDS) && within(to, from, MAX_SECONDS) ? { ...image, other: tidy(other), none: { from: tidy(from), to: tidy(to) } } : null;
     });
     return fixes.every(Boolean) ? fixes as SentFix[] : null;
 }

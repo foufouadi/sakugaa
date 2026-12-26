@@ -63,6 +63,10 @@ export async function openFrames(source: Source, onFail: () => void): Promise<Fr
     starts.push(Math.max(track.duration, starts.at(-1)! + 0.001));
     // La cadence la plus courante : une image tenue plus longtemps ne doit pas la fausser.
     const gaps = starts.slice(1).map((start, index) => start - starts[index]!).sort((a, b) => a - b);
+    const common = gaps[gaps.length >> 1]!;
+    // Certains fichiers arrondissent à la milliseconde : sans moyenne, le numéro d'image dérive au fil du clip.
+    const regular = gaps.filter(gap => Math.abs(gap - common) < common * 0.1);
+    const frameTime = regular.reduce((sum, gap) => sum + gap, 0) / regular.length;
     const orderOf = new Map(stamps.map((value, order) => [value, order]));
     /** Place de chaque image dans le fichier, et de l'image complète d'où partir pour la lire. */
     const place = new Map<number, number>();
@@ -194,7 +198,7 @@ export async function openFrames(source: Source, onFail: () => void): Promise<Fr
         ahead,
         count: stamps.length,
         duration: starts.at(-1)!,
-        fps: 1 / gaps[gaps.length >> 1]!,
+        fps: 1 / frameTime,
         start: order => starts[order]!,
         at: time => {
             let [low, high] = [0, stamps.length - 1];
