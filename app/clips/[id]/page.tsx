@@ -4,9 +4,10 @@ import { notFound } from 'next/navigation';
 import { Calendar, Clapperboard, ExternalLink, Star, User } from 'lucide-react';
 import { CONTAINER } from '@/components/card-grid';
 import { BackLink } from '@/components/back-link';
-import { clipLabel, ClipGrid } from '@/components/clip-card';
+import { clipLabel } from '@/components/clip-card';
 import { ClipImageViewer } from '@/components/clip-image-viewer';
 import { ClipPlayer } from '@/components/clip-player';
+import { MoreFrom } from '@/components/more-from';
 import { ClipTags } from '@/components/clip-tags';
 import { ClipVersions, CompareButton, CompareInvite } from '@/components/clip-versions';
 import { Comments } from '@/components/comments';
@@ -18,7 +19,7 @@ import { animeHref, artistHref } from '@/lib/featured-artists';
 import { playerLink, readPlayerStart } from '@/lib/player-link';
 import { imageUrl } from '@/lib/proxy';
 import { bothStages } from '@/lib/stage';
-import { getClip, getClips, prettyTag } from '@/lib/sakuga';
+import { getClip, getCredits, getMoreFrom, prettyTag } from '@/lib/sakuga';
 import type { ClipCardData, ClipDetail } from '@/app/type/sakugabooru';
 
 export const dynamic = 'force-dynamic';
@@ -85,10 +86,13 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
     const artists = clip.tags.filter(t => t.type === 'artist' && t.name !== 'artist_unknown');
     const series = clip.tags.filter(t => t.type === 'copyright');
     const mainSeries = series.find(t => !t.name.endsWith('_series')) ?? series[0];
-    const relatedTag = artists[0]?.name ?? series[0]?.name;
-    const related = relatedTag
-        ? (await getClips(`${relatedTag} order:score`, 1, 12, 3600).catch(() => [])).filter(c => c.id !== clip.id && !clip.versions.some(v => v.id === c.id)).slice(0, 6)
-        : [];
+    // Chaque animateur crédité a ses suggestions ; sans aucun, ce sont celles de la série.
+    const relatedTags = artists.length ? artists.map(a => a.name) : series.slice(0, 1).map(t => t.name);
+    const [related, credits] = await Promise.all([
+        relatedTags[0] ? getMoreFrom(clip, relatedTags[0]).catch(() => []) : [],
+        clip.isVideo ? getCredits(clip.id, artists.map(a => a.name)).catch(() => []) : [],
+    ]);
+    const playerCredits = credits.map(({ from, to, artists: names }) => ({ from, to, people: names.map(name => ({ name: prettyTag(name), href: artistHref(name) })) }));
 
     // Celle du lecteur est demandée tout de suite par le navigateur.
     const laterFrames = [...new Set([...clip.versions.map(v => v.frame), ...related.map(c => c.frame)])].filter(frame => frame && frame !== clip.frame);
@@ -128,7 +132,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                         <div className="space-y-4">
                             <div className="rounded-2xl overflow-hidden bg-black border border-border">
                                 {clip.isVideo ? (
-                                    <ClipPlayer primary key={clip.id} clipId={clip.id} start={start} src={clip.videoSrc} poster={clip.frame || clip.poster} width={clip.width} height={clip.height} title={clipLabel(clip)} />
+                                    <ClipPlayer primary key={clip.id} clipId={clip.id} start={start} src={clip.videoSrc} poster={clip.frame || clip.poster} width={clip.width} height={clip.height} title={clipLabel(clip)} credits={playerCredits} />
                                 ) : (
                                     <ClipImageViewer src={clip.imageSrc} fullSrc={imageUrl(clip.fileUrl) || clip.imageSrc} alt={clipLabel(clip)} width={clip.width} height={clip.height} />
                                 )}
@@ -207,25 +211,29 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                                 </div>
                             </div>
                         </dl>
-                        <a
-                            href={isLink(clip.source) ? clip.source : `https://www.sakugabooru.com/post/show/${clip.id}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="group btn-smooth flex items-center justify-center gap-2 w-full py-3 mt-8 rounded-full text-sm font-medium border border-border bg-surface-muted text-foreground hover:border-white/35 hover:bg-white/[0.06]"
-                        >
-                            <ExternalLink size={16} className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
-                            {isLink(clip.source) ? 'View original source' : 'View on Sakugabooru'}
-                        </a>
+                        {/* La source d'origine s'ajoute au lien Sakugabooru, elle ne le remplace pas. */}
+                        <div className="flex flex-col gap-3 mt-8">
+                            {[
+                                ...(isLink(clip.source) ? [{ href: clip.source, label: 'View original source' }] : []),
+                                { href: `https://www.sakugabooru.com/post/show/${clip.id}`, label: 'View on Sakugabooru' },
+                            ].map(({ href, label }) => (
+                                <a
+                                    key={label}
+                                    href={href}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="group btn-smooth flex items-center justify-center gap-2 w-full py-3 rounded-full text-sm font-medium border border-border bg-surface-muted text-foreground hover:border-white/35 hover:bg-white/[0.06]"
+                                >
+                                    <ExternalLink size={16} className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
+                                    {label}
+                                </a>
+                            ))}
+                        </div>
                     </aside>
                 </div>
 
-                {related.length > 0 && relatedTag && (
-                    <div className="mt-16">
-                        <section>
-                            <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground mb-7">More from {prettyTag(relatedTag)}</h2>
-                            <ClipGrid clips={related} />
-                        </section>
-                    </div>
+                {(related.length > 0 || relatedTags.length > 1) && (
+                    <MoreFrom key={clip.id} clipId={clip.id} tags={relatedTags.map(name => ({ tag: name, name: prettyTag(name) }))} first={related} />
                 )}
             </div>
         </main>

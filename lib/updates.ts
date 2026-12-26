@@ -14,6 +14,16 @@ export const UPDATES: { date: string; items: Update[] }[] = [
         date: '2026-12-26',
         items: [
             {
+                title: 'Who animated what',
+                text: 'On clips with several animators, their names now show under the video while their part plays, when someone on Sakugabooru has timed it. And at the bottom you can see more clips from each of them, not just the first one.',
+                link: { href: '/clips/316590', label: 'See it on a clip' },
+            },
+            {
+                title: 'Sorting and drawings',
+                text: 'You can now sort your search by Newest or Top rated, and hit Compare with drawings to keep only the clips you can compare. View on Sakugabooru is also always there now, even when a clip has another source.',
+                link: { href: '/animations?search=with_drawings', label: 'Try it' },
+            },
+            {
                 title: 'Download a comparison',
                 text: 'Open a comparison and hit Download both: one video, drawings on top, final cut below.',
                 link: { href: '/clips/308743?compare=1', label: 'Try it' },

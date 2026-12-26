@@ -1,7 +1,8 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Maximize, Minimize, Pause, Play, Repeat, Share2, Check } from "lucide-react";
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import Link from "next/link";
+import { Fragment, useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { FilmVideo } from "@/lib/film-video";
 import type { FrameReader } from "@/lib/frame-reader";
 import { HoldButton } from "@/components/hold-button";
@@ -41,6 +42,13 @@ export interface ClipPlayerHandle {
     screen: HTMLElement;
 }
 
+/** Passage d'un clip et ses animateurs, à nommer pendant qu'il est à l'écran. */
+export interface PlayerCredit {
+    from: number;
+    to: number;
+    people: { name: string; href: string }[];
+}
+
 interface ClipPlayerProps {
     ref?: Ref<ClipPlayerHandle>;
     clipId: number;
@@ -56,6 +64,7 @@ interface ClipPlayerProps {
     primary?: boolean;
     /** Sans commandes : la vue superposée a les siennes. */
     bare?: boolean;
+    credits?: PlayerCredit[] | undefined;
 }
 
 export type Region = { from: number; to: number };
@@ -95,7 +104,7 @@ export function SpeedPicker({ speed, onChange, className = '' }: { speed: number
  * temps précise. Sans « film », c'est la vidéo du navigateur : sa cadence est mesurée pendant
  * la lecture, car le fichier vient d'un autre site et ne peut pas être analysé ici.
  */
-export function ClipPlayer({ ref, clipId, src, film, poster, width, height, title, start, primary = false, bare = false }: ClipPlayerProps) {
+export function ClipPlayer({ ref, clipId, src, film, poster, width, height, title, start, primary = false, bare = false, credits }: ClipPlayerProps) {
     const boxRef = useRef<HTMLDivElement>(null);
     const [own] = useState(() => (film ? new FilmVideo(film) : null));
     // Notre lecteur se pilote comme celui du navigateur.
@@ -131,6 +140,8 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
     const { copied, share } = useShareLink(clipId, title);
     const [speed, setSpeed] = useState(1);
     const [fullscreen, setFullscreen] = useState(false);
+    /** Passage à l'écran, parmi « credits » ; -1 quand personne n'y est nommé. */
+    const [credited, setCredited] = useState(-1);
 
     const paint = useCallback((time: number) => {
         const video = videoRef.current;
@@ -143,6 +154,9 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
         slider.style.setProperty('--played', `${total > 1 ? ((frame - 1) / (total - 1)) * 100 : 0}%`);
         slider.setAttribute('aria-valuetext', `Frame ${frame} of ${total}`);
         if (counterRef.current) counterRef.current.textContent = `${frame} / ${total}`;
+        // Le milieu de l'image décide, pour celle qui tombe à la limite de deux passages.
+        const middle = (frame - 0.5) * duration.current;
+        setCredited(credits?.findIndex(credit => middle >= credit.from && middle < credit.to) ?? -1);
 
         const region = loop.current;
         if (!region || !regionRef.current || !loopStartRef.current || !loopEndRef.current) return;
@@ -152,7 +166,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
             input.value = String(toFrame(value));
             regionRef.current.style.setProperty(name, String(total > 1 ? (toFrame(value) - 1) / (total - 1) : 0));
         }
-    }, []);
+    }, [credits]);
 
     const seek = useCallback((time: number) => {
         const video = videoRef.current;
@@ -524,6 +538,17 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
             )}
 
             <div className={`shrink-0 bg-card border-t border-border px-3 sm:px-4 pt-3 pb-3 ${bare ? 'hidden' : ''}`}>
+                {/* Hauteur gardée même sans nom : la barre de temps ne bouge pas d'un passage à l'autre. */}
+                {Boolean(credits?.length) && (
+                    <p title="Timing from the comments on Sakugabooru" className="flex justify-end items-center gap-1.5 h-5 mb-1 text-sm text-muted-foreground whitespace-nowrap overflow-hidden">
+                        {credits?.[credited]?.people.map(({ name, href }, index) => (
+                            <Fragment key={href}>
+                                {index > 0 && <span aria-hidden="true">·</span>}
+                                <Link href={href} prefetch={false} className="font-semibold text-foreground underline decoration-white/30 underline-offset-4">{name}</Link>
+                            </Fragment>
+                        ))}
+                    </p>
+                )}
                 <div className="relative">
                     <input
                         ref={sliderRef}

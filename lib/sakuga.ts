@@ -6,6 +6,7 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { cache } from 'react';
 import hiddenAnime from '@/data/hidden-anime.json';
+import { readCredits, unknownNames, type Credit, type Nicknames } from '@/lib/credits';
 import { cachedFetch } from '@/lib/edge-cache';
 import { keepIncomplete } from '@/lib/incomplete';
 import { prettyTag } from '@/lib/pretty-tag';
@@ -348,6 +349,39 @@ export const getClip = cache(async (id: string): Promise<ClipDetail | null> => {
         versions,
     };
 });
+
+/** Surnoms cherchés au plus pour un clip, et animateurs dont on cherche la fiche. */
+const MAX_NICKNAMES = 4;
+const MAX_LOOKUPS = 10;
+
+/** Les commentaires utilisent des surnoms (« hone » : Sota Shigetsugu), que Sakugabooru connaît. */
+async function findNicknames(said: string[], artists: string[]): Promise<Nicknames> {
+    type ArtistRecord = { id: number; name: string; alias_id: number | null };
+    const search = (name: string) => api<ArtistRecord[]>('artist.json', { name }, 604_800).catch(() => []);
+    const [own, found] = await Promise.all([
+        Promise.all(artists.slice(0, MAX_LOOKUPS).map(async artist => (await search(artist)).find(record => record.name === artist))),
+        Promise.all(said.slice(0, MAX_NICKNAMES).map(async word => [word, (await search(word)).filter(record => record.name.startsWith(word))] as const)),
+    ]);
+    const credited = new Map(own.flatMap(record => (record ? [[record.id, record.name] as const] : [])));
+    return Object.fromEntries(found.flatMap(([word, records]) => {
+        const matches = [...new Set(records.flatMap(record => credited.get(record.alias_id ?? record.id) ?? []))];
+        return matches.length === 1 ? [[word, matches[0]!]] : [];
+    }));
+}
+
+/** Qui anime à quel moment, d'après les commentaires de Sakugabooru. Vide si personne ne l'a écrit. */
+export async function getCredits(id: number, artists: string[]): Promise<Credit[]> {
+    if (artists.length < 2) return [];
+    const comments = (await api<{ body: string }[]>('comment.json', { post_id: id }, 86400)).map(comment => comment.body);
+    const said = unknownNames(comments, artists);
+    return readCredits(comments, artists, said.length ? await findNicknames(said, artists) : {});
+}
+
+/** Les autres clips d'un animateur ou d'une série, à proposer sous un clip. */
+export async function getMoreFrom(clip: ClipDetail, tag: string): Promise<ClipCardData[]> {
+    const clips = await getClips(`${tag} order:score`, 1, 12, 3600);
+    return clips.filter(other => other.id !== clip.id && !clip.versions.some(version => version.id === other.id)).slice(0, 6);
+}
 
 export async function getTopArtists(page = 1, limit = 60): Promise<ArtistTag[]> {
     const tags = await api<ArtistTag[]>('tag.json', { type: 1, order: 'count', limit, page }, 86400);
