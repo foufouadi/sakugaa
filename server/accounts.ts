@@ -4,7 +4,7 @@
  * Règle : hors modération, chaque requête SQL qui modifie quelque chose porte
  * l'identifiant du compte connecté, jamais un identifiant envoyé par le navigateur.
  */
-import { MAX_FAVORITES, mentions, parseComment, parseName, REPORT_REASONS } from '../lib/account-rules';
+import { FAVORITES_BATCH, MAX_FAVORITES, mentions, parseComment, parseName, REPORT_REASONS } from '../lib/account-rules';
 import { PAIR } from '../lib/match-record';
 import { rateLimitKey } from '../lib/rate-limit';
 import { collectStats, tidyEmpty, type AnalyticsEnv } from './analytics';
@@ -80,16 +80,22 @@ async function favorites(request: Request, id: string | undefined, env: ReadyEnv
     }
     if (request.method !== 'PUT') return fail(405, 'method');
     const body = await readJson(request);
-    if (!Array.isArray(body?.clips) || body.clips.length > MAX_FAVORITES) return fail(400, 'invalid');
+    if (!Array.isArray(body?.clips) || body.clips.length > FAVORITES_BATCH) return fail(400, 'invalid');
     const clips = body.clips.map(parseClip).filter(clip => clip !== null);
-    // Un seul envoi pour toute la liste : le premier reste le plus récent.
-    const at = Date.now();
+    // Le premier reste le plus récent. Une longue liste arrive en plusieurs envois, les plus anciens
+    // d'abord : chacun se place après le précédent, même envoyé dans la même seconde.
+    const last = await env.DB.prepare('SELECT MAX(added_at) AS at FROM favorites WHERE user_id = ?').bind(user.id).first<{ at: number | null }>();
+    const at = Math.max(Date.now(), (last?.at ?? 0) + clips.length);
     const rows = JSON.stringify(clips.map((clip, i) => ({ id: clip.id, clip: JSON.stringify(clip), at: at - i })));
     await env.DB.prepare(`
         INSERT INTO favorites (user_id, clip_id, clip, added_at)
         SELECT ?1, value ->> 'id', value ->> 'clip', value ->> 'at' FROM json_each(?2)
-        WHERE (SELECT COUNT(*) FROM favorites WHERE user_id = ?1) + json_array_length(?2) <= ?3
+        WHERE value ->> 'id' NOT IN (SELECT clip_id FROM favorites WHERE user_id = ?1)
+        ORDER BY value ->> 'at' DESC
+        LIMIT MAX(0, ?3 - (SELECT COUNT(*) FROM favorites WHERE user_id = ?1))
         ON CONFLICT (user_id, clip_id) DO NOTHING`).bind(user.id, rows, MAX_FAVORITES).run();
+    // Toute la liste est lourde : seulement si le navigateur en a besoin.
+    if (body.quiet === true) return json({ ok: true });
     return json({ clips: await listFavorites(env, user.id) });
 }
 

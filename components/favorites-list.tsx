@@ -16,7 +16,7 @@ export function FavoritesNote() {
     return <p key="browser" className={className}>Saved in this browser. <Link href="/account" prefetch={false} className="text-foreground underline underline-offset-4">Sign in</Link> to find them on all your devices.</p>;
 }
 
-/** Une longue liste ne s'affiche pas d'un coup : jusqu'à 1000 vignettes. */
+/** Une longue liste ne s'affiche pas d'un coup : jusqu'à 5000 vignettes. */
 const STEP = 60;
 
 export function FavoritesList() {
