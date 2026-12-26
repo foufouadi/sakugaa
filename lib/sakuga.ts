@@ -7,7 +7,7 @@ import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { cache } from 'react';
 import hiddenAnime from '@/data/hidden-anime.json';
 import { readCredits, unknownNames, type Credit, type Nicknames } from '@/lib/credits';
-import { cachedFetch } from '@/lib/edge-cache';
+import { cachedFetch, remembered } from '@/lib/edge-cache';
 import { keepIncomplete } from '@/lib/incomplete';
 import { prettyTag } from '@/lib/pretty-tag';
 import { frameUrl, imageUrl, videoUrl } from '@/lib/proxy';
@@ -125,6 +125,8 @@ const getFirstSeason = cache(async (others: string) => {
 
 /** Pages de 100 dessins lues pour le filtre : de quoi remplir des dizaines de pages. */
 const DRAWING_PAGES = 10;
+/** Le résultat est gardé : sinon chaque page de recherche, même vue par un robot, relit des centaines de clips. */
+const COMPARABLE_SECONDS = 21_600;
 
 /** Ce que le filtre cherche : les dessins d'une recherche, et ce qu'on demande aux clips qu'ils accompagnent. */
 function comparableQuery(search: string) {
@@ -152,7 +154,7 @@ async function getFinished(drawings: SakugabooruPost[]) {
  * Clips qu'on peut comparer à leurs dessins, les mieux notés ou les plus récents d'abord. On part
  * des dessins, puisque Sakugabooru ne sait pas chercher ça.
  */
-const getComparableIds = cache(async (search: string): Promise<number[]> => {
+const getComparableIds = cache((search: string) => remembered(`comparable-ids ${search}`, COMPARABLE_SECONDS, async (): Promise<number[]> => {
     const { newest, since, drawings } = comparableQuery(search);
     const read = (page: number) => getPosts(drawings, 100, page, 21_600).then(result => result.posts);
     const first = await read(1);
@@ -161,10 +163,10 @@ const getComparableIds = cache(async (search: string): Promise<number[]> => {
     // Une période : des dessins récents peuvent accompagner un vieux clip.
     if (since) clips = clips.filter(post => new Date(typeof post.created_at === 'number' ? post.created_at * 1000 : post.created_at) >= new Date(since));
     return clips.sort((a, b) => (newest ? b.id - a.id : b.score - a.score)).map(post => post.id);
-});
+}));
 
 /** Y a-t-il de quoi montrer ? Sans lire toutes les pages quand la première suffit à répondre. */
-export async function hasComparable(search: string): Promise<boolean> {
+export const hasComparable = cache((search: string) => remembered(`has-comparable ${search}`, COMPARABLE_SECONDS, async (): Promise<boolean> => {
     const { since, drawings } = comparableQuery(search);
     if (!since) {
         const { posts } = await getPosts(drawings, 100, 1, 21_600);
@@ -172,7 +174,7 @@ export async function hasComparable(search: string): Promise<boolean> {
         if (posts.length < 100) return false;
     }
     return (await getComparableIds(search)).length > 0;
-}
+}));
 
 async function getComparable(search: string, page: number, limit: number): Promise<ClipCardData[]> {
     const ids = (await getComparableIds(search)).slice((page - 1) * limit, page * limit);

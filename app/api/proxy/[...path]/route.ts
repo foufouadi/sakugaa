@@ -4,9 +4,13 @@ import { cachedFetch } from "@/lib/edge-cache";
 const IMAGE = /^(?:(?:preview|sample|jpeg)\/)?[a-f0-9]{32}\.(?:jpg|jpeg|png|gif|webp)$/i;
 const VIDEO = /^[a-f0-9]{32}\.(?:mp4|webm|mov)$/i;
 
-/** La raison est lue par worker.ts pour les statistiques, puis retirée. */
-const failed = (reason: string) =>
-    new NextResponse('Fetch failed', { status: 502, headers: { 'X-Sakugaa-Note': `Sakugabooru image: ${reason}`.replace(/[^\x20-\x7e]/g, ' ').slice(0, 200) } });
+/**
+ * Le navigateur va chercher l'image lui-même chez Sakugabooru, comme il le fait déjà pour les vidéos :
+ * il y arrive souvent quand Cloudflare n'y arrive pas. La raison est lue par worker.ts pour les
+ * statistiques, puis retirée.
+ */
+const fromSource = (sourceUrl: string, reason: string) =>
+    new NextResponse(null, { status: 302, headers: { Location: sourceUrl, 'Cache-Control': 'no-store', 'X-Sakugaa-Note': `Sakugabooru image: ${reason}`.replace(/[^\x20-\x7e]/g, ' ').slice(0, 200) } });
 
 export async function GET(
     _request: NextRequest,
@@ -26,7 +30,8 @@ export async function GET(
         });
         if (!response.ok) {
             if (response.status === 404) return new NextResponse('Not found', { status: 404 });
-            return failed(`HTTP ${response.status}`);
+            await response.body?.cancel();
+            return fromSource(sourceUrl, `HTTP ${response.status}`);
         }
         return new NextResponse(response.body, {
             headers: {
@@ -37,6 +42,6 @@ export async function GET(
         });
     } catch (error) {
         console.error('Proxy fetch error:', error);
-        return failed(error instanceof Error ? error.message : 'unknown error');
+        return fromSource(sourceUrl, error instanceof Error ? error.message : 'unknown error');
     }
 }
