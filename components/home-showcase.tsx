@@ -117,7 +117,8 @@ export function HomeShowcase({ clips, period, series }: HomeShowcaseProps) {
                         Discover the best anime animation scenes
                     </h1>
                     <p className="text-sm sm:text-base text-muted-foreground mt-2.5 mb-6 max-w-xl mx-auto">
-                        Search 100,000+ clips by anime, animator, or technique
+                        Sakuga is the moment an anime&apos;s animation really stands out. Search 100,000+ clips by anime, animator, or technique.{' '}
+                        <Link href="/sakuga" prefetch={false} className="whitespace-nowrap text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">What is sakuga?</Link>
                     </p>
                     <HomeSearch size="large" centered quickTags={quickTags} />
                 </div>
