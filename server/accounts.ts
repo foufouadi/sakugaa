@@ -251,7 +251,9 @@ async function moderate(request: Request, [kind, id = '', action]: string[], env
         const body = await readJson(request);
         const clips = parseClips(body?.clips);
         if (request.method !== 'POST' || !PAIR.test(id) || !clips) return fail(400, 'invalid');
-        if (action === 'keep') await keepMatch(env.DB, id);
+        if (action === 'keep') {
+            if (!await keepMatch(request, env, env.DB, id, clips)) return fail(404, 'missing');
+        }
         else if (action === 'redo') await redoMatch(env.DB, id);
         else if (action === 'none') await refuseMatch(env.DB, id, clips);
         else if (action === 'accept') {

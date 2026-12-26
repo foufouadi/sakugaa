@@ -34,6 +34,9 @@ const READY = 6;
 /** Plus d'une image d'écart avec le calage trouvé : quelqu'un a déplacé un côté à la main. */
 const BY_HAND = 0.06;
 
+/** Temps sans lecture ni geste avant de vérifier un calage en silence. */
+const CHECK_AFTER_MS = 4000;
+
 const GRAY_KEY = 'sakugaa:compare-gray';
 /** Choix gardé d'une visite à l'autre ; noir et blanc au départ. */
 const NO_FIXES: SentFix[] = [];
@@ -213,6 +216,8 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
     const [match, setMatch] = useState<({ pair: string } & Match) | null>(null);
     /** Paire bloquée par l'iPhone en attendant un toucher. */
     const [blocked, setBlocked] = useState('');
+    /** Paire dont le calage reste à vérifier en silence. */
+    const [toCheck, setToCheck] = useState('');
     const phone = usePhone();
     const rootRef = useRef<HTMLDivElement>(null);
     const pair = `${leftClip.movingSrc} ${rightClip.movingSrc}`;
@@ -559,9 +564,12 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
         const originals: Match = { pieces: null, sources: [`${leftClip.movingSrc}?compare`, `${rightClip.movingSrc}?compare`] };
         const key = pairKey(leftClip.movingSrc, rightClip.movingSrc);
         const search = async (): Promise<Match> => {
-            const stored = await storedMatch(key, [leftClip.movingSrc, rightClip.movingSrc]);
+            const stored = await storedMatch(key, [leftClip.id, rightClip.id], [leftClip.movingSrc, rightClip.movingSrc]);
             signal.throwIfAborted();
-            if (stored && 'pieces' in stored) return { ...originals, pieces: stored.pieces, fps: stored.fps };
+            if (stored && 'pieces' in stored.record) {
+                if (stored.check) setToCheck(key);
+                return { ...originals, pieces: stored.record.pieces, fps: stored.record.fps };
+            }
             const result = await matchClips(leftClip.movingSrc, rightClip.movingSrc, signal, progress => {
                 setBlocked(progress.blocked ? pair : '');
                 showProgress(rootRef.current, progress);
@@ -604,9 +612,12 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
         const [moving, drawing] = leftClip.movingSrc ? [leftClip, rightClip] : [rightClip, leftClip];
         const key = pairKey(moving.movingSrc, drawing.imageSrc);
         const search = async (): Promise<FoundStill> => {
-            const stored = await storedMatch(key, [moving.movingSrc, drawing.imageSrc]);
+            const stored = await storedMatch(key, [moving.id, drawing.id], [moving.movingSrc, drawing.imageSrc]);
             signal.throwIfAborted();
-            if (stored && 'still' in stored) return { ...stored.still, source: `${moving.movingSrc}?compare` };
+            if (stored && 'still' in stored.record) {
+                if (stored.check) setToCheck(key);
+                return { ...stored.record.still, source: `${moving.movingSrc}?compare` };
+            }
             const result = await matchStill(moving.movingSrc, drawing.imageSrc, signal, progress => {
                 setBlocked(progress.blocked ? pair : '');
                 showProgress(rootRef.current, progress);
@@ -620,6 +631,41 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
         return () => controller.abort();
     }, [withStill, leftClip, rightClip, pair, stillPair]);
 
+    const [first, second] = withStill && !leftClip.movingSrc ? [rightClip, leftClip] : [leftClip, rightClip];
+    const storeKey = pairKey(first.movingSrc, withStill ? second.imageSrc : second.movingSrc);
+
+    // Le calage affiché vient d'une seule personne : on le refait ici pour le confirmer. Jamais pendant
+    // la lecture ni un geste, qui seraient ralentis, ni sur téléphone, où ce serait télécharger pour rien.
+    useEffect(() => {
+        if (!toCheck || toCheck !== storeKey || searching || playing || phone) return;
+        let controller: AbortController | undefined;
+        let timer: ReturnType<typeof setTimeout>;
+        const check = async (signal: AbortSignal) => {
+            const quiet = () => undefined;
+            const result = withStill ? { still: await matchStill(first.movingSrc, second.imageSrc, signal, quiet) }
+                : await matchClips(first.movingSrc, second.movingSrc, signal, quiet).then(({ pieces, fps }) => recordOf(pieces, fps));
+            if (signal.aborted) return;
+            shareMatch(toCheck, [first.id, second.id], result);
+            setToCheck('');
+        };
+        const later = () => {
+            controller?.abort();
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                controller = new AbortController();
+                void check(controller.signal).catch(() => undefined);
+            }, CHECK_AFTER_MS);
+        };
+        later();
+        const gestures = ['pointerdown', 'keydown', 'wheel'] as const;
+        for (const name of gestures) window.addEventListener(name, later, { passive: true });
+        return () => {
+            clearTimeout(timer);
+            controller?.abort();
+            for (const name of gestures) window.removeEventListener(name, later);
+        };
+    }, [toCheck, storeKey, searching, playing, phone, withStill, first, second]);
+
     const showStill = () => {
         const player = leftRef.current ?? rightRef.current;
         if (!player || !still || still.time === null) return;
@@ -627,8 +673,6 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
         player.seek(still.time);
     };
 
-    const [first, second] = withStill && !leftClip.movingSrc ? [rightClip, leftClip] : [leftClip, rightClip];
-    const storeKey = pairKey(first.movingSrc, withStill ? second.imageSrc : second.movingSrc);
     /** Garde le calage que le visiteur a réglé à la main, et le rend pour l'envoyer. */
     const applyMine = async (alone: boolean): Promise<Correction | null> => {
         const [a, b] = [leftRef.current, rightRef.current];

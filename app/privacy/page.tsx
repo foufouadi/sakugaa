@@ -40,8 +40,9 @@ export default function PrivacyPage() {
             <LegalSection title="When you compare two versions">
                 <p>
                     Your browser works out on its own how a clip lines up with its drawings. The result is then saved, so the next
-                    person doesn&apos;t have to wait for it. It only counts once somebody on another connection gets the same one, and to
-                    check that, the site keeps a temporary code based on your connection. If you tell me whether a comparison is right,
+                    person doesn&apos;t have to wait for it. Someone else&apos;s browser may quietly redo it to check it. To know the two
+                    come from different connections, and to count how many people opened a comparison, the site keeps a temporary
+                    code based on your connection. If you tell me whether a comparison is right,
                     the same kind of code makes sure each connection counts once. These codes are deleted after 30 days at most, and I
                     can&apos;t tell who you are from them.
                 </p>

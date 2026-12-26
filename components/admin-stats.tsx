@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { AdminDaily } from "@/components/admin-daily";
 import { AdminEmpty, useEmptySearches } from "@/components/admin-empty";
-import { AdminMatches } from "@/components/admin-matches";
+import { AdminComparisons, AdminMatches } from "@/components/admin-matches";
 import { AdminHealth, AdminTech, problemsOf } from "@/components/admin-tech";
 import { button, Card, Chart, duration, Facts, fmt, HUMAN, moment, Nothing, plural, Ranking, Rankings, Section, Segments, share, Tile, Tiles, TwoColumns, words, type RankRow, type Versus } from "@/components/admin-ui";
 import { PlaceTimes, VisitActions, VisitDurations, VisitGroups } from "@/components/admin-visits";
@@ -187,7 +187,7 @@ function Dashboard() {
                         { key: 'reports', text: plural(reports, 'commentaire signalé', 'commentaires signalés'), count: reports, href: '/account' },
                     ]} />}
                     {tab === 'visiteurs' && <Visitors stats={stats} days={days} />}
-                    {tab === 'contenu' && <Content stats={stats} matches={<AdminMatches overview={matches} failed={failed} onDone={checked} />} />}
+                    {tab === 'contenu' && <Content stats={stats} matches={<AdminMatches overview={matches} failed={failed} onDone={checked} />} comparisons={<AdminComparisons overview={matches} />} />}
                     {tab === 'recherche' && <Searches stats={stats} empty={<AdminEmpty searches={searches} />} />}
                     {tab === 'technique' && <AdminTech stats={stats} />}
                 </div>
@@ -356,7 +356,7 @@ function Comparator({ stats: { comparisons: c } }: { stats: Stats }) {
     );
 }
 
-function Content({ stats, matches }: { stats: Stats; matches: ReactNode }) {
+function Content({ stats, matches, comparisons }: { stats: Stats; matches: ReactNode; comparisons: ReactNode }) {
     return (
         <TwoColumns>
             <Ranking title="Clips les plus vus" hint="Nombre de personnes" rows={(stats.clips ?? []).map(watched)} />
@@ -364,6 +364,7 @@ function Content({ stats, matches }: { stats: Stats; matches: ReactNode }) {
             <Comparator stats={stats} />
             {stats.visits && <PlaceTimes visits={stats.visits} />}
             {matches}
+            {comparisons}
             <Rising stats={stats} />
         </TwoColumns>
     );
