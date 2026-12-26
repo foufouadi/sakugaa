@@ -93,7 +93,8 @@ export async function PopularList({ kind, period, page }: { kind: Kind; period: 
                         {shown.map(({ tag, clips, clip }, i) => (
                             <MediaCard
                                 key={tag}
-                                href={config.href(tag)}
+                                // Les plus récents d'abord : la carte annonce les clips de la période.
+                                href={`${config.href(tag)}?sort=new`}
                                 clip={clip}
                                 alt={`Best clip of the ${period}: ${config.name(tag)}`}
                                 title={config.name(tag)}
