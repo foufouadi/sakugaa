@@ -91,6 +91,10 @@ const WORDS: Record<string, string> = {
     fuego: 'fire', agua: 'liquid', viento: 'wind', hielo: 'ice', rayos: 'lightning', humo: 'smoke', pelea: 'fighting', peleas: 'fighting', correr: 'running',
     bailar: 'dancing', baile: 'dancing', llorar: 'crying', volar: 'flying', animales: 'animals', comida: 'food', explosiones: 'explosions',
     走路: 'walk_cycle', 跑步: 'running', 战斗: 'fighting', 打斗: 'fighting',
+    // Sans ceci, « sketches » passait pour le personnage Sketchit, de Pokémon.
+    sketch: 'production_materials', sketches: 'production_materials',
+    // Animateurs cherchés en japonais ou en chinois.
+    井上俊之: 'toshiyuki_inoue', 中村豊: 'yutaka_nakamura', 中村丰: 'yutaka_nakamura',
 };
 
 /**
