@@ -7,7 +7,7 @@ import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { cache } from 'react';
 import hiddenAnime from '@/data/hidden-anime.json';
 import { readCredits, unknownNames, type Credit, type Nicknames } from '@/lib/credits';
-import { cachedFetch, remembered } from '@/lib/edge-cache';
+import { cachedFetch, fetchWithRetry, remembered } from '@/lib/edge-cache';
 import { keepIncomplete } from '@/lib/incomplete';
 import { prettyTag } from '@/lib/pretty-tag';
 import { frameUrl, imageUrl, videoUrl } from '@/lib/proxy';
@@ -47,9 +47,11 @@ function markIncomplete() {
     }
 }
 
+/** « revalidate » à 0 : toujours demandé à Sakugabooru, et gardé nulle part. */
 async function api<T>(path: string, params: Record<string, string | number>, revalidate: number): Promise<T> {
     const query = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
-    const res = await cachedFetch(`${API}/${path}?${query}`, revalidate, { headers: HEADERS }).catch((error: unknown) => { markIncomplete(); throw error; });
+    const url = `${API}/${path}?${query}`;
+    const res = await (revalidate ? cachedFetch(url, revalidate, { headers: HEADERS }) : fetchWithRetry(url, { headers: HEADERS })).catch((error: unknown) => { markIncomplete(); throw error; });
     if (!res.ok) {
         markIncomplete();
         throw new Error(`Sakugabooru ${path}: HTTP ${res.status}`);
@@ -200,6 +202,13 @@ export async function getClips(tags = '', page = 1, limit = PAGE_SIZE, revalidat
     if (season) return getClips(withSource(others, season), page, limit, revalidate);
     const { posts, types } = await getPosts(tags, limit, page, revalidate);
     return posts.map(p => toCard(p, types));
+}
+
+/** Favoris publics d'un compte Sakugabooru, le dernier ajouté d'abord. Là-bas, un favori est un vote de 3. */
+export async function getBooruFavorites(name: string, page: number): Promise<{ clips: ClipCardData[]; more: boolean }> {
+    const { posts, types } = await getPosts(`vote:3:${name} order:vote`, 100, page, 0);
+    // Quelques clips sans fichier manquent parfois à une page pleine.
+    return { clips: posts.map(post => toCard(post, types)), more: posts.length >= 90 };
 }
 
 /** Étiquettes qui ne disent rien de la scène. */

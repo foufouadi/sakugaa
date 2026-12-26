@@ -62,6 +62,8 @@ export default function PrivacyPage() {
             <LegalSection title="If you create an account">
                 <p>
                     You don&apos;t need an account to watch clips, and without one your list of favorites simply stays in your browser.
+                    If you import your favorites from Sakugabooru, the username you type is sent there to read them, and only your
+                    browser remembers it.
                     If you do want one, you have to be at least 15. You sign in with Google, and the only thing
                     the site receives from them is an identifier, so it can recognize you next time.
                 </p>
