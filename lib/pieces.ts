@@ -115,6 +115,14 @@ export function placeFor(pieces: Piece[], time: number): Place {
     };
 }
 
+/** Passage de la première vidéo à comparer : du premier au dernier dessin. Au-delà, il n'y a plus rien à montrer à côté. */
+export function commonRange(pieces: Piece[], duration: number, otherDuration: number): { from: number; to: number } {
+    const [first, last] = [pieces[0]!, pieces.at(-1)!];
+    const { from, offset, rate = 1 } = last;
+    const otherEnd = rate > 0 ? from + (otherDuration - from - offset) / rate : Infinity;
+    return { from: Math.max(0, first.from, -first.offset), to: Math.min(duration, last.to, otherEnd) };
+}
+
 /** Y a-t-il des images qui n'existent que dans la première vidéo ? */
 export const hasExtra = (pieces: Piece[]): boolean => pieces.some((piece, index) => (pieces[index + 1]?.from ?? piece.to) - piece.to > HALF_FRAME);
 

@@ -14,7 +14,7 @@ import { MatchPreview, MatchProgressBar, showProgress } from "@/components/match
 import { matchClips, matchStill, unlockVideos, type FoundStill, type Match } from "@/lib/align";
 import { MAX_FIXES, pairKey, recordOf, type SentFix } from "@/lib/match-record";
 import { readFixes, saveFixes, shareMatch, storedMatch } from "@/lib/match-store";
-import { applyFixes, followRate, hasExtra, paceTo, placeFor, RESEEK, watchDelay } from "@/lib/pieces";
+import { applyFixes, commonRange, followRate, hasExtra, paceTo, placeFor, RESEEK, watchDelay } from "@/lib/pieces";
 import type { FrameReader } from "@/lib/frame-reader";
 import { openFilms } from "@/lib/films";
 import type { ClipVersion } from "@/app/type/sakugabooru";
@@ -314,10 +314,11 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
         if (filmA && filmB) {
             const shift = offset.current;
             const otherOf = (time: number) => (following.current && pieces ? placeFor(pieces, time).time : time + shift);
+            const end = following.current && pieces ? commonRange(pieces, filmA.duration, filmB.duration).to : Infinity;
             const fits = (order: number) => {
                 const time = filmA.middle(order);
                 const other = otherOf(time);
-                return order < filmA.count && (!following.current || time >= startA) && other >= 0 && other < filmB.duration;
+                return order < filmA.count && (!following.current || (time >= startA && time < end)) && other >= 0 && other < filmB.duration;
             };
             /** Où reprendre quand l'une des deux est finie. */
             const start = filmA.at(following.current ? startA + MIDDLE_OF_FIRST_FRAME : Math.max(0, -shift) + MIDDLE_OF_FIRST_FRAME);
@@ -439,7 +440,8 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
             const restarted = wrapped && (!pieces || timeA >= pieces.at(-1)!.from);
             if (following.current && pieces) {
                 // Fin d'une des vidéos, ou moment d'avant le début commun : les deux y retournent ensemble.
-                if (restarted || timeA < startA - JUMP) {
+                const { to: end } = commonRange(pieces, a.video.duration, b.video.duration);
+                if (restarted || timeA < startA - JUMP || timeA >= end) {
                     waiting = false;
                     b.video.playbackRate = a.video.playbackRate;
                     offset.current = startB - startA;
@@ -502,7 +504,13 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
         if (repeated && (a.video.seeking || b.video.seeking)) return;
         // Au bout d'une des vidéos, on s'arrête : continuer d'un seul côté casserait le calage.
         if (!a.canStep(direction)) return;
-        const place = placeAt(a.time() + direction * FRAME);
+        const next = a.time() + direction * FRAME;
+        // Calage trouvé : on reste sur le passage où il y a des dessins.
+        if (locked && pieces) {
+            const { from, to } = commonRange(pieces, a.video.duration, b.video.duration);
+            if (direction > 0 ? next >= to : next < from) return;
+        }
+        const place = placeAt(next);
         if (place) {
             // Calage verrouillé : hors du passage commun, le dessin attend sur sa première ou dernière image.
             if (!locked && (place.time <= 0 || place.time >= b.video.duration)) return;
@@ -831,7 +839,7 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
                     ) : null}
                     {bare && !stacked && !searching && !fixing && (
                         <div className="w-full max-w-md px-5 py-1 rounded-full bg-surface-muted border border-white/15">
-                            <SharedTimeline left={leftRef} right={rightRef} onScrub={pause} pieces={pieces} placeAt={placeAt} whole />
+                            <SharedTimeline left={leftRef} right={rightRef} onScrub={pause} pieces={pieces} placeAt={placeAt} />
                         </div>
                     )}
                     {searching ? <div className={blocked === pair ? 'hidden' : 'contents'}><MatchProgressBar key={`${pair} ${stillPair}`} /></div> : !fixing && <div role="group" aria-label="Both videos" className="flex items-center gap-1 p-1.5 rounded-full bg-surface-muted border border-white/15 shadow-[0_8px_30px_rgba(0,0,0,0.6)]">
