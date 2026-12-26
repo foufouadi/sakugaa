@@ -68,7 +68,7 @@ function FeaturedClip({ clip, period }: { clip: ClipCardData; period: string }) 
 
 const DATA = 'https://www.sakugabooru.com/data';
 /** Plan choisi à la main, court et léger. Son calage est dans lib/known-matches.ts. */
-const COMPARISON = {
+export const COMPARISON = {
     href: '/clips/308743?compare=1',
     title: 'Chainsaw Man Shikaku-hen',
     animators: 'Daniel Kim, Sota Shigetsugu',
@@ -117,8 +117,8 @@ export function HomeShowcase({ clips, period, series }: HomeShowcaseProps) {
                         Discover the best anime animation scenes
                     </h1>
                     <p className="text-sm sm:text-base text-muted-foreground mt-2.5 mb-6 max-w-xl mx-auto">
-                        Sakuga is the moment an anime&apos;s animation really stands out. Search 100,000+ clips by anime, animator, or technique.{' '}
-                        <Link href="/sakuga" prefetch={false} className="whitespace-nowrap text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">What is sakuga?</Link>
+                        Search 100,000+ sakuga clips by anime, animator, or technique.{' '}
+                        <Link href="/sakuga" prefetch={false} className="whitespace-nowrap text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">New to sakuga?</Link>
                     </p>
                     <HomeSearch size="large" centered quickTags={quickTags} />
                 </div>

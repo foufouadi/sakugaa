@@ -1,14 +1,21 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CONTAINER } from '@/components/card-grid';
-import { ClipGrid } from '@/components/clip-card';
+import { ArrowRight } from 'lucide-react';
+import { CARD_GRID, CONTAINER } from '@/components/card-grid';
+import { clipLabel } from '@/components/clip-card';
+import { ClipImage } from '@/components/clip-image';
+import { CompareDemo } from '@/components/compare-demo';
+import { HeroVideo } from '@/components/hero-video';
+import { COMPARISON } from '@/components/home-showcase';
+import { LinkPending, PendingLabel } from '@/components/link-pending';
+import { MediaCard } from '@/components/media-card';
 import { ReadyFrames } from '@/components/ready-frames';
 import { getClips, SAFE_TAGS } from '@/lib/sakuga';
 
 export const dynamic = 'force-dynamic';
 
 const title = 'What is sakuga? Anime animation explained';
-const description = 'Sakuga is the moment an anime’s animation really stands out. What the word means, how to spot it, and clips to watch frame by frame.';
+const description = 'Sakuga are the cuts where you stop following the story to watch the animation. Smears, impact frames, debris: what to look for, with clips.';
 
 export const metadata: Metadata = {
     title,
@@ -17,77 +24,115 @@ export const metadata: Metadata = {
     openGraph: { title, description, url: '/sakuga', siteName: 'Sakugaa', type: 'article', locale: 'en_US' },
 };
 
-/** Ce qu'on remarque dans un beau plan, avec l'étiquette de Sakugabooru qui le montre. */
+/** Ce qu'on remarque dans un beau plan, avec l'étiquette de Sakugabooru qui le montre. Une ligne courte : la carte la coupe. */
 const SIGNS = [
-    { tag: 'smears', name: 'Smears', text: 'A drawing is stretched or doubled, so a fast move reads as speed.' },
-    { tag: 'impact_frames', name: 'Impact frames', text: 'A few stark, high-contrast drawings flash by when a blow lands.' },
-    { tag: 'effects', name: 'Effects', text: 'Fire, smoke, water and explosions, drawn by hand with their own shapes and rhythm.' },
-    { tag: 'debris', name: 'Debris', text: 'Rocks and fragments fly apart and give a hit its weight.' },
-    { tag: 'background_animation', name: 'Background animation', text: 'The scenery itself is drawn and moves, often to follow a sweeping camera.' },
-    { tag: 'character_acting', name: 'Character acting', text: 'Small gestures and expressions that show who a character is, without any fight.' },
+    { tag: 'smears', name: 'Smears', text: 'Stretched drawings for speed' },
+    { tag: 'impact_frames', name: 'Impact frames', text: 'Stark drawings on a hit', skip: 2 },
+    { tag: 'debris', name: 'Debris', text: 'Rubble that sells a blow', skip: 3 },
+    { tag: 'effects', name: 'Effects', text: 'Fire, smoke and water' },
+    { tag: 'background_animation', name: 'Background animation', text: 'The scenery moves too' },
+    { tag: 'character_acting', name: 'Character acting', text: 'Gestures with personality' },
 ];
 
-const link = 'text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white';
-const heading = 'text-2xl md:text-3xl font-bold tracking-tight text-foreground';
+const ANIMATORS = [
+    { tag: 'yutaka_nakamura', href: '/artists/yutaka-nakamura', name: 'Yutaka Nakamura', text: 'Fights where the ground breaks into cubes' },
+    { tag: 'ichiro_itano', href: '/artists/ichiro-itano', name: 'Ichiro Itano', text: 'Missile swarms, the “Itano circus”' },
+    { tag: 'arifumi_imai', href: '/artists/arifumi-imai', name: 'Arifumi Imai', text: 'The flying chases of Attack on Titan' },
+];
+
+const heading = 'text-2xl md:text-3xl font-bold tracking-tight text-foreground mb-8';
+
+const best = (tags: string, limit: number) => getClips(`order:score ${tags} ${SAFE_TAGS}`, 1, limit, 86_400).catch(() => []);
 
 export default async function SakugaPage() {
-    const clips = await getClips(`order:score animated ${SAFE_TAGS}`, 1, 6, 86_400).catch(() => []);
+    const [top, signs, animators] = await Promise.all([
+        best('animated', 1),
+        Promise.all(SIGNS.map(({ tag }) => best(`animated ${tag}`, 8))),
+        Promise.all(ANIMATORS.map(({ tag }) => best(`animated ${tag}`, 8))),
+    ]);
+    const hero = top[0];
+    // Les mêmes plans célèbres reviennent d'une étiquette à l'autre : chaque carte en montre un différent.
+    const used = new Set(hero ? [hero.id] : []);
+    const pick = (clips: typeof top, skip = 0) => {
+        const free = clips.filter(c => !used.has(c.id));
+        const clip = free[skip] ?? free[0] ?? clips[0] ?? null;
+        if (clip) used.add(clip.id);
+        return clip;
+    };
+    const signCards = SIGNS.map((sign, i) => ({ ...sign, clip: pick(signs[i]!, 'skip' in sign ? sign.skip : 0) }));
+    const animatorCards = ANIMATORS.map((animator, i) => ({ ...animator, clip: pick(animators[i]!) }));
 
     return (
         <main className="min-h-screen bg-background text-foreground">
-            <div className={`${CONTAINER} pt-32 pb-20`}>
-                <div className="max-w-2xl">
-                    <h1 className="text-4xl md:text-6xl font-bold tracking-tight leading-[1.05]">What is sakuga?</h1>
-                    <div className="mt-8 space-y-5 text-lg text-muted-foreground leading-relaxed">
-                        <p>
-                            <strong className="text-foreground">Sakuga</strong> (作画) is a Japanese word for the drawing of animation.
-                            Among anime fans, it means a moment where the animation really stands out: movement that is
-                            richer, bolder or more personal than in the rest of the episode.
-                        </p>
-                        <p>
-                            It is often a fight or an explosion, but it can just as well be someone tying their hair or
-                            walking home. What matters is that you can feel a person drawing it.
-                        </p>
-                    </div>
+            <ReadyFrames clips={[...signCards, ...animatorCards].map(card => card.clip)} />
 
-                    <h2 className={`${heading} mt-14`}>How to spot it</h2>
-                    <ul className="mt-6 space-y-4 text-muted-foreground leading-relaxed">
-                        {SIGNS.map(({ tag, name, text }) => (
-                            <li key={tag}>
-                                <Link href={`/animations?search=${tag}`} prefetch={false} className={`${link} font-semibold`}>{name}</Link>
-                                <span>: {text}</span>
-                            </li>
-                        ))}
-                    </ul>
-
-                    <h2 className={`${heading} mt-14`}>From drawing to screen</h2>
-                    <p className="mt-6 text-muted-foreground leading-relaxed">
-                        An animator first draws the key poses of a movement, called <em>genga</em>. The drawings that
-                        fill the gaps, the in-betweens, come next, then colour. Some clips on Sakugaa come with those
-                        first drawings: <Link href="/clips/308743?compare=1" prefetch={false} className={link}>compare a
-                        finished cut with its drawings</Link>, frame by frame.
-                    </p>
-
-                    <h2 className={`${heading} mt-14`}>Animators people watch for</h2>
-                    <p className="mt-6 text-muted-foreground leading-relaxed">
-                        Fans often follow the animator more than the show.{' '}
-                        <Link href="/artists/yutaka-nakamura" prefetch={false} className={link}>Yutaka Nakamura</Link> is known
-                        for fights where the ground bursts into cubes, and{' '}
-                        <Link href="/artists/ichiro-itano" prefetch={false} className={link}>Ichiro Itano</Link> for swarms of
-                        missiles twisting around the camera, nicknamed the Itano circus. You can browse{' '}
-                        <Link href="/artists" prefetch={false} className={link}>popular animators</Link> or{' '}
-                        <Link href="/animations" prefetch={false} className={link}>all clips</Link>.
+            <section className="pt-32 pb-10">
+                <div className={`${CONTAINER} text-center`}>
+                    <h1 className="text-4xl sm:text-6xl font-bold tracking-[-0.03em] leading-[1.05]">What is sakuga?</h1>
+                    <p className="mt-5 max-w-2xl mx-auto text-base sm:text-lg text-muted-foreground leading-relaxed">
+                        In Japanese, <span className="text-foreground">作画</span> just means drawing the animation. Fans use it
+                        for the cuts where you forget the story and watch the movement.
                     </p>
                 </div>
+            </section>
 
-                {clips.length > 0 && (
-                    <section className="mt-20">
-                        <h2 className={`${heading} mb-8`}>Some of the best-rated sakuga clips</h2>
-                        <ReadyFrames clips={clips} />
-                        <ClipGrid clips={clips} />
-                    </section>
-                )}
-            </div>
+            {hero && (
+                <section className="pb-20 lg:pb-28">
+                    <div className={CONTAINER}>
+                        <Link href={`/clips/${hero.id}`} prefetch={false} className="group relative block mx-auto max-w-6xl aspect-video overflow-hidden rounded-3xl border border-border bg-card transition-colors hover:border-white/30">
+                            <ClipImage frame={hero.frame} poster={hero.poster} alt={clipLabel(hero)} priority />
+                            {hero.isVideo && <HeroVideo src={hero.videoSrc} />}
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                            <div className="absolute inset-x-0 bottom-0 p-4 md:p-7 flex items-end justify-between gap-4">
+                                <div className="min-w-0 text-left">
+                                    <h2 className="text-lg md:text-2xl font-bold text-white truncate">{hero.title}</h2>
+                                    <p className="text-sm text-white/80 truncate">{hero.animators || 'Unknown animator'}</p>
+                                </div>
+                                <ArrowRight className="w-5 h-5 shrink-0 text-white transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                            </div>
+                            <LinkPending />
+                        </Link>
+                    </div>
+                </section>
+            )}
+
+            <section className="pb-20 lg:pb-28">
+                <div className={CONTAINER}>
+                    <h2 className={heading}>What to look for</h2>
+                    <div className={CARD_GRID}>
+                        {signCards.map(({ tag, name, text, clip }) => (
+                            <MediaCard key={tag} href={`/animations?search=${tag}`} clip={clip} alt={`${name} in anime`} title={name} subtitle={text} />
+                        ))}
+                    </div>
+                </div>
+            </section>
+
+            <section className="pb-20 lg:pb-28">
+                <div className={CONTAINER}>
+                    <h2 className="text-2xl md:text-3xl font-bold tracking-tight">It starts on paper</h2>
+                    <p className="mt-3 mb-8 max-w-xl text-muted-foreground leading-relaxed">
+                        The animator draws the key poses first. Here is one cut, as drawings and finished, frame for frame.
+                    </p>
+                    <CompareDemo href={COMPARISON.href} title={COMPARISON.title} left={COMPARISON.left} right={COMPARISON.right} />
+                    <p className="mt-4 text-sm text-muted-foreground">{COMPARISON.title}, {COMPARISON.animators}</p>
+                </div>
+            </section>
+
+            <section className="pb-20 lg:pb-24">
+                <div className={CONTAINER}>
+                    <h2 className={heading}>Three animators to start with</h2>
+                    <div className={CARD_GRID}>
+                        {animatorCards.map(({ tag, href, name, text, clip }) => (
+                            <MediaCard key={tag} href={href} clip={clip} alt={`${name} sakuga clips`} title={name} subtitle={text} />
+                        ))}
+                    </div>
+                    <div className="mt-12 text-center">
+                        <Link href="/animations" prefetch={false} className="group btn-smooth inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-foreground text-background text-sm font-semibold hover:bg-white">
+                            <PendingLabel>Browse all clips <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" /></PendingLabel>
+                        </Link>
+                    </div>
+                </div>
+            </section>
         </main>
     );
 }
