@@ -19,6 +19,11 @@ export const UPDATES: { date: string; items: Update[] }[] = [
                 link: { href: '/clips/220741?compare=1', label: 'Open a comparison' },
             },
             {
+                title: 'Bring your Sakugabooru favorites',
+                text: 'Type your Sakugabooru username on the Favorites page and your favorites from there show up here, up to the latest 5000. No password needed. After that, the new ones you like over there come along too.',
+                link: { href: '/favorites', label: 'Import them' },
+            },
+            {
                 title: 'Who animated what',
                 text: 'On clips with several animators, their names now show under the video while their part plays, when someone on Sakugabooru has timed it. And at the bottom you can see more clips from each of them, not just the first one.',
                 link: { href: '/clips/316590', label: 'See it on a clip' },
