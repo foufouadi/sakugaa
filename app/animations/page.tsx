@@ -32,7 +32,7 @@ async function parse(searchParams: PageProps['searchParams']) {
     const tags = [...new Set(String(search ?? '').split(/[\s,]+/).filter(Boolean))].slice(0, MAX_TAGS);
     const pageNumber = Math.min(5000, Math.max(1, parseInt(String(page ?? '1'), 10) || 1));
     // Sans choix dans l'adresse : les plus récents, sauf les clips à comparer, les mieux notés d'abord.
-    const top = sort === 'top' || (sort !== 'new' && isComparableSearch(tags));
+    const top = sort === 'top';
     return { tags, page: pageNumber, top };
 }
 
@@ -43,10 +43,10 @@ function describeTags(tags: string[]): string {
     return [kept, dropped && `without ${dropped}`].filter(Boolean).join(', ');
 }
 
-function listHref(tags: string[], page = 1, top = isComparableSearch(tags)) {
+function listHref(tags: string[], page = 1, top = false) {
     const params = new URLSearchParams();
     if (tags.length) params.set('search', tags.join(' '));
-    if (top !== isComparableSearch(tags)) params.set('sort', top ? 'top' : 'new');
+    if (top) params.set('sort', 'top');
     if (page > 1) params.set('page', String(page));
     const query = params.toString();
     return query ? `/animations?${query}` : '/animations';
@@ -72,7 +72,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     };
 }
 
-async function Suggested({ tags, hasAnime }: { tags: string[]; hasAnime: boolean }) {
+async function Suggested({ tags, hasAnime, top }: { tags: string[]; hasAnime: boolean; top: boolean }) {
     const suggested = tags.length < MAX_TAGS ? await getRelated(tags.join(' '), hasAnime).catch(() => []) : [];
     if (!suggested.length) return null;
     return (
@@ -80,7 +80,7 @@ async function Suggested({ tags, hasAnime }: { tags: string[]; hasAnime: boolean
             <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
             <span className="text-xs font-medium text-muted-foreground mr-1">{tags.length ? 'In these clips:' : 'Popular:'}</span>
             {suggested.map(tag => (
-                <Link key={tag} href={listHref([...tags, tag])} prefetch={false} rel="nofollow" className="btn-smooth text-xs px-3.5 py-1.5 rounded-full font-medium border bg-card text-muted-foreground border-border hover:border-white/30 hover:text-foreground">
+                <Link key={tag} href={listHref([...tags, tag], 1, top)} prefetch={false} rel="nofollow" className="btn-smooth text-xs px-3.5 py-1.5 rounded-full font-medium border bg-card text-muted-foreground border-border hover:border-white/30 hover:text-foreground">
                     <PendingLabel>{prettyTag(tag)}</PendingLabel>
                 </Link>
             ))}
@@ -167,18 +167,18 @@ export default async function AnimationsPage({ searchParams }: PageProps) {
                             </h1>
                             {anime.length === 1 && <FullTitle tag={anime[0]!} />}
                         </div>
-                        <TagSearch tags={tags} hint={<>Add a season to an anime: <span className="text-foreground">attack on titan s2</span></>} />
+                        <TagSearch tags={tags} keep={top ? { sort: 'top' } : {}} hint={<>Add a season to an anime: <span className="text-foreground">attack on titan s2</span></>} />
                     </div>
 
                     {anime.length === 1 && (
                         <div className="mb-5">
-                            <SeasonBar tag={anime[0]!} tags={tags} href={part => listHref([...part.split(' '), ...tags.filter(t => t !== anime[0] && !isSeasonTag(t))])} />
+                            <SeasonBar tag={anime[0]!} tags={tags} href={part => listHref([...part.split(' '), ...tags.filter(t => t !== anime[0] && !isSeasonTag(t))], 1, top)} />
                         </div>
                     )}
 
                     <div className="flex flex-wrap gap-2.5 items-center mt-1">
                         {drawn !== 0 && <Link
-                            href={listHref(tags.includes(DRAWINGS) ? tags.filter(t => t !== DRAWINGS) : [...tags.filter(t => t !== `-${DRAWINGS}`), DRAWINGS])}
+                            href={listHref(tags.includes(DRAWINGS) ? tags.filter(t => t !== DRAWINGS) : [...tags.filter(t => t !== `-${DRAWINGS}`), DRAWINGS], 1, top)}
                             prefetch={false}
                             aria-pressed={tags.includes(DRAWINGS)}
                             className={`btn-smooth text-xs px-3.5 py-1.5 rounded-full font-medium border ${
@@ -190,7 +190,7 @@ export default async function AnimationsPage({ searchParams }: PageProps) {
                             <PendingLabel>Drawings only</PendingLabel>
                         </Link>}
                         {canCompare && <Link
-                            href={listHref(isComparableSearch(tags) ? tags.filter(t => t !== COMPARABLE) : [...tags.filter(t => t !== DRAWINGS && t !== `-${DRAWINGS}`), COMPARABLE])}
+                            href={listHref(isComparableSearch(tags) ? tags.filter(t => t !== COMPARABLE) : [...tags.filter(t => t !== DRAWINGS && t !== `-${DRAWINGS}`), COMPARABLE], 1, top)}
                             prefetch={false}
                             rel="nofollow"
                             aria-pressed={isComparableSearch(tags)}
@@ -206,7 +206,7 @@ export default async function AnimationsPage({ searchParams }: PageProps) {
                             selected={top ? 1 : 0}
                             choices={[{ label: 'Newest', href: listHref(tags, 1, false) }, { label: 'Top rated', href: listHref(tags, 1, true) }]}
                         />
-                        <Suggested tags={tags} hasAnime={anime.length > 0} />
+                        <Suggested tags={tags} hasAnime={anime.length > 0} top={top} />
                     </div>
                 </div>
             </div>
