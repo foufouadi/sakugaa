@@ -11,6 +11,16 @@ export interface Update {
 
 export const UPDATES: { date: string; items: Update[] }[] = [
     {
+        date: '2026-12-27',
+        items: [
+            {
+                title: 'Comparisons open faster',
+                text: 'The first time someone compares a clip with its drawings, the site has to work out how they line up. That result is now kept for everyone, so the next person only waits a second or two. If the drawings look off, hit No under the videos and I\'ll check it.',
+                link: { href: '/clips/220741?compare=1', label: 'Open a comparison' },
+            },
+        ],
+    },
+    {
         date: '2026-12-26',
         items: [
             {
