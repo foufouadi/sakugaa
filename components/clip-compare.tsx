@@ -9,7 +9,8 @@ import { HoldButton } from "@/components/hold-button";
 import { caption, Thumbnail, thumbnailClass } from "@/components/clip-thumbnail";
 import { NoMatchNote } from "@/components/no-match-note";
 import { CompareVideo } from "@/components/compare-video";
-import type { Moving } from "@/components/fix-sync";
+import { SideBar, type Moving } from "@/components/fix-sync";
+import { FrameCount } from "@/components/frame-count";
 import { MatchOpinion, type Correction } from "@/components/match-opinion";
 import { MatchPreview, MatchProgressBar, showProgress } from "@/components/match-progress";
 import { matchClips, matchStill, unlockVideos, type FoundStill, type Match } from "@/lib/align";
@@ -18,7 +19,7 @@ import { readFixes, saveFixes, shareMatch, storedMatch } from "@/lib/match-store
 import { applyFixes, commonRange, followRate, hasExtra, paceTo, placeFor, RESEEK, watchDelay } from "@/lib/pieces";
 import type { FrameReader } from "@/lib/frame-reader";
 import { openFilms } from "@/lib/films";
-import { shotAround } from "@/lib/shot-around";
+import { poseAround, shotAround } from "@/lib/shot-around";
 import type { ClipVersion } from "@/app/type/sakugabooru";
 
 const FRAME = 1001 / 24000;
@@ -38,10 +39,10 @@ const NO_FIXES: SentFix[] = [];
 /** Corrections proposées, passées par le lien (« &fix=moment:moment,... ») pour les vérifier depuis /admin. */
 function fixesInLink(): SentFix[] {
     return (new URLSearchParams(window.location.search).get('fix') ?? '').split(',').flatMap(pair => {
-        const [time, other, from, to] = pair.split(':').map(Number);
+        const [time, other, from, to, alone] = pair.split(':').map(Number);
         if (!Number.isFinite(time) || !Number.isFinite(other)) return [];
-        const none = Number.isFinite(from) && Number.isFinite(to) && { none: { from: from!, to: to! } };
-        return [{ time: time!, other: other!, frame: 1, drawing: 1, ...none }];
+        const part = Number.isFinite(from) && Number.isFinite(to) && { [alone ? 'pose' : 'none']: { from: from!, to: to! } };
+        return [{ time: time!, other: other!, frame: 1, drawing: 1, ...part }];
     });
 }
 
@@ -78,6 +79,8 @@ interface SideProps {
     note?: ReactNode;
     /** Côté à déplacer pendant une correction. */
     highlighted?: boolean;
+    /** Barre de correction de ce côté, sous la vidéo. */
+    bar?: ReactNode;
     /** Pendant une correction, toucher la vidéo la choisit au lieu de lancer la lecture. */
     onPick?: (() => void) | undefined;
     together?: Together | undefined;
@@ -112,12 +115,13 @@ function ready(video: HTMLVideoElement): Promise<void> {
     });
 }
 
-function Side({ title, versions, selected, playable, onSelect, playerRef, searching, src, film, startTime, fps, stacked, bare, clip, fit, note, highlighted, together, onMove, onPick }: SideProps) {
+function Side({ title, versions, selected, playable, onSelect, playerRef, searching, src, film, startTime, fps, stacked, bare, clip, fit, note, highlighted, bar, together, onMove, onPick }: SideProps) {
     return (
         <section className={`min-w-0 ${stacked ? '[grid-area:1/1]' : ''}`} style={clip ? { clipPath: clip, zIndex: 1 } : undefined}>
-            <h3 className={stacked ? 'sr-only' : 'flex items-baseline gap-2 mb-3 font-bold text-foreground'}>
+            <h3 className={stacked ? 'sr-only' : 'flex items-baseline gap-2 mb-2 font-bold text-foreground'}>
                 <span className="shrink-0">{title}</span>
                 <span className="min-w-0 text-sm font-normal text-muted-foreground truncate">{caption(selected) !== title && caption(selected)}</span>
+                {bare && playable && !searching && <FrameCount player={playerRef} film={film} fps={fps} />}
             </h3>
             <div className={`relative rounded-2xl overflow-hidden border ${highlighted ? 'border-white ring-2 ring-white' : 'border-border'} ${playable || stacked ? 'bg-black' : ''}`}>
                 {playable && searching ? (
@@ -145,7 +149,8 @@ function Side({ title, versions, selected, playable, onSelect, playerRef, search
                 )}
                 {note}
             </div>
-            {!stacked && <VersionList versions={versions} selected={selected} onSelect={onSelect} className={bare ? 'hidden lg:flex' : 'flex'} />}
+            {bar}
+            {!stacked && !bar && <VersionList versions={versions} selected={selected} onSelect={onSelect} className={bare ? 'hidden lg:flex' : 'flex'} />}
         </section>
     );
 }
@@ -232,6 +237,7 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
     /** Ce qui bouge pendant la correction, si un côté a bougé sans l'autre, et images affichées avant elle. */
     const [moving, setMoving] = useState<Moving>('both');
     const [changed, setChanged] = useState(false);
+    const keptFix = useRef(false);
     const beforeFix = useRef<[number, number]>([0, 0]);
     // Premier moment où les deux vidéos montrent la même chose.
     const startA = pieces ? Math.max(0, pieces[0]!.from, -pieces[0]!.offset) : 0;
@@ -615,7 +621,7 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
     const [first, second] = withStill && !leftClip.movingSrc ? [rightClip, leftClip] : [leftClip, rightClip];
     const storeKey = pairKey(first.movingSrc, withStill ? second.imageSrc : second.movingSrc);
     /** Garde le calage que le visiteur a réglé à la main, et le rend pour l'envoyer. */
-    const applyMine = (): Correction | null => {
+    const applyMine = async (alone: boolean): Promise<Correction | null> => {
         const [a, b] = [leftRef.current, rightRef.current];
         if (!a || !b || !fixKey) return null;
         pause();
@@ -625,10 +631,14 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
         const before = place && !place.held ? within(place.time, b.video) : null;
         if (before !== null && (filmB ? filmB.at(before) === filmB.at(timeB) : Math.abs(before - timeB) < FRAME / 2)) return null;
         // Une correction au même endroit remplace la précédente.
-        const others = mine.filter(({ time, none }) => (none ? timeA < none.from || timeA >= none.to : Math.abs(time - timeA) > 0.5));
+        const pose = !alone ? undefined : filmA ? await poseAround(filmA, filmA.at(timeA)) : { from: Math.max(0, timeA - FRAME / 2), to: timeA + FRAME / 2 };
+        const others = mine.filter(({ time, none, pose: one }) => {
+            const part = none ?? one;
+            return part ? timeA < part.from || timeA >= part.to : alone || Math.abs(time - timeA) > 0.5;
+        });
         // Les lecteurs restent sur les images choisies.
         setAsked(timeA);
-        return keepFixes([...others, fixAt(timeA, timeB)]);
+        return keepFixes([...others, { ...fixAt(timeA, timeB), ...(pose && { pose }) }]);
     };
     const fixAt = (timeA: number, timeB: number): SentFix => {
         const numberOf = (film: FrameReader | null | undefined, time: number, fps = 1 / FRAME) => (film ? film.at(time) : Math.floor(time * fps)) + 1;
@@ -654,11 +664,10 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
             a.seek(timeA);
             return null;
         }
-        // Ce plan n'est peut-être plus dans le passage comparé : on repart de son début.
-        const start = commonRange(rest, a.video.duration, b.video.duration).from + MIDDLE_OF_FIRST_FRAME;
-        setAsked(start);
-        a.seek(start);
-        b.seek(within(placeFor(rest, start).time, b.video));
+        // On reste dessus : l'image grisée montre que ce plan n'est plus comparé.
+        setAsked(timeA);
+        a.seek(timeA);
+        b.seek(within(placeFor(rest, timeA).time, b.video));
         return keepFixes(fixes);
     };
     const removeMine = () => {
@@ -673,21 +682,30 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
         leftRef.current?.seek(time);
         rightRef.current?.seek(placeFor(base, time).time);
     };
-    const onFixing = (state: 'start' | 'saved' | 'cancelled') => {
+    const onFixing = (state: 'start' | 'kept' | 'back' | 'done' | 'cancelled') => {
         pause();
-        setFixingPair(state === 'start' ? pair : '');
         const [a, b] = [leftRef.current, rightRef.current];
-        if (!a || !b) return;
-        if (state === 'start') {
-            setStacked(false);
-            setMoving('both');
-            setChanged(false);
-            beforeFix.current = [a.time(), b.time()];
-        } else if (state === 'cancelled') {
-            // Gardée, la correction est déjà celle affichée ; abandonnée, les deux images d'avant reviennent.
+        if (state === 'start') setStacked(false);
+        // Abandonnée, la correction laisse les deux images à leur place d'avant.
+        if (state === 'cancelled' && a && b) {
             a.seek(beforeFix.current[0]);
             b.seek(beforeFix.current[1]);
         }
+        if (state === 'done' || (state === 'cancelled' && !keptFix.current)) setFixingPair('');
+        else setFixingPair(pair);
+        keptFix.current = state === 'kept' || (keptFix.current && (state === 'cancelled' || state === 'back'));
+        setMoving('both');
+        setChanged(false);
+        if (a && b && state !== 'cancelled') beforeFix.current = [a.time(), b.time()];
+    };
+    /** Un côté déplacé sans l'autre, ou les deux ensemble. */
+    const onFixMove = (choice: Moving) => {
+        const [a, b] = [leftRef.current, rightRef.current];
+        setMoving(choice);
+        if (choice === 'both' || changed) return;
+        // Avant que l'image ne bouge : « Cancel » y revient.
+        if (a && b) beforeFix.current = [a.time(), b.time()];
+        setChanged(true);
     };
     const shown = withStill ? still?.time != null : linked && Boolean(found);
     const opinion = storeKey && !searching && shown && (
@@ -699,11 +717,11 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
             manual={!withStill && found?.pieces === null}
             sides={{ left: leftRef, right: rightRef }}
             moving={moving}
-            onChoose={setMoving}
+            onMove={onFixMove}
             bothBar={<SharedTimeline left={leftRef} right={rightRef} onScrub={pause} pieces={pieces} placeAt={placeAt} />}
             onStepBoth={step}
             changed={changed}
-            onChange={() => setChanged(true)}
+            frame={() => fixAt(leftRef.current?.time() ?? 0, 0).frame}
             onFixing={onFixing}
             applyNone={applyNone}
             applyMine={linked && fixKey ? applyMine : undefined}
@@ -826,9 +844,9 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
                 />
             )}
             </div>
-            <div ref={stageRef} className={stacked ? `grid grid-cols-1 w-full max-w-[min(100%,124vh)] mx-auto mt-auto ${searching ? 'mb-auto' : ''}` : `grid grid-cols-1 lg:grid-cols-2 ${bare ? 'gap-3' : 'gap-6'} my-auto`}>
-                <Side title={left.title} versions={left.versions} selected={leftClip} playable={isPlayable(leftClip)} onSelect={choose(setLeftClip)} playerRef={leftRef} searching={searching} src={leftSrc} film={filmA ?? undefined} fps={filmA?.fps ?? found?.fps?.[0]} startTime={startTime(openA)} fit={fit} stacked={stacked} bare={bare} together={together} onPick={fixing ? () => setMoving('left') : undefined} highlighted={fixing && moving !== 'right'} onMove={cancelStart} clip={stacked && leftOnTop ? LEFT_OF_CUT : undefined} />
-                <Side title={right.title} versions={right.versions} selected={rightClip} playable={isPlayable(rightClip)} onSelect={choose(setRightClip)} playerRef={rightRef} searching={searching} src={rightSrc} film={filmB ?? undefined} fps={filmB?.fps ?? found?.fps?.[1]} startTime={startTime(openB)} fit={fit} stacked={stacked} bare={bare} together={together} onPick={fixing ? () => setMoving('right') : undefined} onMove={cancelStart} clip={stacked && !leftOnTop ? RIGHT_OF_CUT : undefined} highlighted={fixing && moving !== 'left'} note={(!fixing || !changed) && pieces && pieces.length > 1 && <NoMatchNote left={leftRef} placeAt={placeAt} silent={stacked} gray={gray} />} />
+            <div ref={stageRef} className={stacked ? `grid grid-cols-1 w-full max-w-[min(100%,124vh)] mx-auto mt-auto ${searching ? 'mb-auto' : ''}` : `grid grid-cols-1 lg:grid-cols-2 ${bare ? 'gap-3' : 'gap-6'} ${fixing ? 'w-full mx-auto max-w-[max(15rem,calc((100dvh-30rem)*8/9))] lg:max-w-[max(32rem,calc((100dvh-20.5rem)*32/9))]' : ''} my-auto`}>
+                <Side title={left.title} versions={left.versions} selected={leftClip} playable={isPlayable(leftClip)} onSelect={choose(setLeftClip)} playerRef={leftRef} searching={searching} src={leftSrc} film={filmA ?? undefined} fps={filmA?.fps ?? found?.fps?.[0]} startTime={startTime(openA)} fit={fit} stacked={stacked} bare={bare} together={together} onPick={fixing ? () => setMoving('left') : undefined} highlighted={fixing && moving === 'left'} bar={fixing && <SideBar name="Animation" player={leftRef} onMove={() => onFixMove('left')} />} onMove={cancelStart} clip={stacked && leftOnTop ? LEFT_OF_CUT : undefined} />
+                <Side title={right.title} versions={right.versions} selected={rightClip} playable={isPlayable(rightClip)} onSelect={choose(setRightClip)} playerRef={rightRef} searching={searching} src={rightSrc} film={filmB ?? undefined} fps={filmB?.fps ?? found?.fps?.[1]} startTime={startTime(openB)} fit={fit} stacked={stacked} bare={bare} together={together} onPick={fixing ? () => setMoving('right') : undefined} onMove={cancelStart} clip={stacked && !leftOnTop ? RIGHT_OF_CUT : undefined} highlighted={fixing && moving === 'right'} bar={fixing && <SideBar name="Drawings" player={rightRef} onMove={() => onFixMove('right')} />} note={(!fixing || !changed) && pieces && (pieces.length > 1 || mine.some(fix => fix.none)) && <NoMatchNote left={leftRef} placeAt={placeAt} silent={stacked} gray={gray} />} />
                 {stacked && !searching && (
                     <div className="relative z-[2] self-start [grid-area:1/1] aspect-video">
                         <Reveal box={stageRef} input={cutRef} left={left.title} right={right.title} />
@@ -874,7 +892,7 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
             )}
 
             {(linked || searching) && (
-                <div className="sticky bottom-0 z-10 mt-6 flex flex-col items-center gap-2">
+                <div className={`${fixing ? 'mt-3' : 'sticky bottom-0 z-10 mt-6'} flex flex-col items-center gap-2`}>
                     <p role="status" className={found && pieces === null ? 'px-3 py-1 rounded-full bg-black/70 text-sm text-center text-muted-foreground' : 'sr-only'}>
                         {found && (pieces === null ? 'No sure match. Line up both sides by hand.' : 'Matching frames found.')}
                     </p>

@@ -17,16 +17,17 @@ interface MatchOpinionProps {
     /** Les deux côtés, et ce que l'on déplace pour corriger. */
     sides: { left: RefObject<ClipPlayerHandle | null>; right: RefObject<ClipPlayerHandle | null> };
     moving: Moving;
-    onChoose: (moving: Moving) => void;
+    onMove: (moving: Moving) => void;
     bothBar: ReactNode;
     onStepBoth: (direction: 1 | -1, repeated: boolean) => void;
     /** Un côté a été déplacé sans l'autre. */
     changed: boolean;
-    onChange: () => void;
-    /** Début de la correction, puis fin : gardée ou abandonnée. */
-    onFixing: (state: 'start' | 'saved' | 'cancelled') => void;
-    /** Applique le calage affiché ; null si rien n'a été déplacé. Absent pour un dessin fixe. */
-    applyMine?: (() => Correction | null) | undefined;
+    /** Image de l'animation affichée, comptée à partir de 1. */
+    frame: () => number;
+    /** Début de la correction, correction gardée ou sans effet, puis fin : terminée ou abandonnée. */
+    onFixing: (state: 'start' | 'kept' | 'back' | 'done' | 'cancelled') => void;
+    /** Applique le calage affiché, à cette pose seule ou à tout son passage ; null si rien n'a été déplacé. Absent pour un dessin fixe. */
+    applyMine?: ((alone: boolean) => Promise<Correction | null>) | undefined;
     /** Le plan affiché n'a pas de dessin ; null s'il ne resterait rien à comparer. */
     applyNone: () => Promise<Correction | null>;
 }
@@ -37,11 +38,12 @@ const FAILED = 'That didn\'t go through. Please try again later.';
 const answered = new Set<string>();
 
 /** La recherche peut se tromper : le visiteur dit si le résultat est bon et, sinon, montre le bon dessin. */
-export function MatchOpinion({ pair, clips, question, manual = false, sides, moving, onChoose, bothBar, onStepBoth, changed, onChange, onFixing, applyMine, applyNone }: MatchOpinionProps) {
+export function MatchOpinion({ pair, clips, question, manual = false, sides, moving, onMove, bothBar, onStepBoth, changed, frame, onFixing, applyMine, applyNone }: MatchOpinionProps) {
     const [step, setStep] = useState<'ask' | 'manual' | 'fix' | 'end'>(() => (manual ? 'manual' : answered.has(pair) ? 'end' : 'ask'));
     const [message, setMessage] = useState(manual ? 'Lined them up yourself? Send it to me.' : '');
 
     const [busy, setBusy] = useState(false);
+    const [saved, setSaved] = useState(false);
     /** Le « No » envoyé avant de corriger, à reprendre si tout était calé. */
     const refusal = useRef<Promise<boolean> | null>(null);
 
@@ -53,6 +55,7 @@ export function MatchOpinion({ pair, clips, question, manual = false, sides, mov
     const finish = (text: string) => { setMessage(text); setStep('end'); };
     const fix = () => {
         setMessage('');
+        setSaved(false);
         setStep('fix');
         onFixing('start');
     };
@@ -66,42 +69,69 @@ export function MatchOpinion({ pair, clips, question, manual = false, sides, mov
         }
         finish(await sending ? 'Thanks, I\'ll take a look.' : FAILED);
     };
-    const match = async () => {
-        const mine = applyMine?.();
-        if (!mine && manual) return setMessage('Move one video first, then send.');
-        if (!manual) onFixing('saved');
-        if (!mine) return allGood();
-        await send(mine);
+    const sendMine = async () => {
+        const mine = await applyMine?.(false);
+        if (!mine) return setMessage('Move one video first, then send.');
+        finish('Fixed for you, thanks!');
+        if (!await rate(false, mine)) setMessage('Fixed for you, but it couldn\'t be sent. Please try again later.');
     };
-    /** Finalement, tout était calé : l'avis envoyé en ouvrant la correction est repris. */
-    const allGood = async () => {
-        finish('Thanks!');
+    /** Garde une correction et reste ouvert : il y a souvent plusieurs images à reprendre. */
+    const keep = async (make: () => Promise<Correction | null>, done: string, nothing: string) => {
+        setBusy(true);
+        const mine = await make().catch(() => null);
+        setBusy(false);
+        if (!mine) {
+            onFixing('back');
+            return setMessage(nothing);
+        }
+        refusal.current = null;
+        setSaved(true);
+        onFixing('kept');
+        setMessage(`${done} Fix another one, or you're done.`);
+        if (!await rate(false, mine)) setMessage(`${done} It couldn't be sent, so only you will see it.`);
+    };
+    const keepMine = (alone: boolean) => {
+        const number = frame();
+        void keep(async () => await applyMine?.(alone) ?? null, alone ? `Frame ${number} is fixed.` : `Frame ${number} and those around it are fixed.`, 'Both sides are back where they were: nothing to fix.');
+    };
+    const done = async () => {
+        onFixing('done');
+        finish(saved ? 'Fixed for you, thanks!' : 'Thanks!');
+        // Finalement, tout était calé : l'avis envoyé en ouvrant la correction est repris.
         const sent = refusal.current;
         refusal.current = null;
         if (!sent) return;
         await sent;
         if (!await rate(true)) setMessage(FAILED);
     };
-    const send = async (mine: Correction) => {
-        refusal.current = null;
-        finish('Fixed for you, thanks!');
-        if (!await rate(false, mine)) setMessage('Fixed for you, but it couldn\'t be sent. Please try again later.');
-    };
-    const none = async () => {
-        setBusy(true);
-        const mine = await applyNone().catch(() => null);
-        setBusy(false);
-        if (!mine) return setMessage('That would leave nothing to compare.');
-        onFixing('saved');
-        await send(mine);
-    };
     const cancel = () => {
         onFixing('cancelled');
-        finish('');
+        // Une correction déjà gardée le reste : seul le déplacement en cours est abandonné.
+        if (saved) setMessage('');
+        else finish('');
     };
 
-    const guide = changed ? 'Do they match now?' : moving === 'both' ? 'Go to where it\'s off, then move one side' : 'Move this side until both match';
-    if (step === 'fix') return <FixSync sides={{ left: { label: 'Animation', player: sides.left }, right: { label: 'Drawings', player: sides.right } }} moving={moving} onChoose={choice => { setMessage(''); onChoose(choice); }} bothBar={bothBar} onStepBoth={onStepBoth} changed={changed} busy={busy} onNone={() => void none()} message={message || guide} onMove={() => { setMessage(''); onChange(); }} onMatch={() => void match()} onCancel={cancel} />;
+    if (step === 'fix') {
+        const guide = changed ? 'When both images match, choose what to fix.' : 'Go to the frame that\'s off, then use the bar under one video to move it.';
+        return (
+            <FixSync
+                sides={sides}
+                moving={moving}
+                onMove={choice => { setMessage(''); onMove(choice); }}
+                bothBar={bothBar}
+                onStepBoth={onStepBoth}
+                changed={changed}
+                saved={saved}
+                busy={busy}
+                message={changed ? guide : message || guide}
+                onFrame={() => keepMine(true)}
+                onAround={() => keepMine(false)}
+                onNone={() => void keep(applyNone, 'This shot is no longer compared.', 'That would leave nothing to compare.')}
+                onDone={() => void done()}
+                onCancel={cancel}
+            />
+        );
+    }
     const again = applyMine && !manual;
     if (step === 'end' && !message && !again) return null;
     return (
@@ -113,7 +143,7 @@ export function MatchOpinion({ pair, clips, question, manual = false, sides, mov
                     <button type="button" onClick={() => void no()} className={small}>No</button>
                 </>
             )}
-            {step === 'manual' && <button type="button" onClick={() => void match()} className={small}>Send it</button>}
+            {step === 'manual' && <button type="button" onClick={() => void sendMine()} className={small}>Send it</button>}
             {step === 'end' && again && <button type="button" onClick={fix} className={small}>{message.startsWith('Fixed') ? 'Fix another part' : 'Fix the sync'}</button>}
         </div>
     );

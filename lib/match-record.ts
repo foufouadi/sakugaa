@@ -69,18 +69,22 @@ export function parseWrongFrame(value: unknown): WrongFrame | null {
 }
 
 /** Calage choisi à la main par un visiteur : moments en secondes, images comptées à partir de 1. */
-export interface SentFix { time: number; other: number; frame: number; drawing: number; /** Passage de l'animation signalé sans dessin. */ none?: { from: number; to: number } }
-export const MAX_FIXES = 30;
+export interface SentFix { time: number; other: number; frame: number; drawing: number; /** Passage de l'animation signalé sans dessin. */ none?: { from: number; to: number }; /** Pose corrigée seule, sans le reste du passage. */ pose?: { from: number; to: number } }
+export const MAX_FIXES = 100;
+/** Passage de l'animation ; undefined s'il n'y en a pas, null s'il n'est pas valable. */
+function parsePart(value: unknown): { from: number; to: number } | null | undefined {
+    if (value === undefined) return undefined;
+    const { from, to } = object(value) ?? {};
+    return within(from, 0, MAX_SECONDS) && within(to, from, MAX_SECONDS) ? { from: tidy(from), to: tidy(to) } : null;
+}
 export function parseFixes(value: unknown): SentFix[] | null {
     if (!Array.isArray(value) || !value.length || value.length > MAX_FIXES) return null;
     const fixes = value.map(item => {
         const image = parseWrongFrame(item);
         const other = object(item)?.other;
-        const none = object(object(item)?.none);
-        const { from, to } = none ?? {};
         if (!image || !within(other, 0, MAX_SECONDS)) return null;
-        if (!none) return { ...image, other: tidy(other) };
-        return within(from, 0, MAX_SECONDS) && within(to, from, MAX_SECONDS) ? { ...image, other: tidy(other), none: { from: tidy(from), to: tidy(to) } } : null;
+        const [none, pose] = [parsePart(object(item)?.none), parsePart(object(item)?.pose)];
+        return none === null || pose === null ? null : { ...image, other: tidy(other), ...(none && { none }), ...(pose && { pose }) };
     });
     return fixes.every(Boolean) ? fixes as SentFix[] : null;
 }

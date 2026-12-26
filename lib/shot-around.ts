@@ -96,3 +96,40 @@ export async function shotAround(film: FrameReader, order: number): Promise<{ fr
         }
     }
 }
+
+/** Images voisines regardées pour une pose tenue, et ressemblance au-dessus de laquelle c'est la même image. */
+const POSE_REACH = 6;
+const SAME_IMAGE = 0.985;
+
+function outline(context: CanvasRenderingContext2D, image: ImageBitmap): Float32Array {
+    context.drawImage(image, 0, 0, WIDTH, HEIGHT);
+    const { data } = context.getImageData(0, 0, WIDTH, HEIGHT);
+    const values = new Float32Array(WIDTH * HEIGHT * 3);
+    for (let i = 0; i < WIDTH * HEIGHT; i++) for (let c = 0; c < 3; c++) values[i * 3 + c] = data[i * 4 + c]!;
+    const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+    const length = Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0)) || 1;
+    return values.map(value => (value - mean) / length);
+}
+
+/** Une même pose reste souvent 2 ou 3 images de suite : la corriger vaut pour toutes. */
+export async function poseAround(film: FrameReader, order: number): Promise<{ from: number; to: number }> {
+    let [first, last] = [order, order];
+    const context = Object.assign(document.createElement('canvas'), { width: WIDTH, height: HEIGHT }).getContext('2d', { willReadFrequently: true });
+    const deadline = Date.now() + GIVE_UP_MS;
+    const look = async (at: number) => {
+        while (!film.get(at)) {
+            if (Date.now() > deadline) return null;
+            if (!film.wants(at)) film.want([at, order]);
+            await pause();
+        }
+        return outline(context!, film.get(at)!);
+    };
+    const here = context && await look(order);
+    const same = async (at: number) => {
+        const other = at >= 0 && at < film.count ? await look(at) : null;
+        return Boolean(here && other && here.reduce((sum, value, i) => sum + value * other[i]!, 0) >= SAME_IMAGE);
+    };
+    while (order - first < POSE_REACH && await same(first - 1)) first--;
+    while (last - order < POSE_REACH && await same(last + 1)) last++;
+    return { from: film.start(first), to: last + 1 < film.count ? film.start(last + 1) : film.duration };
+}
