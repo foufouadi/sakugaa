@@ -196,8 +196,8 @@ export function ClipVersions({ versions, currentId }: { versions: ClipVersion[];
                 className="fixed inset-0 m-0 w-full h-full max-w-none max-h-none overflow-y-auto bg-black/75 backdrop-blur-md text-foreground p-4 sm:p-6 lg:p-8"
             >
                 {comparing && (
-                    <div className="max-w-[2100px] min-h-full mx-auto flex flex-col">
-                        <div className="flex items-center justify-between gap-3 mb-6">
+                    <div className="compare-body max-w-[2100px] min-h-full mx-auto flex flex-col">
+                        <div className="compare-title flex items-center justify-between gap-3 mb-6">
                             <p className="min-w-0 text-lg sm:text-xl font-bold truncate">{current.title}</p>
                             <button type="button" onClick={() => dialogRef.current?.close()} aria-label="Close" className={`${pill} w-10`}>
                                 <X size={18} aria-hidden="true" />

@@ -119,6 +119,32 @@ button, a {
     background: var(--color-foreground);
 }
 
+/* Outil de calage : tout tient sans défiler, et les images prennent la place qu'il leur laisse. */
+dialog:has(.fix-stage) .compare-body { height: 100%; }
+.fix-stage {
+    container-type: size;
+    display: grid;
+    place-content: center;
+    gap: 0.5rem;
+    flex: 1;
+    min-height: 6rem;
+}
+.fix-stage > * { width: min(100cqw, (50cqh - 0.25rem) * 16 / 9); }
+@media (orientation: landscape), (width >= 64rem) {
+    .fix-stage { grid-template-columns: auto auto; }
+    .fix-stage > * { width: min(50cqw - 0.25rem, (100cqh - var(--fix-title, 0rem)) * 16 / 9); }
+}
+.fix-stage.fix-stacked { grid-template-columns: auto; }
+.fix-stage.fix-stacked > * { width: min(100cqw, 100cqh * 16 / 9); }
+@media (width >= 64rem) {
+    /* Chaque image a son titre au-dessus d'elle. */
+    .fix-stage { --fix-title: 2rem; }
+}
+@media (width < 64rem) {
+    dialog:has(.fix-stage) { padding: 0.75rem; }
+    dialog:has(.fix-stage) .compare-title { display: none; }
+}
+
 /* Passage répété : deux poignées posées sur la barre de temps. */
 .loop-region {
     position: absolute;

@@ -163,10 +163,10 @@ const SAMPLED = 3;
 
 /**
  * Calage corrigé par la dernière de ces images montrées par le visiteur (« marks », dans l'ordre où il les a montrées). Un plan
- * qu'il a déjà touché, ailleurs, ne bouge plus tout seul. « onResult » donne le résultat dès que le passage de l'image est prêt,
- * puis après chaque autre ; « more » : d'autres plans que le sien ont bougé.
+ * qu'il a déjà touché, ailleurs, ne bouge plus tout seul. « onStep » donne la part déjà calculée et, dès qu'un passage change,
+ * le nouveau calage ; « more » : d'autres plans que le sien ont bougé.
  */
-export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[], onResult: (pieces: Piece[], more: boolean) => void): Promise<void> {
+export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[], onStep: (share: number, change?: { pieces: Piece[]; more: boolean }) => void): Promise<void> {
     const { a, b } = scene;
     const { image: shown, drawing } = marks.at(-1)!;
     const shot = shotOf(scene, shown);
@@ -187,19 +187,37 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
 
     const { lines, route } = await linesThrough(scene, chosen, [framing, wholeFraming]);
     let more = false;
+    let [step, steps] = [1, 1];
     const now = [...before];
     const put = ([first, last]: Shot, drawings: number[]) => {
         if (drawings.every((other, index) => other === now[first + index])) return;
         now.splice(first, drawings.length, ...drawings);
         pieces = replacePart(pieces, { from: a.starts[first]!, to: a.starts[last + 1]! }, piecesOf([...Array.from({ length: first }, () => -1), ...drawings], a.starts, b.starts));
         more ||= first < shot[0] || last > shot[1];
-        onResult(pieces, more);
+        onStep(step / steps, { pieces, more });
     };
 
     // Le passage de l'image montrée, en s'éloignant d'elle ; chaque morceau reprend l'écart de son voisin.
     const own = drawing === null ? null : lines.find(({ first, last }) => within([first, last], shown)) ?? { first: shot[0], last: shot[1], sure: shot, offset: middleOf(b, drawing) - middleOf(a, shown) };
+    const passages = passagesOf(scene, before);
+    const beside = [shown - 1, shown + 1].filter(image => image >= 0 && image < all.length);
+    const inside = beside.filter(image => within(shot, image));
+    const wrong = new Set((inside.length ? inside : beside).map(image => passages[image]!));
+    const lineOf = (image: number) => lines.findIndex(({ first, last }) => within([first, last], image));
+    const touched = (image: number) => (own && within([own.first, own.last], image)) || points.some(point => point.image !== shown && within(shotOf(scene, image), point.image));
+    const others: { part: Shot; key: string }[] = [];
+    for (const image of all) {
+        if (touched(image)) continue;
+        const key = `${lineOf(image)} ${passages[image]} ${within(shot, image)}`;
+        const last = others.at(-1);
+        if (last && last.key === key && last.part[1] === image - 1) last.part[1] = image;
+        else others.push({ part: [image, image], key });
+    }
+    const parts = own ? partsOf(scene, own) : [];
+    steps += parts.length + others.filter(({ part }) => lineOf(part[0]) >= 0).length;
+    onStep(step / steps);
+
     if (own) {
-        const parts = partsOf(scene, own);
         const middle = parts.findIndex(part => within(part, shown));
         const done: { part: Shot; found: Followed }[] = [];
         const offsetAt = (image: number) => (image < own.first || image > own.last || now[image]! < 0 ? undefined : middleOf(b, now[image]!) - middleOf(a, image));
@@ -212,6 +230,7 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
                 if (offset !== undefined && (key === side || Math.abs(offset - own.offset) <= CLOSE * FRAME)) known[key] = offset;
             }
             const found = await followIn(scene, part, { ...own, offset: (side && known[side]) ?? own.offset }, points, known);
+            step++;
             done.push({ part, found });
             put(part, drawingsOf(found, isLively(done.map(item => item.found))));
         };
@@ -224,24 +243,10 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
         for (const { part, found } of done) put(part, drawingsOf(found, lively));
     }
 
-    // Ailleurs : ce qui avait la même erreur suit, ce qui va nettement mieux aussi, et le reste ne bouge pas.
-    const passages = passagesOf(scene, before);
-    const beside = [shown - 1, shown + 1].filter(image => image >= 0 && image < all.length);
-    const inside = beside.filter(image => within(shot, image));
-    const wrong = new Set((inside.length ? inside : beside).map(image => passages[image]!));
     const used = new Set(own ? now.slice(own.first, own.last + 1) : []);
-    const lineOf = (image: number) => lines.findIndex(({ first, last }) => within([first, last], image));
-    const touched = (image: number) => (own && within([own.first, own.last], image)) || points.some(point => point.image !== shown && within(shotOf(scene, image), point.image));
-    const parts: { part: Shot; key: string }[] = [];
-    for (const image of all) {
-        if (touched(image)) continue;
-        const key = `${lineOf(image)} ${passages[image]} ${within(shot, image)}`;
-        const last = parts.at(-1);
-        if (last && last.key === key && last.part[1] === image - 1) last.part[1] = image;
-        else parts.push({ part: [image, image], key });
-    }
     const far = ([first, last]: Shot) => Math.max(first - shown, shown - last);
-    for (const { part } of parts.sort((x, y) => far(x.part) - far(y.part))) {
+    // Ailleurs : ce qui avait la même erreur suit, ce qui va nettement mieux aussi, et le reste ne bouge pas.
+    for (const { part } of others.sort((x, y) => far(x.part) - far(y.part))) {
         const images = all.slice(part[0], part[1] + 1);
         const line = lines[lineOf(part[0])];
         const same = wrong.has(passages[part[0]]!) || within(shot, part[0]);
@@ -251,6 +256,7 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
             if (old.length && (same || old.every(image => used.has(before[image]!)))) put(part, images.map(() => -1));
             continue;
         }
+        onStep(step++ / steps);
         const target = (image: number) => imageAt(b, middleOf(a, image) + line.offset);
         const gaps = old.map(image => Math.abs(before[image]! - target(image))).sort((x, y) => x - y);
         if (old.length > images.length / 2 && gaps[gaps.length >> 1]! <= (same ? CLOSE : REACH)) continue;

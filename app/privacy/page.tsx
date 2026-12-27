@@ -45,6 +45,11 @@ export default function PrivacyPage() {
                     once when you tell me whether it is right, the site keeps a temporary code based on your connection. These codes
                     are deleted after 30 days at most, and I can&apos;t tell who you are from them.
                 </p>
+                <p>
+                    If you fix it yourself, nothing is sent until you press the button. Your version is then shown to the next
+                    people who open that comparison, without your name, and it stays for everyone once one of them says it is
+                    right.
+                </p>
             </LegalSection>
 
             <LegalSection title="Cookies">

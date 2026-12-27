@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { parseRecord, recordOf, type Correction, type MatchRecord, type Rates } from "@/lib/match-record";
 import { linkedFix, rateMatch, readFix, saveFix, withdrawFix, type StoredMatch } from "@/lib/match-store";
 import type { Piece } from "@/lib/pieces";
-import { SyncFix, type Fixed, type FixState, type ReadScene } from "@/lib/sync-fix";
+import { isPending, SyncFix, type Fixed, type FixState, type ReadScene } from "@/lib/sync-fix";
 
 /**
  * D'où vient le calage affiché. « found » : trouvé par l'analyse. « trial » : corrigé par un autre visiteur, à confirmer.
@@ -45,10 +45,8 @@ export function useMatchFix({ pair, clips, found, fps, read }: MatchFixOptions) 
     const mine = adopted ? null : correction;
     useEffect(() => { if (adopted) saveFix(pair, null); }, [adopted, pair]);
 
-    /** L'outil reste là après « Done » : on peut reprendre, ou revenir en arrière. */
+    /** L'outil reste là après un envoi : on peut reprendre, ou revenir en arrière. */
     const toolRef = useRef<SyncFix | null>(null);
-    /** Dernier calage gardé et envoyé. */
-    const saved = useRef<Fixed | null>(null);
     const [fix, setFix] = useState<{ pair: string; state: FixState } | null>(null);
     const [fixingPair, setFixingPair] = useState<string | null>(null);
     const [answer, setAnswer] = useState<({ pair: string } & Said) | null>(null);
@@ -78,8 +76,6 @@ export function useMatchFix({ pair, clips, found, fps, read }: MatchFixOptions) 
         return correction ? withdrawFix(pair, clips) : Promise.resolve(true);
     };
     const keepFixed = (fixed: Fixed) => {
-        if (fixed === saved.current) return;
-        saved.current = fixed;
         const record = fixed.fixes.length > 0 && parseRecord(recordOf(fixed.pieces, fps));
         const next = record ? { fixes: fixed.fixes, result: record } : null;
         if (next) say('fix', keep(next));
@@ -91,7 +87,6 @@ export function useMatchFix({ pair, clips, found, fps, read }: MatchFixOptions) 
         if (toolRef.current || !found || 'still' in found.result) return;
         const start: Fixed = { fixes: mine?.fixes ?? [], pieces };
         const before = !mine && found.trial ? { fixes: [], pieces: piecesOf(found.trial.before) } : null;
-        saved.current = start;
         toolRef.current = new SyncFix(read, start, before, next => {
             liveRef.current = next.fixed.pieces;
             // Tant qu'il cherche le bon dessin, « liveRef » suffit : inutile de tout redessiner à chaque image.
@@ -99,33 +94,32 @@ export function useMatchFix({ pair, clips, found, fps, read }: MatchFixOptions) 
         });
         setFix({ pair, state: toolRef.current.state });
     };
-    /** Ferme l'outil tout de suite ; la correction part dès que le calcul en cours est fini. */
-    const finish = () => {
-        setFixingPair(null);
+    /** Envoie le résultat que le visiteur vient de revoir ; c'est le seul endroit d'où part une correction. */
+    const send = () => {
         const current = toolRef.current;
-        void current?.settled().then(fixed => { if (fixed && toolRef.current === current) keepFixed(fixed); });
+        if (current && isPending(current.state)) return;
+        setFixingPair(null);
+        if (!current?.state.unsent) return;
+        current.sent();
+        keepFixed(current.state.fixed);
     };
-    const remove = () => {
+    const drop = useCallback(() => {
         toolRef.current?.close();
         toolRef.current = null;
         setFix(null);
+    }, []);
+    /** Ferme l'outil sans rien envoyer : le calage redevient celui d'avant. */
+    const cancel = () => {
+        setFixingPair(null);
+        drop();
+    };
+    const remove = () => {
+        drop();
         setAnswer(null);
         void keep(null);
     };
-
-    // Fenêtre fermée ou autre version choisie sans « Done » : ce qui est corrigé part quand même.
-    const leave = useRef(() => {});
-    useEffect(() => {
-        leave.current = () => {
-            const current = toolRef.current;
-            if (!current) return;
-            toolRef.current = null;
-            current.close();
-            setFix(null);
-            keepFixed(current.complete);
-        };
-    });
-    useEffect(() => () => leave.current(), [pair]);
+    // Fenêtre fermée, ou autre version choisie : rien ne part non plus.
+    useEffect(() => drop, [pair, drop]);
 
     return {
         pieces, liveRef, status, reviewing, toolRef,
@@ -135,7 +129,7 @@ export function useMatchFix({ pair, clips, found, fps, read }: MatchFixOptions) 
         state,
         said: answer?.pair === pair ? answer : null,
         rate: (good: boolean) => say(good ? 'yes' : 'no', rateMatch(pair, clips, good, found?.trial && { trial: found.trial.id })),
-        open, finish, remove,
+        open, send, cancel, remove,
         /** L'image choisie pour un dessin fixe. */
         keepStill: (next: Correction) => {
             setFixingPair(null);

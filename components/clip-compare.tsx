@@ -107,7 +107,7 @@ function ready(video: HTMLVideoElement): Promise<void> {
 function Side({ title, versions, selected, playable, onSelect, playerRef, searching, src, film, startTime, fps, stacked, bare, clip, fit, note, fixing, isEmpty, together, onMove }: SideProps) {
     return (
         <section className={`min-w-0 ${stacked ? '[grid-area:1/1]' : ''}`} style={clip ? { clipPath: clip, zIndex: 1 } : undefined}>
-            <h3 className={stacked ? 'sr-only' : 'flex items-baseline gap-2 mb-2 font-bold text-foreground'}>
+            <h3 className={stacked ? 'sr-only' : `flex items-baseline gap-2 mb-2 font-bold text-foreground ${bare && fixing ? 'max-lg:sr-only' : ''}`}>
                 <span className="shrink-0">{title}</span>
                 <span className="min-w-0 text-sm font-normal text-muted-foreground truncate">{caption(selected) !== title && caption(selected)}</span>
                 {bare && playable && !searching && <FrameCount player={playerRef} film={film} fps={fps} isEmpty={isEmpty} />}
@@ -667,6 +667,18 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
         void play();
     };
 
+    // Une seconde de lecture du résultat complet : il a été vu, on peut l'envoyer.
+    const watching = fixing && playing && state !== null && state.unsent && !state.seen && !isPending(state);
+    useEffect(() => {
+        if (!watching) return;
+        let quarters = 0;
+        const timer = setInterval(() => {
+            // Les images qui se préparent encore ne comptent pas.
+            if (loopRequest.current && ++quarters === 4) toolRef.current?.watched();
+        }, 250);
+        return () => clearInterval(timer);
+    }, [watching, toolRef]);
+
     // Le calage a changé, ou la correction est finie : le dessin affiché suit, et on revient dans le passage à comparer.
     const shownPieces = useRef(pieces);
     useEffect(() => {
@@ -800,7 +812,7 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
     const sides = { searching, stacked, bare, fixing, together, fit, onMove: cancelStart };
 
     return (
-        <div ref={rootRef} className="flex-1 flex flex-col">
+        <div ref={rootRef} className="flex-1 min-h-0 flex flex-col">
             <div className={`self-center flex flex-wrap items-center justify-center gap-x-5 gap-y-3 mb-6 ${fixing && linked ? 'hidden' : ''}`}>
             <div role="group" aria-label="View" className="flex p-1 rounded-full bg-surface-muted border border-border">
                 {views.map(({ label, icon: Icon, value }) => (
@@ -831,7 +843,9 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
                 />
             )}
             </div>
-            <div ref={stageRef} className={stacked ? `grid grid-cols-1 w-full max-w-[min(100%,124vh)] mx-auto mt-auto ${searching ? 'mb-auto' : ''}` : `grid grid-cols-1 lg:grid-cols-2 ${bare ? 'gap-3' : 'gap-6'} ${fixing && linked ? 'w-full mx-auto max-w-[max(15rem,calc((100dvh-22rem)*8/9))] lg:max-w-[max(32rem,calc((100dvh-24rem)*32/9))]' : ''} my-auto`}>
+            <div ref={stageRef} className={fixing && linked ? `fix-stage ${stacked ? 'fix-stacked' : ''}`
+                : stacked ? `grid grid-cols-1 w-full max-w-[min(100%,124vh)] mx-auto mt-auto ${searching ? 'mb-auto' : ''}`
+                    : `grid grid-cols-1 lg:grid-cols-2 ${bare ? 'gap-3' : 'gap-6'} my-auto`}>
                 <Side {...sides} title={left.title} versions={left.versions} selected={leftClip} playable={isPlayable(leftClip)} onSelect={pick(setLeftClip)} playerRef={leftRef} src={leftSrc} film={filmA ?? undefined} fps={fps?.[0]} startTime={openA} clip={stacked && leftOnTop ? LEFT_OF_CUT : undefined} />
                 <Side {...sides} title={right.title} versions={right.versions} selected={rightClip} playable={isPlayable(rightClip)} onSelect={pick(setRightClip)} playerRef={rightRef} src={rightSrc} film={filmB ?? undefined} fps={fps?.[1]} startTime={openB} clip={stacked && !leftOnTop ? RIGHT_OF_CUT : undefined} isEmpty={isEmpty} note={pieces && <NoMatchNote left={leftRef} placeAt={placeAt} silent={stacked} gray={gray} />} />
                 {stacked && !searching && (
@@ -861,7 +875,7 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
                 </div>
             )}
 
-            <div ref={areaRef} tabIndex={-1} className={`${fixing && linked ? 'mt-3' : 'sticky bottom-0 z-10 mt-6'} flex flex-col items-center gap-2 !outline-none`}>
+            <div ref={areaRef} tabIndex={-1} className={`${fixing && linked ? 'mt-2 lg:mt-3' : 'sticky bottom-0 z-10 mt-6'} flex flex-col items-center gap-2 !outline-none`}>
                 {!linked && !searching && (
                     <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
                         <p role="status" className="px-3 py-1 rounded-full bg-black/70 text-sm text-center text-muted-foreground">
@@ -922,6 +936,7 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
                         playing={playing}
                         onPlay={togglePlay}
                         bothBar={timeline}
+                        counts={[<FrameCount key="both" player={leftRef} film={filmA ?? undefined} fps={fps?.[0]} />, <FrameCount key="drawings" player={rightRef} film={filmB ?? undefined} fps={fps?.[1]} isEmpty={isEmpty} />]}
                         onStepBoth={step}
                         player={rightRef}
                         frames={() => framesOf(1)}
@@ -929,16 +944,17 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
                         onStepDrawings={stepDrawing}
                         onNone={() => choose(null)}
                         onUndo={undo}
-                        onDone={match.finish}
+                        onCancel={match.cancel}
+                        onSend={match.send}
                     />
                 ) : fixing ? (
                     <div role="status" className={line}>
                         Go to the right frame, then keep it.
                         <button type="button" onClick={() => void keepFrame()} className={small}>Keep this frame</button>
-                        <button type="button" onClick={match.finish} className={small}>Cancel</button>
+                        <button type="button" onClick={match.cancel} className={small}>Cancel</button>
                     </div>
                 ) : searching ? null : status ? (
-                    <MatchQuestion status={status} said={said} busy={state !== null && isPending(state)} still={withStill} onRate={match.rate} onFix={openTool} onRemove={match.remove} />
+                    <MatchQuestion status={status} said={said} still={withStill} onRate={match.rate} onFix={openTool} onRemove={match.remove} />
                 ) : linked && !pieces && !match.reviewing && <p role="status" className={line}>No sure match. Line up both sides by hand.</p>}
             </div>
         </div>

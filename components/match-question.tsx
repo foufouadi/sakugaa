@@ -3,8 +3,6 @@ import type { MatchStatus, Said } from "@/components/use-match-fix";
 interface MatchQuestionProps {
     status: MatchStatus;
     said: Said | null;
-    /** Le reste du plan corrigé n'est pas encore prêt. */
-    busy: boolean;
     /** Une vidéo et un dessin fixe : on cherche une image, pas un calage. */
     still: boolean;
     onRate: (good: boolean) => void;
@@ -17,7 +15,7 @@ export const small = "btn-smooth rounded-full border border-white/15 bg-surface-
 export const line = "flex flex-wrap items-center justify-center gap-2 px-3 py-1 rounded-2xl bg-black/70 text-sm text-center text-muted-foreground";
 
 /** Le calage peut être faux : le visiteur dit s'il est bon et, sinon, le corrige. */
-export function MatchQuestion({ status, said, busy, still, onRate, onFix, onRemove }: MatchQuestionProps) {
+export function MatchQuestion({ status, said, still, onRate, onFix, onRemove }: MatchQuestionProps) {
     const asking = !said && (status === 'found' || status === 'trial');
     const text = {
         found: still ? 'Is this the right frame?' : 'Do both sides line up?',
@@ -33,7 +31,7 @@ export function MatchQuestion({ status, said, busy, still, onRate, onFix, onRemo
     }[said.what];
     return (
         <div role="status" className={line}>
-            {busy ? 'Lining up the rest of the shot…' : answer ?? text}
+            {answer ?? text}
             {asking ? (
                 <>
                     <button type="button" onClick={() => onRate(true)} className={small}>Yes</button>

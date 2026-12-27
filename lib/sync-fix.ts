@@ -49,8 +49,8 @@ export interface Fixed { fixes: SentFix[]; pieces: Piece[] | null }
 
 /**
  * « choosing » : il cherche encore le bon dessin. « reading » : les vidéos ne sont pas encore lues en entier. « working » : le
- * reste du plan arrive. « done » : il est là. « around » : sans les images, tout le passage a bougé. « empty » : refusé, il ne
- * resterait rien à comparer.
+ * reste du clip arrive, plan par plan. « done » : tout est là. « around » : sans les images, tout le passage a bougé. « empty » :
+ * refusé, il ne resterait rien à comparer.
  */
 export type FixStep = 'start' | 'choosing' | 'reading' | 'working' | 'done' | 'around' | 'undone' | 'empty';
 export interface FixState {
@@ -58,11 +58,15 @@ export interface FixState {
     step: FixStep;
     /** Le dernier choix a aussi corrigé d'autres plans. */
     more: boolean;
-    /** Part des vidéos déjà lue. */
-    read: number;
+    /** Part déjà lue des vidéos (« reading »), ou déjà calculée (« working »). */
+    share: number;
     canUndo: boolean;
+    /** Ce calage n'est pas encore envoyé. */
+    unsent: boolean;
+    /** Le visiteur l'a revu en lecture. */
+    seen: boolean;
 }
-/** Le reste du plan n'est pas encore là. */
+/** Le résultat complet n'est pas encore là. */
 export const isPending = ({ step }: FixState) => step === 'choosing' || step === 'reading' || step === 'working';
 
 /** Après le dernier geste, avant de chercher le reste du plan. */
@@ -78,8 +82,8 @@ interface Span { from: number; to: number }
 
 export class SyncFix {
     state: FixState;
-    /** Dernier calage complet : celui à garder si la fenêtre se ferme pendant un calcul. */
-    complete: Fixed;
+    #sent: Fixed;
+    #seen = new WeakSet<Fixed>();
     /** Avant chaque choix. */
     #earlier: Fixed[];
     /** Image du dernier choix, numérotée à partir de 1. */
@@ -89,20 +93,20 @@ export class SyncFix {
     /** undefined tant que les vidéos ne sont pas lues. */
     #scene: Drawn | null | undefined;
     #reading: Promise<Drawn | null>;
+    #read = 0;
     #life = new AbortController();
     #work = new AbortController();
     #timer: ReturnType<typeof setTimeout> | undefined;
-    #running: Promise<void> = Promise.resolve();
 
     /** « before » : calage d'avant la correction d'un autre visiteur, à portée de « Undo ». */
     constructor(read: ReadScene, start: Fixed, before: Fixed | null, private onChange: (state: FixState) => void) {
         this.#earlier = before ? [before] : [];
-        this.complete = start;
-        this.state = { fixed: start, step: 'start', more: false, read: 0, canUndo: this.#earlier.length > 0 };
+        this.#sent = start;
+        this.state = { fixed: start, step: 'start', more: false, share: 0, canUndo: this.#earlier.length > 0, unsent: false, seen: false };
         this.#reading = read(this.#life.signal, share => {
-            if (share < this.state.read + READ_STEP) return;
-            this.state = { ...this.state, read: share };
-            if (this.state.step === 'reading') this.onChange(this.state);
+            if (share < this.#read + READ_STEP) return;
+            this.#read = share;
+            if (this.state.step === 'reading') this.#tell('reading', { share });
         }).catch(() => null).then(scene => (this.#scene = scene));
     }
 
@@ -118,12 +122,12 @@ export class SyncFix {
         this.#refuse = () => {
             this.#earlier.length = count;
             this.#frame = frame;
-            this.#tell('empty', fixed);
+            this.#tell('empty', { fixed });
         };
         if (!again) this.#earlier.push(before);
         this.#frame = fix.frame;
         const fixes = [...before.fixes.filter(({ frame }) => frame !== fix.frame), none ? { ...fix, none: image } : fix].slice(-MAX_FIXES);
-        this.#tell('choosing', { fixes, pieces });
+        this.#tell('choosing', { fixed: { fixes, pieces } });
         this.#timer = setTimeout(() => this.hurry(), none ? 0 : SETTLE_MS);
     }
 
@@ -132,14 +136,20 @@ export class SyncFix {
         if (this.#timer === undefined) return;
         clearTimeout(this.#timer);
         this.#timer = undefined;
-        this.#running = this.#follow(this.state.fixed, this.#earlier.at(-1)!);
+        void this.#follow(this.state.fixed, this.#earlier.at(-1)!);
     }
 
-    /** Ce qu'il faut garder, une fois les calculs finis ; null si un autre choix a été fait entre-temps. */
-    async settled(): Promise<Fixed | null> {
-        this.hurry();
-        await this.#running;
-        return isPending(this.state) ? null : this.state.fixed;
+    /** Le visiteur vient de revoir ce résultat ; rien ne part avant. */
+    watched() {
+        if (isPending(this.state)) return;
+        this.#seen.add(this.state.fixed);
+        this.#tell(this.state.step, this.state);
+    }
+
+    /** Ce résultat vient de partir : l'outil est prêt pour une autre image. */
+    sent() {
+        this.#sent = this.state.fixed;
+        this.#tell('start');
     }
 
     undo() {
@@ -147,7 +157,7 @@ export class SyncFix {
         if (!before) return;
         this.#stop();
         this.#frame = 0;
-        this.#tell('undone', before);
+        this.#tell('undone', { fixed: before });
     }
 
     /** Début du plan corrigé en dernier, pour le revoir en entier ; null si on ne connaît pas les plans. */
@@ -169,9 +179,8 @@ export class SyncFix {
         this.#work = new AbortController();
     }
 
-    #tell(step: FixStep, fixed = this.state.fixed, more = false) {
-        this.state = { fixed, step, more, read: this.state.read, canUndo: this.#earlier.length > 0 };
-        if (!isPending(this.state)) this.complete = fixed;
+    #tell(step: FixStep, { fixed = this.state.fixed, more = false, share = 0 }: Partial<Pick<FixState, 'fixed' | 'more' | 'share'>> = {}) {
+        this.state = { fixed, step, more, share, canUndo: this.#earlier.length > 0, unsent: fixed !== this.#sent, seen: this.#seen.has(fixed) };
         this.onChange(this.state);
     }
 
@@ -179,7 +188,7 @@ export class SyncFix {
     async #follow(chosen: Fixed, before: Fixed): Promise<void> {
         const { signal } = this.#work;
         const { fixes } = chosen;
-        if (this.#scene === undefined) this.#tell('reading');
+        if (this.#scene === undefined) this.#tell('reading', { share: this.#read });
         const scene = await this.#reading;
         if (signal.aborted) return;
         if (!scene) return this.#moveAround(chosen, before);
@@ -187,13 +196,16 @@ export class SyncFix {
         const pool = createPool(signal);
         try {
             const marks = fixes.map(({ frame, drawing, none }) => ({ image: frame - 1, drawing: none ? null : drawing - 1 }));
-            await realign({ ...scene, run: runWith(pool) }, before.pieces && chosen.pieces, marks, (pieces, more) => {
+            let [fixed, more] = [chosen, false];
+            await realign({ ...scene, run: runWith(pool) }, before.pieces && chosen.pieces, marks, (share, change) => {
                 if (signal.aborted) return;
-                if (pieces.length) this.#tell('done', { fixes, pieces }, more);
-                else this.#refuse();
+                if (change) [fixed, more] = [{ fixes, pieces: change.pieces }, change.more];
+                // Chaque plan se montre dès qu'il est prêt ; un calage vide un instant n'est pas encore un refus.
+                this.#tell('working', { share, more, ...(fixed.pieces?.length && { fixed }) });
             });
-            // Il n'y avait rien d'autre à changer.
-            if (!signal.aborted && this.state.step === 'working') this.#tell('done');
+            if (signal.aborted) return;
+            if (fixed.pieces?.length) this.#tell('done', { fixed, more });
+            else this.#refuse();
         } catch (error) {
             if (signal.aborted) return;
             console.error('Calage', error);
@@ -210,7 +222,7 @@ export class SyncFix {
         const stays = ({ time, other, none }: SentFix) => !none && before.pieces && Math.abs(placeFor(before.pieces, time).time - other) < SAME_MOMENT;
         const pieces = last.none && before.pieces ? replacePart(before.pieces, pieceAt(before.pieces, last.time), [])
             : applyFixes(before.pieces, fixes.filter(fix => fix === last || stays(fix)));
-        if (pieces?.length) this.#tell('around', { fixes, pieces });
+        if (pieces?.length) this.#tell('around', { fixed: { fixes, pieces } });
         else this.#refuse();
     }
 }

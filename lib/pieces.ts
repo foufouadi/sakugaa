@@ -124,8 +124,11 @@ export function commonRange(pieces: Piece[], duration: number, otherDuration: nu
 
 /** Pareil que « placeFor », mais n'importe où dans la première vidéo : avant le premier dessin et après le dernier, il n'y a rien à montrer. */
 export function placeAnywhere(pieces: Piece[], time: number, otherDuration: number): Place {
+    // Un dessin choisi au-delà de la fin du reste se voit quand même.
+    const [piece, place] = [pieceAt(pieces, time), placeFor(pieces, time)];
+    if (time >= piece.from && time < piece.to && place.time >= 0 && place.time < otherDuration) return place;
     const { from, to } = commonRange(pieces, Infinity, otherDuration);
-    if (time >= from && time < to) return placeFor(pieces, time);
+    if (time >= from && time < to) return place;
     const nearest = placeFor(pieces, time < from ? from : Math.max(from, to - HALF_FRAME)).time;
     return { time: nearest, offset: nearest - time, rate: 0, held: true, gap: time < from ? from - time : Infinity };
 }

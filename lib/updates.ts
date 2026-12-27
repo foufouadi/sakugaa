@@ -14,8 +14,13 @@ export const UPDATES: { date: string; items: Update[] }[] = [
         date: '2026-12-27',
         items: [
             {
+                title: 'Fix a comparison yourself',
+                text: 'Drawings that don\'t match the animation? Hit No under the videos, stop on a frame that\'s off and find its drawing: the rest of the clip follows. Check the result, then send it. The next person gets your fix, and if they say it\'s right, everyone keeps it.',
+                link: { href: '/clips/220741?compare=1', label: 'Open a comparison' },
+            },
+            {
                 title: 'Comparisons open faster',
-                text: 'The first time someone compares a clip with its drawings, the site has to work out how they line up. That result is now kept for everyone, so the next person only waits a second or two. If the drawings look off, hit No under the videos and I\'ll check it.',
+                text: 'The first time someone compares a clip with its drawings, the site has to work out how they line up. That result is now kept for everyone, so the next person only waits a second or two.',
                 link: { href: '/clips/220741?compare=1', label: 'Open a comparison' },
             },
         ],
