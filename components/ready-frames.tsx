@@ -3,7 +3,7 @@ import { PrepareFrames } from "@/components/prepare-frames";
 import type { ClipCardData } from "@/app/type/sakugabooru";
 
 /** Nombre de cartes visibles à l'ouverture sur un grand écran. */
-export const VISIBLE_CARDS = 9;
+const VISIBLE_CARDS = 9;
 
 /** À placer avant une liste de cartes : prépare leurs images, et attend les miniatures quand on change de page. */
 export function ReadyFrames({ clips }: { clips: (Pick<ClipCardData, 'frame' | 'poster'> | null)[] }) {

@@ -80,7 +80,7 @@ export default async function SakugaPage() {
                 <section className="pb-20 lg:pb-28">
                     <div className={CONTAINER}>
                         <Link href={`/clips/${hero.id}`} prefetch={false} className="group relative block mx-auto max-w-6xl aspect-video overflow-hidden rounded-3xl border border-border bg-card transition-colors hover:border-white/30">
-                            <ClipImage frame={hero.frame} poster={hero.poster} alt={clipLabel(hero)} priority />
+                            <ClipImage frame={hero.frame} poster={hero.poster} alt={clipLabel(hero)} priority="first" />
                             {hero.isVideo && <HeroVideo src={hero.videoSrc} />}
                             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
                             <div className="absolute inset-x-0 bottom-0 p-4 md:p-7 flex items-end justify-between gap-4">

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ClipGrid } from '@/components/clip-card';
 import { PendingLabel } from '@/components/link-pending';
 import { Pagination } from '@/components/pagination';
-import { ReadyFrames, VISIBLE_CARDS } from '@/components/ready-frames';
+import { ReadyFrames } from '@/components/ready-frames';
 import { hasSeasons, SeasonBar } from '@/components/season-bar';
 import { SortToggle } from '@/components/sort-toggle';
 import { TagSearch } from '@/components/tag-search';
@@ -147,7 +147,7 @@ export async function TagClips({ tag, title, subtitle, basePath, state, withAnim
             ) : (
                 <>
                     <ReadyFrames clips={clips} />
-                    <ClipGrid clips={clips} priorityCount={VISIBLE_CARDS} />
+                    <ClipGrid clips={clips} first />
                     <Pagination page={state.page} hasNext={(comparing || clips.length >= PAGE_SIZE) && (last === undefined || state.page < last)} href={page => listHref(basePath, { ...state, page })} last={last} />
                 </>
             )}

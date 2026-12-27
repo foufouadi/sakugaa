@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight, Columns2, Star } from "lucide-react";
+import type { Priority } from "@/components/card-grid";
 import { ClipPreview } from "@/components/clip-preview";
 import { LinkPending } from "@/components/link-pending";
 import type { ClipCardData } from "@/app/type/sakugabooru";
@@ -13,7 +14,7 @@ interface MediaCardProps {
     subtitle: string;
     score?: number;
     comparable?: boolean;
-    priority?: boolean;
+    priority?: Priority | undefined;
     className?: string;
     /** Image floutée jusqu'au survol. */
     blurred?: boolean;
@@ -23,7 +24,7 @@ interface MediaCardProps {
 }
 
 /** Carte commune à tout le site : clips, animes et animateurs. */
-export function MediaCard({ href, clip, alt, title, subtitle, score = 0, comparable = false, priority = false, className = 'aspect-video', blurred = false, children, action }: MediaCardProps) {
+export function MediaCard({ href, clip, alt, title, subtitle, score = 0, comparable = false, priority, className = 'aspect-video', blurred = false, children, action }: MediaCardProps) {
     return (
         <div data-clip-card className={`group/card relative ${className}`}>
             <Link

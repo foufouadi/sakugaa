@@ -1,5 +1,5 @@
 import { UserRound } from "lucide-react";
-import { CARD_GRID } from "@/components/card-grid";
+import { CARD_GRID, cardPriority, type Priority } from "@/components/card-grid";
 import { CardFavorite } from "@/components/favorite-button";
 import { MediaCard } from "@/components/media-card";
 import type { ClipCardData } from "@/app/type/sakugabooru";
@@ -8,7 +8,7 @@ export function clipLabel({ title, animators }: ClipCardData): string {
     return animators && animators !== title ? `${title} by ${animators}` : title;
 }
 
-export function ClipCard({ clip, priority = false, className }: { clip: ClipCardData; priority?: boolean; className?: string }) {
+export function ClipCard({ clip, priority, className }: { clip: ClipCardData; priority?: Priority | undefined; className?: string }) {
     return (
         <MediaCard
             href={`/clips/${clip.id}`}
@@ -37,10 +37,11 @@ export function ClipCard({ clip, priority = false, className }: { clip: ClipCard
     );
 }
 
-export function ClipGrid({ clips, priorityCount = 0 }: { clips: ClipCardData[]; priorityCount?: number }) {
+/** « first » : la liste commence en haut de la page. */
+export function ClipGrid({ clips, first = false }: { clips: ClipCardData[]; first?: boolean }) {
     return (
         <div className={CARD_GRID}>
-            {clips.map((clip, i) => <ClipCard key={clip.id} clip={clip} priority={i < priorityCount} />)}
+            {clips.map((clip, i) => <ClipCard key={clip.id} clip={clip} priority={first ? cardPriority(i) : undefined} />)}
         </div>
     );
 }

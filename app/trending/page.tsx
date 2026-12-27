@@ -4,7 +4,7 @@ import { CONTAINER } from '@/components/card-grid';
 import { ClipGrid } from '@/components/clip-card';
 import { PendingLabel } from '@/components/link-pending';
 import { Pagination } from '@/components/pagination';
-import { ReadyFrames, VISIBLE_CARDS } from '@/components/ready-frames';
+import { ReadyFrames } from '@/components/ready-frames';
 import { SortToggle } from '@/components/sort-toggle';
 import { COMPARABLE } from '@/lib/comparable';
 import { daysAgo, getClipCount, getClips, hasComparable, PAGE_SIZE, SAFE_TAGS } from '@/lib/sakuga';
@@ -57,7 +57,7 @@ async function Results({ period, page, comparing }: { period: Period; page: numb
         <>
             <ReadyFrames clips={clips} />
             {clips.length > 0
-                ? <ClipGrid clips={clips} priorityCount={VISIBLE_CARDS} />
+                ? <ClipGrid clips={clips} first />
                 : <p className="py-24 text-center text-muted-foreground">No more clips for this {period}.</p>}
             <Pagination page={page} hasNext={(comparing || clips.length >= PAGE_SIZE) && page < (last ?? MAX_PAGE)} href={next => trendingHref(period, next, comparing)} last={last} />
         </>
