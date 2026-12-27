@@ -34,7 +34,8 @@ const middle = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b
 /** Dessin d'un clip, à agrandir pour le regarder en détail. */
 export function ClipImageViewer({ src, fullSrc, alt, width, height }: ClipImageViewerProps) {
     const dialogRef = useRef<HTMLDialogElement>(null);
-    const imageRef = useRef<HTMLImageElement>(null);
+    /** Place de l'image à 100 % : elle grandit dedans, ce cadre garde sa taille. */
+    const frameRef = useRef<HTMLDivElement>(null);
     /** null : jamais ouverte, l'image n'est pas encore demandée. */
     const [open, setOpen] = useState<boolean | null>(null);
     const [view, setView] = useState(WHOLE);
@@ -45,10 +46,10 @@ export function ClipImageViewer({ src, fullSrc, alt, width, height }: ClipImageV
     /** Agrandit « factor » fois ; le point « from » de l'écran arrive en « to ». Sans point : le milieu. */
     const move = useCallback((factor: number, smooth: boolean, from?: Point, to = from) => {
         const dialog = dialogRef.current;
-        const image = imageRef.current;
-        if (!dialog || !image) return;
+        const frame = frameRef.current;
+        if (!dialog || !frame) return;
         const center = { x: dialog.clientWidth / 2, y: dialog.clientHeight / 2 };
-        const size = { x: image.offsetWidth, y: image.offsetHeight };
+        const size = { x: frame.offsetWidth, y: frame.offsetHeight };
         setView(view => {
             const scale = Math.min(MAX_SCALE, Math.max(1, view.scale * factor));
             const place = (axis: 'x' | 'y') => {
@@ -191,21 +192,32 @@ export function ClipImageViewer({ src, fullSrc, alt, width, height }: ClipImageV
                     onClick={click}
                     className={`h-full flex items-center justify-center ${view.scale > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
                 >
+                    {/* Agrandie pour de vrai, et non par « scale » : l'iPhone étirerait l'image déjà réduite à l'écran, toute floue. */}
                     {open !== null && (
-                        <FullImage
-                            always
-                            ref={imageRef}
-                            src={src}
-                            fullSrc={fullSrc}
-                            alt={alt}
-                            draggable={false}
+                        <div
+                            ref={frameRef}
                             style={{
                                 width: `min(${width}px, 94vw, ${90 * width / height}vh)`,
                                 aspectRatio: `${width} / ${height}`,
-                                transform: `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.scale})`,
+                                transform: `translate(${view.x}px, ${view.y}px)`,
                             }}
-                            className={`max-w-none ${view.scale > 1 ? '' : 'cursor-zoom-in'} ${view.smooth ? 'transition-transform duration-300 ease-out motion-reduce:transition-none' : ''}`}
-                        />
+                            className={`relative shrink-0 ${view.smooth ? 'transition-transform duration-300 ease-out motion-reduce:transition-none' : ''}`}
+                        >
+                            <FullImage
+                                always
+                                src={src}
+                                fullSrc={fullSrc}
+                                alt={alt}
+                                draggable={false}
+                                style={{
+                                    width: `${view.scale * 100}%`,
+                                    height: `${view.scale * 100}%`,
+                                    left: `${(1 - view.scale) * 50}%`,
+                                    top: `${(1 - view.scale) * 50}%`,
+                                }}
+                                className={`absolute max-w-none ${view.scale > 1 ? '' : 'cursor-zoom-in'} ${view.smooth ? 'transition-[width,height,left,top] duration-300 ease-out motion-reduce:transition-none' : ''}`}
+                            />
+                        </div>
                     )}
                 </div>
             </dialog>
