@@ -21,11 +21,18 @@ const HIDDEN = new Set(JSON.parse(fs.readFileSync('data/hidden-anime.json', 'utf
 const ALIAS_PAGES = 60;
 /** Les étiquettes générales qui annoncent au plus ce nombre de clips sont recomptées. */
 const RARE = 5;
+const AT_ONCE = 6;
+const MAX_MISSED = 12;
 const ARTIST_TYPE = 1;
 const ANIME_TYPE = 3;
 
+/** Un serveur qui ne répond pas ne doit pas bloquer la construction du site. */
+const get = (path: string, seconds = 20) => fetch(`https://www.sakugabooru.com/${path}`, { signal: AbortSignal.timeout(seconds * 1000) });
+const reason = (error: unknown) => error instanceof Error ? error.message : String(error);
+
 async function main() {
-    const res = await fetch('https://www.sakugabooru.com/tag.json?limit=0&order=count');
+    // Toutes les étiquettes d'un coup : plusieurs Mo.
+    const res = await get('tag.json?limit=0&order=count', 90);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json() as SourceTag[];
     if (!Array.isArray(data) || data.length === 0) throw new Error('empty response');
@@ -42,7 +49,11 @@ async function main() {
         .filter(([, list]) => list.length > 0);
     fs.writeFileSync(ANIME_NAMES, JSON.stringify(Object.fromEntries(names)));
     console.log(`✓ ${data.length} tags, ${artists.length} artists and ${anime.length} anime written`);
-    const aliases = await fetchAliases(data).catch(error => { console.warn(`⚠ Aliases not refreshed (${error.message})`); return {}; });
+    const aliases = await fetchAliases(data).catch(error => {
+        const kept = previousAliases(data);
+        console.warn(`⚠ Aliases not refreshed (${reason(error)}), keeping the ${Object.keys(kept).length} known ones`);
+        return kept;
+    });
     await writeIndex(data, aliases);
 }
 
@@ -51,7 +62,7 @@ async function fetchAliases(tags: SourceTag[]): Promise<Record<string, string>> 
     const byId = new Map(tags.map(t => [t.id, t]));
     const aliases: Record<string, string> = {};
     for (let page = 1; page <= ALIAS_PAGES; page++) {
-        const res = await fetch(`https://www.sakugabooru.com/tag_alias.json?page=${page}`);
+        const res = await get(`tag_alias.json?page=${page}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const list = await res.json() as SourceAlias[];
         if (list.length === 0) break;
@@ -61,6 +72,14 @@ async function fetchAliases(tags: SourceTag[]): Promise<Record<string, string>> 
         }
     }
     return aliases;
+}
+
+/** Synonymes de la dernière fois, sauf ceux qui ne mènent plus à rien. */
+function previousAliases(tags: SourceTag[]): Record<string, string> {
+    if (!fs.existsSync(INDEX)) return {};
+    const { aliases = {} } = JSON.parse(fs.readFileSync(INDEX, 'utf8')) as { aliases?: Record<string, string> };
+    const visible = new Set(tags.filter(t => t.count > 0).map(t => t.name));
+    return Object.fromEntries(Object.entries(aliases).filter(([, target]) => visible.has(target)));
 }
 
 /**
@@ -85,21 +104,24 @@ async function writeIndex(tags: SourceTag[], aliases: Record<string, string>) {
 async function recountRareTags(tags: SourceTag[]) {
     const rare = tags.filter(t => t.type !== ARTIST_TYPE && t.type !== ANIME_TYPE && t.count > 0 && t.count <= RARE);
     let dropped = 0;
-    for (let i = 0; i < rare.length; i += 6) {
-        await Promise.all(rare.slice(i, i + 6).map(async tag => {
-            const res = await fetch(`https://www.sakugabooru.com/post.xml?limit=1&tags=${encodeURIComponent(tag.name)}`);
-            const count = res.ok ? /count="(\d+)"/.exec(await res.text())?.[1] : undefined;
-            if (count === undefined) return;
+    let missed = 0;
+    for (let i = 0; i < rare.length; i += AT_ONCE) {
+        await Promise.all(rare.slice(i, i + AT_ONCE).map(async tag => {
+            const res = await get(`post.xml?limit=1&tags=${encodeURIComponent(tag.name)}`).catch(() => null);
+            const count = res?.ok ? /count="(\d+)"/.exec(await res.text().catch(() => ''))?.[1] : undefined;
+            if (count === undefined) return void missed++;
             tag.count = Number(count);
             if (tag.count === 0) dropped++;
         }));
+        // Sakugabooru ne suit plus : les comptes annoncés feront l'affaire.
+        if (missed >= MAX_MISSED) break;
     }
-    console.log(`✓ ${rare.length} rare tags recounted, ${dropped} without visible clips`);
+    console.log(`✓ ${rare.length} rare tags recounted, ${dropped} without visible clips${missed ? `, ${missed} without answer` : ''}`);
 }
 
 // Si Sakugabooru est en panne, on garde les listes déjà présentes au lieu de
 // faire échouer tout le déploiement.
 main().catch((error) => {
-    console.warn(`⚠ Tags not refreshed (${error.message}), keeping existing files`);
+    console.warn(`⚠ Tags not refreshed (${reason(error)}), keeping existing files`);
     if (!fs.existsSync(TAGS) || !fs.existsSync(ARTISTS) || !fs.existsSync(ANIME) || !fs.existsSync(INDEX)) process.exit(1);
 });
