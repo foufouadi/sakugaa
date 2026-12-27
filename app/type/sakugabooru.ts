@@ -48,7 +48,9 @@ export interface ClipDetail extends ClipCardData {
     ext: string;
     fileSize: number;
     fileUrl: string;
+    /** Version réduite, puis fichier d'origine. */
     imageSrc: string;
+    fullSrc: string;
     rating: SakugabooruPost['rating'];
     /** Autres versions du même plan : animation terminée, dessins, storyboard… */
     versions: ClipVersion[];
@@ -57,7 +59,9 @@ export interface ClipDetail extends ClipCardData {
 export interface ClipVersion extends ClipCardData {
     /** Étape de fabrication, ou null pour l'animation terminée. */
     stage: string | null;
+    /** Version réduite, puis fichier d'origine. */
     imageSrc: string;
+    fullSrc: string;
     /** Vidéo ou GIF animé, à lire dans la comparaison ; vide pour une image fixe. */
     movingSrc: string;
 }

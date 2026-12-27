@@ -328,6 +328,7 @@ async function getVersions(post: SakugabooruPost): Promise<ClipVersion[]> {
                 ...card,
                 stage: drawingStage(member.tags.split(' ')),
                 imageSrc: imageUrl(member.sample_url ?? member.file_url),
+                fullSrc: imageUrl(member.file_url),
                 movingSrc: card.videoSrc || (member.file_ext === 'gif' ? videoUrl(member.file_url) : ''),
             });
         }
@@ -355,6 +356,7 @@ export const getClip = cache(async (id: string): Promise<ClipDetail | null> => {
         fileSize: post.file_size,
         fileUrl: post.file_url ?? '',
         imageSrc: imageUrl(post.sample_url ?? post.file_url),
+        fullSrc: imageUrl(post.file_url),
         rating: post.rating,
         versions,
     };

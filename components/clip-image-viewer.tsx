@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { X, ZoomIn, ZoomOut } from "lucide-react";
+import { FullImage } from "@/components/full-image";
 
 const emptySubscribe = () => () => {};
 
@@ -176,8 +177,9 @@ export function ClipImageViewer({ src, fullSrc, alt, width, height }: ClipImageV
                 aria-label={`Zoom image: ${alt}`}
                 className="group relative block w-full cursor-zoom-in focus:outline-none"
             >
-                <img
+                <FullImage
                     src={src}
+                    fullSrc={fullSrc}
                     alt={alt}
                     width={width}
                     height={height}

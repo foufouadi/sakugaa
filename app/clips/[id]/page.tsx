@@ -17,7 +17,6 @@ import { DownloadButton } from '@/components/download-button';
 import { PrepareFrames } from '@/components/prepare-frames';
 import { animeHref, artistHref } from '@/lib/featured-artists';
 import { playerLink, readPlayerStart } from '@/lib/player-link';
-import { imageUrl } from '@/lib/proxy';
 import { bothStages } from '@/lib/stage';
 import { getClip, getCredits, getMoreFrom, prettyTag } from '@/lib/sakuga';
 import type { ClipCardData, ClipDetail } from '@/app/type/sakugabooru';
@@ -130,7 +129,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                                 {clip.isVideo ? (
                                     <ClipPlayer primary key={clip.id} clipId={clip.id} start={start} src={clip.videoSrc} poster={clip.frame || clip.poster} width={clip.width} height={clip.height} title={clipLabel(clip)} credits={playerCredits} />
                                 ) : (
-                                    <ClipImageViewer src={clip.imageSrc} fullSrc={imageUrl(clip.fileUrl) || clip.imageSrc} alt={clipLabel(clip)} width={clip.width} height={clip.height} />
+                                    <ClipImageViewer src={clip.imageSrc} fullSrc={clip.fullSrc} alt={clipLabel(clip)} width={clip.width} height={clip.height} />
                                 )}
                             </div>
                             {clip.versions.length > 0 && <CompareInvite versions={clip.versions} currentId={clip.id} />}
