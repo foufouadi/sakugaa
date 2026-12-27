@@ -8,9 +8,10 @@ import { Clock, Download, X } from "lucide-react";
 const emptySubscribe = () => () => {};
 
 const STORAGE_KEY = "sakugaa-dl-log";
+/** Même limite que le serveur (DOWNLOAD_LIMIT dans wrangler.jsonc). */
 const LIMIT_PER_MIN = 10;
-const WINDOW_MS = 60_000;
-const COOLDOWN_SECONDS = 15;
+/** Une minute, et une seconde de marge pour le trajet jusqu'au serveur. */
+const WINDOW_MS = 61_000;
 const STREAM_THRESHOLD_BYTES = 40 * 1024 * 1024;
 
 interface DownloadButtonProps {
@@ -20,14 +21,12 @@ interface DownloadButtonProps {
     ext: string;
 }
 
-function readRecentDownloads(): number[] {
+/** Heures des téléchargements de la dernière minute, tous onglets confondus. */
+function recentDownloads(): number[] {
     try {
-        const raw = sessionStorage.getItem(STORAGE_KEY);
-        if (!raw) return [];
-        const parsed = JSON.parse(raw) as unknown;
-        if (!Array.isArray(parsed)) return [];
+        const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
         const now = Date.now();
-        return parsed.filter((t): t is number => typeof t === "number" && now - t < WINDOW_MS);
+        return Array.isArray(saved) ? saved.filter((at): at is number => typeof at === 'number' && at <= now && now - at < WINDOW_MS) : [];
     } catch {
         return [];
     }
@@ -35,18 +34,31 @@ function readRecentDownloads(): number[] {
 
 function recordDownload() {
     try {
-        const recent = readRecentDownloads();
-        recent.push(Date.now());
-        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(recent));
-    } catch {
-        // sessionStorage indisponible
-    }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify([...recentDownloads(), Date.now()]));
+    } catch { /* stockage refusé : le serveur, lui, compte toujours */ }
+}
+
+/** Secondes avant de pouvoir recommencer : le temps que le plus ancien ait une minute. */
+function secondsToWait(): number {
+    const oldest = recentDownloads().at(-LIMIT_PER_MIN);
+    return oldest === undefined ? 0 : Math.ceil((oldest + WINDOW_MS - Date.now()) / 1000);
+}
+
+function saveAs(href: string, name: string) {
+    const anchor = document.createElement("a");
+    anchor.href = href;
+    anchor.download = name;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
 }
 
 export function DownloadButton({ fileUrl, clipId, fileSize, ext }: DownloadButtonProps) {
     const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
     const [downloading, setDownloading] = useState(false);
     const [cooldown, setCooldown] = useState(0);
+    /** Attente entière, pour la barre qui se vide. */
+    const [total, setTotal] = useState(0);
     const [dismissed, setDismissed] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -58,10 +70,11 @@ export function DownloadButton({ fileUrl, clipId, fileSize, ext }: DownloadButto
         return () => clearInterval(interval);
     }, [cooldown]);
 
-    const triggerCooldown = (seconds = COOLDOWN_SECONDS) => {
+    const pause = (seconds: number) => {
         setDismissed(false);
         setErrorMsg(null);
         setCooldown(seconds);
+        setTotal(seconds);
     };
 
     const handleDownload = async () => {
@@ -72,48 +85,28 @@ export function DownloadButton({ fileUrl, clipId, fileSize, ext }: DownloadButto
         }
 
         setErrorMsg(null);
-        const recent = readRecentDownloads();
-        if (recent.length >= LIMIT_PER_MIN) {
-            triggerCooldown(COOLDOWN_SECONDS);
-            return;
-        }
+        const wait = secondsToWait();
+        if (wait > 0) return pause(wait);
 
         track('download');
         const href = `/api/download?${new URLSearchParams({ url: fileUrl, id: String(clipId) })}`;
+        const name = `sakuga-${clipId}.${ext.toLowerCase()}`;
 
         if (fileSize > STREAM_THRESHOLD_BYTES) {
             recordDownload();
-            const anchor = document.createElement("a");
-            anchor.href = href;
-            document.body.appendChild(anchor);
-            anchor.click();
-            anchor.remove();
+            saveAs(href, name);
             return;
         }
 
         setDownloading(true);
         try {
             const res = await fetch(href);
-            if (res.status === 429) {
-                const retryHeader = Number(res.headers.get("Retry-After") ?? COOLDOWN_SECONDS);
-                triggerCooldown(Number.isFinite(retryHeader) && retryHeader > 0 ? retryHeader : COOLDOWN_SECONDS);
-                return;
-            }
-            if (!res.ok) {
-                setDismissed(false);
-                setErrorMsg("Download temporarily unavailable. Please try again shortly.");
-                return;
-            }
+            if (res.status === 429) return pause(Number(res.headers.get("Retry-After")) || 60);
+            if (!res.ok) throw new Error(String(res.status));
 
             recordDownload();
-            const blob = await res.blob();
-            const objectUrl = URL.createObjectURL(blob);
-            const anchor = document.createElement("a");
-            anchor.href = objectUrl;
-            anchor.download = `sakuga-${clipId}.${ext.toLowerCase()}`;
-            document.body.appendChild(anchor);
-            anchor.click();
-            anchor.remove();
+            const objectUrl = URL.createObjectURL(await res.blob());
+            saveAs(objectUrl, name);
             setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
         } catch {
             setDismissed(false);
@@ -157,9 +150,10 @@ export function DownloadButton({ fileUrl, clipId, fileSize, ext }: DownloadButto
                                 {cooldown > 0 ? "Too many downloads" : "Download failed"}
                             </p>
                             <p className="text-sm text-muted-foreground mt-0.5 leading-relaxed">
-                                {cooldown > 0
-                                    ? `Too many downloads per minute. Please wait ${cooldown}s.`
-                                    : errorMsg}
+                                {cooldown > 0 ? (
+                                    // Lu une fois à voix haute, et non à chaque seconde.
+                                    <>Too many downloads per minute. Please wait <span className="sr-only">{total} seconds</span><span aria-hidden="true">{cooldown}s</span>.</>
+                                ) : errorMsg}
                             </p>
                         </div>
                         <button
@@ -178,7 +172,7 @@ export function DownloadButton({ fileUrl, clipId, fileSize, ext }: DownloadButto
                         <div className="h-1 w-full bg-surface-muted">
                             <div
                                 className="h-full bg-white/50 transition-[width] duration-1000 ease-linear"
-                                style={{ width: `${(cooldown / COOLDOWN_SECONDS) * 100}%` }}
+                                style={{ width: `${(cooldown / total) * 100}%` }}
                             />
                         </div>
                     )}

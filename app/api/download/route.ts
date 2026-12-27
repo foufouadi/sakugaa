@@ -9,7 +9,8 @@ const MAX_DOWNLOAD_BYTES = 150 * 1024 * 1024;
 const CONNECT_TIMEOUT_MS = 15_000;
 const LIMIT_PER_MIN = 10;
 const WINDOW_MS = 60_000;
-const RETRY_AFTER_S = 15;
+/** La limite porte sur une minute : revenir plus tôt serait encore refusé. */
+const RETRY_AFTER_S = WINDOW_MS / 1000;
 /** Un morceau de fichier (« part=début-fin », fin comprise), pour en télécharger plusieurs à la fois. */
 const PART = /^(\d{1,10})-(\d{1,10})$/;
 const MAX_PART_BYTES = 8 * 1024 * 1024;
