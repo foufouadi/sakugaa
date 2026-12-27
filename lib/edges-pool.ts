@@ -25,7 +25,6 @@ export function createPool(signal: AbortSignal) {
             if (free) return free;
             if (all.length < size) {
                 try {
-                    // @ts-expect-error TypeScript prend ce fichier pour du CommonJS ; Next, lui, a besoin de cette écriture.
                     const worker = new Worker(new URL('./edges-worker.ts', import.meta.url), { type: 'module' });
                     all.push(worker);
                     return worker;

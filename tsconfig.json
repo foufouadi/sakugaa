@@ -6,8 +6,8 @@
         "./*"
       ]
     },
-    "module": "nodenext",
-    "moduleResolution": "nodenext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
     "target": "esnext",
     "types": [],
     "sourceMap": true,

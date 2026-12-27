@@ -3,7 +3,6 @@
 import { Columns2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ClipCompare } from "@/components/clip-compare";
 import { ClipImage } from "@/components/clip-image";
 import { Thumbnail, thumbnailClass } from "@/components/clip-thumbnail";
 import { LinkPending } from "@/components/link-pending";
@@ -41,9 +40,16 @@ function Group({ title, versions, currentId, className = '' }: { title: string; 
     );
 }
 
+/** Tout l'outil de comparaison : un quart du code de la page, chargé seulement pour qui s'en sert. */
+const loadTool = () => import('@/components/clip-compare').then(module => module.ClipCompare);
+type Tool = Awaited<ReturnType<typeof loadTool>>;
+/** Dès que la souris ou le doigt touche un bouton : la fenêtre s'ouvre alors sans attendre. */
+const prepareTool = () => void loadTool().catch(() => {});
+
 const OPEN_COMPARE = 'sakugaa:compare';
 /** La fenêtre elle-même appartient à ClipVersions. */
 const openCompare = () => window.dispatchEvent(new Event(OPEN_COMPARE));
+const opener = { type: 'button', onClick: openCompare, onPointerEnter: prepareTool, onFocus: prepareTool } as const;
 
 const pickFrom = (side: ClipVersion[], ...ids: number[]) => ids.map(id => side.find(version => version.id === id)).find(Boolean) ?? side[0];
 
@@ -62,7 +68,7 @@ export function CompareInvite({ versions, currentId }: { versions: ClipVersion[]
     const watched = versions.find(version => version.id === currentId);
     const blur = !watched?.explicit && (finished.explicit || drawing.explicit) ? 'blur-xl scale-110' : '';
     return (
-        <button type="button" onClick={openCompare} className="group btn-smooth flex w-full items-center gap-4 sm:gap-6 rounded-2xl border border-border bg-card p-2.5 sm:p-3 text-left hover:border-white/35">
+        <button {...opener} className="group btn-smooth flex w-full items-center gap-4 sm:gap-6 rounded-2xl border border-border bg-card p-2.5 sm:p-3 text-left hover:border-white/35">
             <span aria-hidden="true" className="relative block aspect-video w-36 sm:w-60 shrink-0 overflow-hidden rounded-xl bg-black">
                 <span className={`absolute inset-0 ${blur}`}>
                     <ClipImage frame={frameAt(finished, start)} poster={finished.poster} alt="" />
@@ -91,7 +97,7 @@ export function CompareInvite({ versions, currentId }: { versions: ClipVersion[]
 /** À côté de Download, quand il n'y a pas de dessins à montrer. */
 export function CompareButton() {
     return (
-        <button type="button" onClick={openCompare} className="btn-smooth flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-foreground text-background hover:bg-white">
+        <button {...opener} className="btn-smooth flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-foreground text-background hover:bg-white">
             <Columns2 size={18} aria-hidden="true" />
             Compare
         </button>
@@ -120,6 +126,8 @@ function stopLoading(video: HTMLVideoElement): (() => void) | null {
 export function ClipVersions({ versions, currentId }: { versions: ClipVersion[]; currentId: number }) {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const [comparing, setComparing] = useState(false);
+    const [Tool, setTool] = useState<Tool | null>(null);
+    const [failed, setFailed] = useState(false);
     /** Autre version demandée par le lien (« &with= »), depuis /admin. */
     const [wanted, setWanted] = useState(0);
     const resume = useRef<(() => void)[]>([]);
@@ -135,6 +143,13 @@ export function ClipVersions({ versions, currentId }: { versions: ClipVersion[];
             setComparing(true);
             dialogRef.current?.showModal();
             track('compare', from);
+            loadTool().then(tool => setTool(() => tool), () => {
+                // Le site a sans doute été mis à jour depuis l'ouverture de cette page : la nouvelle a le bon fichier.
+                if (from === 'link') return setFailed(true);
+                const address = new URL(window.location.href);
+                address.searchParams.set('compare', '1');
+                window.location.replace(address);
+            });
         };
         const onButton = () => open('clip');
         window.addEventListener(OPEN_COMPARE, onButton);
@@ -188,10 +203,16 @@ export function ClipVersions({ versions, currentId }: { versions: ClipVersion[];
                                 <X size={18} aria-hidden="true" />
                             </button>
                         </div>
-                        <ClipCompare
-                            left={{ title: mixed ? 'Finished animation' : 'This clip', versions: left, initial: pick(left) }}
-                            right={{ title: mixed ? 'Drawings' : 'Other version', versions: right, initial: pick(right) }}
-                        />
+                        {Tool ? (
+                            <Tool
+                                left={{ title: mixed ? 'Finished animation' : 'This clip', versions: left, initial: pick(left) }}
+                                right={{ title: mixed ? 'Drawings' : 'Other version', versions: right, initial: pick(right) }}
+                            />
+                        ) : (
+                            <p role="status" className="m-auto text-sm text-muted-foreground">
+                                {failed ? 'The comparison could not be loaded. Please reload the page.' : 'Loading…'}
+                            </p>
+                        )}
                     </div>
                 )}
             </dialog>
