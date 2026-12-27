@@ -142,6 +142,10 @@ export function applyFixes(pieces: Piece[] | null, fixes: Fix[]): Piece[] | null
         : rest), kept);
 }
 
+/** Remplace un passage par un autre calage. */
+export const replacePart = (pieces: Piece[], part: { from: number; to: number }, own: Piece[]): Piece[] =>
+    [...withoutPart(pieces, part), ...own].sort((a, b) => a.from - b.from);
+
 /** Retire un passage : la deuxième vidéo n'a rien à y montrer. */
 function withoutPart(pieces: Piece[], none: { from: number; to: number }): Piece[] {
     return pieces.flatMap(piece => {

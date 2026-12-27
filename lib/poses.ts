@@ -184,11 +184,14 @@ const CUT = 0.35;
 const still = SLIDE_Y * WIDE + SLIDE_X;
 export const resemblance = (a: Float32Array, b: Float32Array) => alike(a, sumsOf(a), b, sumsOf(b), 0, 0);
 
-/** Premières images de chaque plan. */
-export function cutsOf(features: Float32Array[]): number[] {
+/** Premières images de chaque plan. « shy » : trouve aussi un changement moins net, quand rien n'y ressemble à côté (des dessins ont souvent un même cadre). */
+export function cutsOf(features: Float32Array[], shy = false): number[] {
     const same = features.map((feature, index) => (index ? resemblance(features[index - 1]!, feature) : 1));
-    return same.flatMap((value, index) => (value < CUT && value === Math.min(...same.slice(Math.max(0, index - 3), index + 4)) ? [index] : []));
+    const alone = (value: number, index: number) => shy && value < SHY_CUT && value < Math.min(...same.slice(Math.max(0, index - 12), index), ...same.slice(index + 1, index + 13)) - APART;
+    return same.flatMap((value, index) => ((value < CUT && value === Math.min(...same.slice(Math.max(0, index - 3), index + 4))) || alone(value, index) ? [index] : []));
 }
+const SHY_CUT = 0.7;
+const APART = 0.1;
 
 /** Ce qui bouge : l'image moins la moyenne de ses voisines du même plan. */
 export function motionOf(features: Float32Array[], cuts: number[]): Float32Array[] {
@@ -278,8 +281,11 @@ export const paceOf = (a: Float32Array[], b: Float32Array[]): Pick<Pace, 'a' | '
 
 export interface Pose { /** Image de « b ». */ index: number; score: number }
 
+/** Dessins permis pour une image, bornes comprises, quand le visiteur a montré le bon. */
+export type Fixed = ([number, number] | undefined)[];
+
 /** Meilleure suite : les dessins avancent toujours, mais chacun dure le temps qu'il veut. */
-export function followPoses(scores: Float32Array, middle: number[], fresh: boolean[], min: number, max: number, pace: Pace): Pose[] {
+export function followPoses(scores: Float32Array, middle: number[], fresh: boolean[], min: number, max: number, pace: Pace, fixed: Fixed = []): Pose[] {
     const count = middle.length;
     const near = neighbours(1);
     const back: Int32Array[] = [];
@@ -288,6 +294,7 @@ export function followPoses(scores: Float32Array, middle: number[], fresh: boole
         const next = new Float64Array(SPAN * SLIDES).fill(-Infinity);
         const from = new Int32Array(SPAN * SLIDES).fill(-1);
         const moved = i ? middle[i]! - middle[i - 1]! : 0;
+        const only = fixed[i];
         /** Meilleur état d'avant pour chaque image de « b », quel que soit son cadrage. */
         const free = fresh[i] && i ? Array.from({ length: SPAN }, (_, d) => {
             let top = d * SLIDES;
@@ -296,7 +303,7 @@ export function followPoses(scores: Float32Array, middle: number[], fresh: boole
         }) : null;
         for (let d = 0; d < SPAN; d++) {
             const j = middle[i]! + d - REACH;
-            if (j < min || j > max) continue;
+            if (j < (only?.[0] ?? min) || j > (only?.[1] ?? max)) continue;
             for (let s = 0; s < SLIDES; s++) {
                 const state = d * SLIDES + s;
                 const score = scores[i * SPAN * SLIDES + state]!;
