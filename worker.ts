@@ -14,7 +14,7 @@ import { checkAlerts, isInternal, isPlainRobot, logRequest, recordHit, saveSnaps
 import { cleanBudgets } from './server/day-budget';
 import { isReady } from './server/env';
 import { cleanMatches, matchResponse } from './server/matches';
-import { isPage } from './server/page-address';
+import { isPage, readRequest, withoutTracking } from './server/page-address';
 import { tooFast, type PageLimits } from './server/page-limit';
 import { prepareResponse } from './server/prepare';
 import { currentUser } from './server/session';
@@ -28,6 +28,8 @@ interface Context { waitUntil(task: Promise<unknown>): void }
 const NOTE = 'x-sakugaa-note';
 /** Images extraites pour cette demande : elles sont limitées par jour. */
 const MADE = 'x-sakugaa-made';
+/** Pendant la navigation, dit à Next avec quels paramètres la page a vraiment été faite. */
+const REWRITTEN = 'x-nextjs-rewritten-query';
 
 const FRESH_MS = 600_000;
 /** Une page périmée est encore servie ce temps-là, pendant qu'une neuve se prépare. */
@@ -43,8 +45,11 @@ const ADMIN_PAGE = '/admin';
 const FRAME = /^\/api\/frame\/([a-f0-9]{32}\.mp4)$/i;
 /** Robots qui cherchent des failles WordPress ou des fichiers secrets. */
 const SCANNER = /\/(wp-|wordpress|xmlrpc|\.env|\.git)|\.php$/i;
-/** Next répond différemment selon ces en-têtes : ils font partie de la clé. */
-const VARY = ['rsc', ROUTER_STATE, 'next-router-prefetch', 'next-router-segment-prefetch', 'next-url'];
+/**
+ * Next répond différemment selon ces en-têtes : ils font partie de la clé. Pas « next-url », la page d'où l'on vient :
+ * il ne sert qu'aux « routes interceptées », que le site n'utilise pas, et ferait recalculer le même clip à chaque fois.
+ */
+const VARY = ['rsc', ROUTER_STATE, 'next-router-prefetch', 'next-router-segment-prefetch'];
 /** Traces d'une erreur survenue en cours de page : cette réponse ne doit pas être gardée. */
 const BROKEN = /\$RX\(|data-dgst=|:E\{"digest"/;
 
@@ -68,8 +73,11 @@ async function pageKey(request: Request, url: URL, version: string): Promise<str
     const variant = JSON.stringify(VARY.map(name => request.headers.get(name)));
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(variant));
     const hash = [...new Uint8Array(digest, 0, 12)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+    // « _rsc » résume ces mêmes en-têtes, et « next-url » avec.
+    const address = new URL(url);
+    address.searchParams.delete('_rsc');
     // La version évite de servir une page qui réclame les fichiers d'une ancienne mise en ligne.
-    return `${url.origin}/__page/${version}/${hash}${url.pathname}${url.search}`;
+    return `${url.origin}/__page/${version}/${hash}${address.pathname}${address.search}`;
 }
 
 async function storePage(key: string, response: Response, refreshing: boolean, ctx: Context) {
@@ -150,26 +158,31 @@ async function handle(request: Request, url: URL, env: Env, ctx: Context): Promi
 
 const worker = {
     async fetch(request: Request, env: Env, ctx: Context): Promise<Response> {
-        const url = new URL(request.url);
+        let url = new URL(request.url);
         if (url.pathname === '/api/hit') return recordHit(request, env);
         if (url.pathname === '/api/prepare') return prepareResponse(request, env, ctx, async path => {
             const ready = await cachedFrame(new URL(path, url), path.slice(path.lastIndexOf('/') + 1), env, ctx);
             await ready?.body?.cancel();
             return Boolean(ready);
         });
-        const refused = isPage(url) && await tooFast(request, env);
-        if (refused) {
-            ctx.waitUntil(logRequest(env, request, url, 429));
-            return refused;
+        let asked = request;
+        if (isPage(url)) {
+            const refused = await tooFast(request, env);
+            if (refused) {
+                ctx.waitUntil(logRequest(env, request, url, 429));
+                return refused;
+            }
+            // Avant de chercher la page, et avant Next : elle contient sa propre adresse, et servira à d'autres visiteurs.
+            url = withoutTracking(url);
+            if (request.method !== 'GET' || url.href !== request.url) asked = readRequest(request, url);
         }
         // Next répond 500 quand cet en-tête est abîmé. Sans lui, il envoie simplement la page entière.
         // Retiré avant Next, et pas après l'erreur : Next redirige selon ces en-têtes, et tournerait en rond.
         const damage = damagedState(request.headers);
-        let asked = request;
         if (damage) {
             const headers = new Headers(request.headers);
             headers.delete(ROUTER_STATE);
-            asked = new Request(request, { headers });
+            asked = new Request(asked, { headers });
         }
         let response: Response;
         try {
@@ -177,6 +190,15 @@ const worker = {
         } catch (error) {
             ctx.waitUntil(logRequest(env, request, url, 500, error instanceof Error ? error.message : 'exception'));
             throw error;
+        }
+        if (request.method === 'HEAD') {
+            await response.body?.cancel();
+            response = new Response(null, response);
+        } else if (url.href !== request.url && request.headers.has('rsc')) {
+            const { searchParams } = new URL(url);
+            searchParams.delete('_rsc');
+            response = new Response(response.body, response);
+            response.headers.set(REWRITTEN, searchParams.toString());
         }
         const note = response.headers.get(NOTE);
         const made = Number(response.headers.get(MADE)) || 0;
