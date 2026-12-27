@@ -6,6 +6,7 @@
 import { MATCH_VERSION, PAIR, parseFixes, parseRecord, parseWrongFrame, sameRecord, type MatchRecord, type SentFix, type WrongFrame } from '../lib/match-record';
 import { rateLimitKey } from '../lib/rate-limit';
 import { hmac } from './crypto';
+import { withinBudget } from './day-budget';
 import { allowed, isReady, type AccountEnv, type Database } from './env';
 import { fail, json, readJson } from './http';
 import { currentUser } from './session';
@@ -21,6 +22,8 @@ const KEEP_SECONDS = 30 * 86_400;
 const MAX_LISTED = 500;
 /** Images qu'une même connexion peut signaler pour une paire. */
 const MAX_WRONG = 30;
+/** Place d'une réponse « Yes » ou « No », avec l'image signalée. */
+const ANSWER_BYTES = 300;
 
 type Clips = [number, number];
 const now = () => Math.floor(Date.now() / 1000);
@@ -95,17 +98,19 @@ async function read(voter: string, pair: string, clips: Clips | null, db: Databa
     return json({ result });
 }
 
-/** Compte cette connexion parmi celles qui ont ouvert la comparaison, sauf celle de l'administrateur. */
+/** Compte cette connexion parmi celles qui ont ouvert la comparaison, sauf celle de l'administrateur. Seulement pour une paire déjà dans /admin. */
 async function countOpen(request: Request, voter: string, pair: string, clips: Clips | null, env: AccountEnv, db: Database): Promise<void> {
     if (!clips || !await allowed(env.ACCOUNT_LIMIT, `match-open:${rateLimitKey(request)}`)) return;
     if (isReady(env) && (await currentUser(request, env))?.admin) return;
-    await db.prepare('INSERT INTO match_opens (pair, voter, left_id, right_id, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (pair, voter) DO UPDATE SET at = excluded.at')
-        .bind(pair, voter, ...clips, now()).run();
+    await db.prepare(`INSERT INTO match_opens (pair, voter, left_id, right_id, at) SELECT ?1, ?2, ?3, ?4, ?5
+        WHERE EXISTS (SELECT 1 FROM matches WHERE pair = ?1) OR EXISTS (SELECT 1 FROM match_proposals WHERE pair = ?1) OR EXISTS (SELECT 1 FROM match_feedback WHERE pair = ?1)
+        ON CONFLICT (pair, voter) DO UPDATE SET at = excluded.at`).bind(pair, voter, ...clips, now()).run();
 }
 
 /** La première analyse qui trouve un calage est gardée. */
 async function propose(request: Request, pair: string, clips: Clips, result: MatchRecord, env: AccountEnv, db: Database): Promise<Response> {
     if (await stored(db, pair)) return json({ ok: true });
+    if (!await withinBudget(request, env, 'match', JSON.stringify(result).length)) return fail(429, 'full');
     const voter = await voterOf(request, env, pair);
     const { results } = await db.prepare('SELECT voter, result FROM match_proposals WHERE pair = ? AND version = ?').bind(pair, MATCH_VERSION).all<{ voter: string; result: string }>();
     const others = results.filter(row => row.voter !== voter);
@@ -114,6 +119,8 @@ async function propose(request: Request, pair: string, clips: Clips, result: Mat
         await db.prepare('INSERT OR REPLACE INTO match_proposals (pair, voter, version, result, at) VALUES (?, ?, ?, ?, ?)')
             .bind(pair, voter, MATCH_VERSION, JSON.stringify(result), now()).run();
     }
+    // À l'ouverture, cette paire n'était pas encore connue.
+    await countOpen(request, voter, pair, clips, env, db);
     return json({ ok: true });
 }
 
@@ -146,6 +153,10 @@ export async function matchResponse(request: Request, url: URL, env: AccountEnv)
         if (feedback) {
             if (typeof body.good !== 'boolean') return fail(400, 'invalid');
             const voter = await voterOf(request, env, body.pair);
+            const fixes = body.good ? null : parseFixes(body.fixes);
+            const corrected = fixes && parseRecord(body.result);
+            const correction = fixes && corrected && 'pieces' in corrected && corrected.pieces ? [JSON.stringify(fixes), JSON.stringify(corrected)] as const : null;
+            if (!await withinBudget(request, env, 'match', ANSWER_BYTES + (correction?.join('').length ?? 0))) return fail(429, 'full');
             const statements = [env.DB.prepare('INSERT OR REPLACE INTO match_feedback (pair, voter, left_id, right_id, good, at) VALUES (?, ?, ?, ?, ?, ?)')
                 .bind(body.pair, voter, ...clips, body.good ? 1 : 0, now())];
             const wrong = body.good ? null : parseWrongFrame(body.wrong);
@@ -154,11 +165,9 @@ export async function matchResponse(request: Request, url: URL, env: AccountEnv)
                     SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE (SELECT COUNT(*) FROM match_wrong WHERE pair = ?1 AND voter = ?2) < ?7`)
                     .bind(body.pair, voter, wrong.frame, wrong.drawing, wrong.time, now(), MAX_WRONG));
             }
-            const fixes = body.good ? null : parseFixes(body.fixes);
-            const corrected = fixes && parseRecord(body.result);
-            if (fixes && corrected && 'pieces' in corrected && corrected.pieces) {
+            if (correction) {
                 statements.push(env.DB.prepare('INSERT OR REPLACE INTO match_fixes (pair, voter, fixes, result, at) VALUES (?, ?, ?, ?, ?)')
-                    .bind(body.pair, voter, JSON.stringify(fixes), JSON.stringify(corrected), now()));
+                    .bind(body.pair, voter, ...correction, now()));
             }
             statements.push(body.good
                 ? env.DB.prepare(`INSERT OR REPLACE INTO match_checked (pair, version) SELECT ?1, ?2

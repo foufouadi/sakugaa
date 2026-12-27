@@ -11,6 +11,7 @@ import { isIncomplete } from './lib/incomplete';
 import { damagedState, ROUTER_STATE } from './lib/router-state';
 import { accountResponse } from './server/accounts';
 import { checkAlerts, isInternal, isPlainRobot, logRequest, recordHit, saveSnapshot, type AnalyticsEnv } from './server/analytics';
+import { cleanBudgets } from './server/day-budget';
 import { isReady, type Limiter } from './server/env';
 import { cleanMatches, matchResponse } from './server/matches';
 import { isTooFast, tooFastResponse } from './server/page-limit';
@@ -195,6 +196,7 @@ const worker = {
     async scheduled(_controller: unknown, env: Env, ctx: Context) {
         ctx.waitUntil(checkAlerts(env).catch(error => console.error('Alertes', error instanceof Error ? error.message : error)));
         ctx.waitUntil(cleanMatches(env).catch(error => console.error('Calages', error instanceof Error ? error.message : error)));
+        ctx.waitUntil(cleanBudgets(env).catch(error => console.error('Parts du jour', error instanceof Error ? error.message : error)));
         ctx.waitUntil(saveSnapshot(env).catch(error => console.error('Résumé', error instanceof Error ? error.message : error)));
     },
 };

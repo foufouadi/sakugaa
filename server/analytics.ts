@@ -26,6 +26,7 @@
 import { cityList, rising, searched, watched, type Rising, type Searched, type ViewRow, type Watched } from './audience';
 import { DEFAULT_LIMIT } from '../lib/frame-budget';
 import { rateLimitKey } from '../lib/rate-limit';
+import { withinBudget } from './day-budget';
 import { allowed, isReady, siteOrigin, type AccountEnv } from './env';
 import { periodOf, slotOf, type PeriodId, type Range } from './period';
 import { currentUser } from './session';
@@ -233,8 +234,11 @@ export async function recordHit(request: Request, env: AnalyticsEnv): Promise<Re
 /** Étape d'une visite. Les robots n'en ont pas. */
 async function saveStep(env: AnalyticsEnv, request: Request, step: Pick<Parameters<typeof recordStep>[1], 'visitor' | 'kind' | 'path' | 'detail' | 'title' | 'seconds' | 'source'>) {
     if (!env.DB || botLabel(request)) return;
-    await recordStep(env.DB, { ...step, country: country(request), device: deviceOf(request) })
-        .catch(error => console.error('Visite', error instanceof Error ? error.message : error));
+    try {
+        if (await withinBudget(request, env, 'step')) await recordStep(env.DB, { ...step, country: country(request), device: deviceOf(request) });
+    } catch (error) {
+        console.error('Visite', error instanceof Error ? error.message : error);
+    }
 }
 
 /** Événement noté par le serveur lui-même (message de contact…). */

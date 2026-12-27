@@ -6,6 +6,7 @@
 import { MAX_PREPARED } from '../lib/prepare-limit';
 import { rateLimitKey } from '../lib/rate-limit';
 import { botLabel } from './analytics';
+import { withinBudget } from './day-budget';
 import { allowed, siteOrigin, type AccountEnv, type Limiter } from './env';
 
 const FRAME = /^\/api\/frame\/[a-f0-9]{32}\.mp4$/;
@@ -39,7 +40,7 @@ export async function prepareResponse(request: Request, env: PrepareEnv, ctx: { 
         for (let path = queue.shift(); path; path = queue.shift()) {
             if (await isStored(path)) continue;
             // Une par image à fabriquer : le site s'appelle lui-même, les limites de la route ne s'appliquent pas.
-            if (!await allowed(env.FRAME_NEW_LIMIT, key)) return void (queue.length = 0);
+            if (!await allowed(env.FRAME_NEW_LIMIT, key) || !await withinBudget(request, env, 'frame')) return void (queue.length = 0);
             // Un appel par image : chacune a son propre temps de calcul.
             const response = await self.fetch(new Request(own + path));
             await response.body?.cancel();
