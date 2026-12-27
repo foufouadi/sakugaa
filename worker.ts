@@ -105,7 +105,8 @@ async function servePage(request: Request, url: URL, version: string, env: Env, 
     const refreshing = request.headers.has(REFRESH) && isInternal(request);
     const hit = refreshing ? undefined : await pageCache().match(key);
     if (hit) {
-        if (Date.now() > Number(hit.headers.get(FRESH_UNTIL))) ctx.waitUntil(refreshPage(key, request, env).catch(() => {}));
+        // Un robot repasse sur la même page des dizaines de fois par jour : il reçoit celle qu'on a, sans la faire recalculer.
+        if (Date.now() > Number(hit.headers.get(FRESH_UNTIL)) && !isPlainRobot(request)) ctx.waitUntil(refreshPage(key, request, env).catch(() => {}));
         const headers = new Headers(hit.headers);
         headers.delete(FRESH_UNTIL);
         headers.set('Cache-Control', PAGE_CACHE_CONTROL);

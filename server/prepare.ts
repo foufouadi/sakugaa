@@ -10,7 +10,7 @@ import { allowed, siteOrigin, type AccountEnv, type Limiter } from './env';
 
 const FRAME = /^\/api\/frame\/[a-f0-9]{32}\.mp4$/;
 /** Cloudflare refuse les extractions au-delà d'un certain nombre à la fois. */
-const AT_ONCE = 3;
+const AT_ONCE = 2;
 const MAX_BODY = 5_000;
 
 export interface PrepareEnv extends AccountEnv {
