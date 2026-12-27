@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
     return (
-        <LegalPage title="Privacy" updated="December 19, 2026">
+        <LegalPage title="Privacy" updated="December 27, 2026">
             <LegalSection title="When you visit the site">
                 <p>
                     I make Sakugaa on my own, and I&apos;d like to know if it works well for the people who use it. So the site
@@ -23,7 +23,8 @@ export default function PrivacyPage() {
                     Along with that, it keeps the country and city a visit comes from, the internet provider, the browser and its
                     language, the type of device, and the site that sent you here if there was one. To avoid counting you twice,
                     the site uses a temporary code based on your connection and browser. It changes every day, so I can&apos;t tell if
-                    you came back, and I never know who you are.
+                    you came back, and I never know who you are. A similar code, deleted the next day, makes sure a single
+                    connection can&apos;t use up all the space and images the site has for the day.
                 </p>
                 <p>
                     I only look at the totals, to see what people enjoy and what makes them leave. The details are deleted after
