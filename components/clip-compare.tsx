@@ -11,6 +11,7 @@ import { NoMatchNote } from "@/components/no-match-note";
 import { CompareVideo } from "@/components/compare-video";
 import { SideBar, type Moving } from "@/components/fix-sync";
 import { FrameCount } from "@/components/frame-count";
+import { FullImage } from "@/components/full-image";
 import { MatchOpinion, type Correction } from "@/components/match-opinion";
 import { MatchQuestion } from "@/components/match-question";
 import { MatchPreview, MatchProgressBar, showProgress } from "@/components/match-progress";
@@ -148,8 +149,8 @@ function Side({ title, versions, selected, playable, onSelect, playerRef, search
                         onMove={onMove}
                     />
                 ) : (
-                    <a href={selected.imageSrc} target="_blank" rel="noopener noreferrer" title="Open the full image" className="relative block aspect-video overflow-hidden">
-                        <img src={selected.imageSrc} alt={`${selected.title}, ${caption(selected)}`} className="block w-full aspect-video object-contain" style={stacked ? fit : undefined} />
+                    <a href={selected.fullSrc} target="_blank" rel="noopener noreferrer" title="Open the full image" className="relative block aspect-video overflow-hidden">
+                        <FullImage src={selected.imageSrc} fullSrc={selected.fullSrc} alt={`${selected.title}, ${caption(selected)}`} className="block w-full aspect-video object-contain" style={stacked ? fit : undefined} />
                     </a>
                 )}
                 {note}
