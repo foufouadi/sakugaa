@@ -2,6 +2,7 @@ import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { contactEmail, parseContact } from '@/lib/contact';
 import { rateLimitKey } from '@/lib/rate-limit';
 import { recordServerEvent, type AnalyticsDataset } from '@/server/analytics';
+import { readText } from '@/server/http';
 
 const SENDER = 'contact@sakugaa.com';
 const MAX_BODY = 30_000;
@@ -28,41 +29,11 @@ function isAllowedOrigin(request: Request): boolean {
     return false;
 }
 
-async function readBoundedText(request: Request, maxBytes: number): Promise<string | null> {
-    const contentLength = Number(request.headers.get('content-length') ?? '0');
-    if (Number.isFinite(contentLength) && contentLength > maxBytes) return null;
-
-    if (!request.body) return '';
-    const reader = request.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-
-    while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (!value) continue;
-        total += value.byteLength;
-        if (total > maxBytes) {
-            await reader.cancel().catch(() => {});
-            return null;
-        }
-        chunks.push(value);
-    }
-
-    const merged = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-        merged.set(chunk, offset);
-        offset += chunk.byteLength;
-    }
-    return new TextDecoder().decode(merged);
-}
-
 export async function POST(request: Request) {
     if (!isAllowedOrigin(request)) return reply(403);
     if (!request.headers.get('content-type')?.startsWith('application/json')) return reply(415);
 
-    const raw = await readBoundedText(request, MAX_BODY);
+    const raw = await readText(request, MAX_BODY).catch(() => null);
     if (raw === null) return reply(413);
 
     let body: unknown;

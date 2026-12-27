@@ -8,6 +8,7 @@ import { rateLimitKey } from '../lib/rate-limit';
 import { botLabel } from './analytics';
 import { withinBudget } from './day-budget';
 import { allowed, siteOrigin, type AccountEnv, type Limiter } from './env';
+import { readText } from './http';
 
 const FRAME = /^\/api\/frame\/[a-f0-9]{32}\.mp4$/;
 /** Cloudflare refuse les extractions au-delà d'un certain nombre à la fois. */
@@ -29,8 +30,8 @@ export async function prepareResponse(request: Request, env: PrepareEnv, ctx: { 
 
     const key = `prepare:${rateLimitKey(request)}`;
     if (!await allowed(env.ACCOUNT_LIMIT, key).catch(() => true)) return done;
-    const raw = await request.text().catch(() => '');
-    if (raw.length > MAX_BODY) return done;
+    const raw = await readText(request, MAX_BODY).catch(() => null);
+    if (!raw) return done;
     let body: unknown;
     try { body = JSON.parse(raw); } catch { return done; }
     if (!Array.isArray(body)) return done;

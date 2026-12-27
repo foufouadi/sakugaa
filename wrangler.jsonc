@@ -49,7 +49,8 @@
     { "name": "COMMENT_LIMIT", "namespace_id": "1006", "simple": { "limit": 4, "period": 60 } },
     { "name": "FRAME_NEW_LIMIT", "namespace_id": "1007", "simple": { "limit": 60, "period": 60 } },
     { "name": "DOWNLOAD_PART_LIMIT", "namespace_id": "1008", "simple": { "limit": 200, "period": 60 } },
-    { "name": "PAGE_LIMIT", "namespace_id": "1009", "simple": { "limit": 40, "period": 60 } }
+    { "name": "PAGE_LIMIT", "namespace_id": "1009", "simple": { "limit": 40, "period": 60 } },
+    { "name": "PREFETCH_LIMIT", "namespace_id": "1010", "simple": { "limit": 120, "period": 60 } }
   ],
   // Comptes, favoris et commentaires (voir server/ et migrations/).
   // Secrets : GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, ACCOUNT_KEY, ADMIN_ID.
@@ -84,7 +85,8 @@
       { "name": "COMMENT_LIMIT", "namespace_id": "2006", "simple": { "limit": 4, "period": 60 } },
       { "name": "FRAME_NEW_LIMIT", "namespace_id": "2007", "simple": { "limit": 60, "period": 60 } },
       { "name": "DOWNLOAD_PART_LIMIT", "namespace_id": "2008", "simple": { "limit": 200, "period": 60 } },
-      { "name": "PAGE_LIMIT", "namespace_id": "2009", "simple": { "limit": 40, "period": 60 } }
+      { "name": "PAGE_LIMIT", "namespace_id": "2009", "simple": { "limit": 40, "period": 60 } },
+      { "name": "PREFETCH_LIMIT", "namespace_id": "2010", "simple": { "limit": 120, "period": 60 } }
     ]
   }
 }
