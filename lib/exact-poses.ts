@@ -3,7 +3,7 @@ import { piecesOf } from '@/lib/drawings';
 import { FRAME, type Passage } from '@/lib/exact-edges';
 import type { Framing, Gray } from '@/lib/framing';
 import type { Piece } from '@/lib/pieces';
-import { bestOf, cutsOf, followPoses, LOOSE, motionOf, paceOf, REACH, resemblance, slidesOf, STEADY, TOGETHER, wholeFraming, type DescribeJob, type Fixed, type Pose, type ScoreJob } from '@/lib/poses';
+import { bestOf, cutsOf, followPoses, LOOSE, motionOf, noteIn, paceOf, REACH, resemblance, slidesOf, STEADY, TOGETHER, wholeFraming, type DescribeJob, type Fixed, type Pose, type ScoreJob } from '@/lib/poses';
 
 /** Toutes les images d'une vidéo, à sa vraie cadence. */
 export interface Film {
@@ -117,7 +117,7 @@ const MIN_SHOT = 4;
 /** Plus court, un morceau mal noté ne prouve rien. */
 const MIN_SPAN = 8;
 /** Note d'un morceau, en part de celle du morceau que le visiteur a montré, au-dessous de laquelle il n'a pas de dessin. */
-export const PART_OF_SHOWN = 0.5;
+const PART_OF_SHOWN = 0.5;
 
 interface Found {
     /** Dessin de chaque image de « a » ; -1 quand il n'existe pas. */
@@ -129,8 +129,10 @@ interface Found {
     /** Note de chaque image, et images où les dessins changent de plan. */
     notes: number[];
     cuts: number[];
+    /** Note de cette image avec un autre dessin ; null s'il n'a pas été essayé. */
+    noteOf: (index: number, drawing: number) => number | null;
 }
-const NOTHING: Pick<Found, 'score' | 'path' | 'notes' | 'cuts'> = { score: 0, path: [], notes: [], cuts: [] };
+const NOTHING: Omit<Found, 'drawings'> = { score: 0, path: [], notes: [], cuts: [], noteOf: () => null };
 
 /** Contours des images demandées, bornes comprises. */
 export type Look = (side: 'a' | 'b', first: number, last: number) => Promise<Float32Array[]>;
@@ -286,7 +288,7 @@ export async function drawingsOf({ first, middle, min, max, zoom }: Stretch, a: 
         if (alone && !fixed.slice(start, end).some(Boolean)) result.fill(-1, start, end);
         start = end;
     }
-    return { drawings: result, score: averageOf(loose), path: path.map(pose => pose.index + lowest), notes: loose.map(pose => pose.score), cuts: spans.slice(1) };
+    return { drawings: result, score: averageOf(loose), path: path.map(pose => pose.index + lowest), notes: loose.map(pose => pose.score), cuts: spans.slice(1), noteOf: (index, drawing) => noteIn(scores, index, drawing - lowest - places[index]!) };
 }
 
 /** Un plan voisin doit avancer dans les dessins : le même dessin ne sert pas à tous les plans d'à côté. */

@@ -163,6 +163,15 @@ export function scorePoses({ a, b, middle, slides }: ScoreJob): Float32Array {
     return scores;
 }
 
+/** Note d'une image avec le dessin à « step » images de celui du milieu ; null s'il n'a pas été noté. */
+export function noteIn(scores: Float32Array, index: number, step: number): number | null {
+    if (Math.abs(step) > REACH) return null;
+    const start = (index * SPAN + step + REACH) * SLIDES;
+    let best = -Infinity;
+    for (let at = start; at < start + SLIDES; at++) if (scores[at]! > best) best = scores[at]!;
+    return best === -Infinity ? null : best;
+}
+
 /** Meilleure note d'un même cadrage pour chaque groupe de « size » images notées. */
 export function bestOf(scores: Float32Array, size: number): number[] {
     return Array.from({ length: scores.length / (size * SPAN * SLIDES) }, (_, group) => {
@@ -184,9 +193,12 @@ const CUT = 0.35;
 const still = SLIDE_Y * WIDE + SLIDE_X;
 export const resemblance = (a: Float32Array, b: Float32Array) => alike(a, sumsOf(a), b, sumsOf(b), 0, 0);
 
+/** Ressemblance de chaque image avec celle d'avant. */
+export const linksOf = (features: Float32Array[]): number[] => features.map((feature, index) => (index ? resemblance(features[index - 1]!, feature) : 1));
+
 /** Premières images de chaque plan. « shy » : trouve aussi un changement moins net, quand rien n'y ressemble à côté (des dessins ont souvent un même cadre). */
-export function cutsOf(features: Float32Array[], shy = false): number[] {
-    const same = features.map((feature, index) => (index ? resemblance(features[index - 1]!, feature) : 1));
+export const cutsOf = (features: Float32Array[], shy = false): number[] => cutsIn(linksOf(features), shy);
+export function cutsIn(same: number[], shy = false): number[] {
     const alone = (value: number, index: number) => shy && value < SHY_CUT && value < Math.min(...same.slice(Math.max(0, index - 12), index), ...same.slice(index + 1, index + 13)) - APART;
     return same.flatMap((value, index) => ((value < CUT && value === Math.min(...same.slice(Math.max(0, index - 3), index + 4))) || alone(value, index) ? [index] : []));
 }
@@ -276,7 +288,7 @@ interface Pace {
 const changeOf = (before: Float32Array | undefined, after: Float32Array) => (before ? Math.min(1, Math.max(0, 1 - resemblance(before, after) - STILL_NOISE) / NEW_POSE) : 1);
 const STILL_NOISE = 0.01;
 const NEW_POSE = 0.3;
-export const changesOf = (features: Float32Array[], skip: number): number[] => features.map((feature, index) => (skip ? changeOf(features[index - skip], feature) : 0));
+const changesOf = (features: Float32Array[], skip: number): number[] => features.map((feature, index) => (skip ? changeOf(features[index - skip], feature) : 0));
 export const paceOf = (a: Float32Array[], b: Float32Array[]): Pick<Pace, 'a' | 'b'> => ({ a: changesOf(a, 1), b: Array.from({ length: MAX_SKIP + 1 }, (_, skip) => changesOf(b, skip)) });
 
 export interface Pose { /** Image de « b ». */ index: number; score: number }

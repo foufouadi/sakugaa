@@ -136,7 +136,8 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
     const duration = useRef(start?.fps ? 1 / start.fps : DEFAULT_FRAME_DURATION);
     /** Passage répété : milieu de sa première et de sa dernière image. */
     const loop = useRef<Region | null>(start?.loop ?? null);
-    const startTime = start?.time;
+    /** Ne vaut qu'à l'arrivée du lecteur : un calage corrigé ensuite ne doit pas le faire sauter. */
+    const [startTime] = useState(start?.time);
     /** Début de l'image affichée. */
     const shown = useRef(0);
     /** Milieu de l'image visée en pause : viser le milieu évite de tomber sur la voisine. */

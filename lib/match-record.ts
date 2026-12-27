@@ -5,7 +5,7 @@ import { momentIn, type Piece } from './pieces';
 /** À augmenter quand la recherche change : les anciens résultats sont refaits, sauf ceux vérifiés à la main. */
 export const MATCH_VERSION = 8;
 
-interface StillRecord { time: number | null; sure: boolean; framing: Framing | null; ratio: number; sheet: number }
+export interface StillRecord { time: number | null; sure: boolean; framing: Framing | null; ratio: number; sheet: number }
 /** Deux vidéos (« pieces », null sans calage sûr), ou une vidéo et un dessin fixe (« still »). */
 export type MatchRecord = { pieces: Piece[] | null; /** Images par seconde des deux vidéos. */ fps?: Rates | undefined } | { still: StillRecord };
 export type Rates = [number, number];
@@ -68,8 +68,10 @@ export function parseWrongFrame(value: unknown): WrongFrame | null {
     return within(time, 0, MAX_SECONDS) && within(frame, 1, MAX_FRAMES) && within(drawing, 1, MAX_FRAMES) ? { time: tidy(time), frame: Math.round(frame), drawing: Math.round(drawing) } : null;
 }
 
-/** Calage choisi à la main par un visiteur : moments en secondes, images comptées à partir de 1. */
-export interface SentFix { time: number; other: number; frame: number; drawing: number; /** Passage de l'animation signalé sans dessin. */ none?: { from: number; to: number }; /** Pose corrigée seule, sans le reste du passage. */ pose?: { from: number; to: number } }
+/** Dessin montré par un visiteur pour une image : moments en secondes, images comptées à partir de 1. */
+export interface SentFix { time: number; other: number; frame: number; drawing: number; /** Cette image n'a pas de dessin : son début et sa fin. */ none?: { from: number; to: number } }
+/** Ce qu'un visiteur a montré, et le résultat complet qui en découle. */
+export interface Correction { fixes: SentFix[]; result: MatchRecord }
 export const MAX_FIXES = 100;
 /** Passage de l'animation ; undefined s'il n'y en a pas, null s'il n'est pas valable. */
 function parsePart(value: unknown): { from: number; to: number } | null | undefined {
@@ -83,8 +85,8 @@ export function parseFixes(value: unknown): SentFix[] | null {
         const image = parseWrongFrame(item);
         const other = object(item)?.other;
         if (!image || !within(other, 0, MAX_SECONDS)) return null;
-        const [none, pose] = [parsePart(object(item)?.none), parsePart(object(item)?.pose)];
-        return none === null || pose === null ? null : { ...image, other: tidy(other), ...(none && { none }), ...(pose && { pose }) };
+        const none = parsePart(object(item)?.none);
+        return none === null ? null : { ...image, other: tidy(other), ...(none && { none }) };
     });
     return fixes.every(Boolean) ? fixes as SentFix[] : null;
 }

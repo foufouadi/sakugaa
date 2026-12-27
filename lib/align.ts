@@ -6,9 +6,10 @@
  */
 import { decodeFrames } from '@/lib/decode-frames';
 import { alignShots, type Shot, type Table } from '@/lib/align-shots';
+import type { Source } from '@/lib/frame-reader';
 import { bestFraming, fitRect, frameImage, H, likelyFramings, ratioOf, stretch, W, type Framing, type Gray } from '@/lib/framing';
 import { gifToVideo } from '@/lib/gif-video';
-import { receive, type Incoming } from '@/lib/incoming';
+import { receive } from '@/lib/incoming';
 import { describe, MIN_OVERLAP, similarity } from '@/lib/edges';
 import { createPool } from '@/lib/edges-pool';
 import { exactEdges, FRAME, type Alike, type Frames, type Passage } from '@/lib/exact-edges';
@@ -26,7 +27,7 @@ const SEEK_TIMEOUT_MS = 4000;
 /** Plus serré, un seul décalage pour toute la vidéo n'est plus assez sûr. */
 const MIN_SINGLE_ZOOM = 0.7;
 /** Image à montrer pendant la recherche. */
-export type Picture = HTMLVideoElement | VideoFrame | HTMLImageElement;
+type Picture = HTMLVideoElement | VideoFrame | HTMLImageElement;
 
 export interface MatchProgress {
     percent: number;
@@ -160,7 +161,7 @@ function createShrinker(videoWidth: number, videoHeight: number, scale = 1) {
     if (!context) throw new Error('Canvas indisponible');
     context.imageSmoothingQuality = 'high';
 
-    return (picture: Picture): Gray => {
+    return (picture: CanvasImageSource): Gray => {
         context.drawImage(picture, 0, 0, width, height);
         const { data } = context.getImageData(0, 0, width, height);
         const gray = new Float32Array(width * height);
@@ -201,9 +202,9 @@ const MAX_FILM = 7200;
 const SHOWN_EVERY = 6;
 
 /** Toutes les images d'un coup ; null si le navigateur ne sait pas décoder cette vidéo. */
-async function decodeSamples(source: Pick<Incoming, 'file' | 'ready' | 'index'>, signal: AbortSignal, report: Report): Promise<Pick<Samples, 'images' | 'between' | 'film'> | null> {
+async function decodeSamples(source: Source, signal: AbortSignal, report: Report): Promise<Pick<Samples, 'images' | 'between' | 'film'> | null> {
     const all: Gray[] = [];
-    let shrink: ((picture: Picture) => Gray) | undefined;
+    let shrink: ReturnType<typeof createShrinker> | undefined;
     let film: Film = { images: [], starts: [] };
     const complete = await decodeFrames(source, (duration, starts) => {
         film = { images: [], starts: [...starts, Math.max(duration, starts.at(-1)! + FRAME / 2)] };
@@ -223,6 +224,18 @@ async function decodeSamples(source: Pick<Incoming, 'file' | 'ready' | 'index'>,
     return complete ? { film, images: all.filter((_, i) => i % 2 === 0), between: all.filter((_, i) => i % 2 === 1) } : null;
 }
 
+/** Toutes les images d'une vidéo déjà ouverte ; null si ce navigateur ne sait pas les sortir. « onRead » : part déjà lue. */
+export async function readFilm(src: string, source: Source, signal: AbortSignal, onRead: (share: number) => void): Promise<Film | null> {
+    const known = recent.get(src)?.film;
+    if (known) return known;
+    const side = { read: 0, total: 0 };
+    const samples = await decodeSamples(source, signal, change => {
+        Object.assign(side, change);
+        onRead(side.total ? side.read / side.total : 0);
+    });
+    return samples?.film ?? null;
+}
+
 async function readSamples(src: string, signal: AbortSignal, report: Report): Promise<Samples> {
     const known = recent.get(src);
     if (known) {
@@ -233,7 +246,7 @@ async function readSamples(src: string, signal: AbortSignal, report: Report): Pr
         return known;
     }
     const incoming = await receive(src, MAX_BYTES, signal, (received, size) => report({ loaded: received / size, received, size }));
-    let source: Pick<Incoming, 'file' | 'ready' | 'index'> = incoming;
+    let source: Source = incoming;
     if (src.endsWith('.gif')) {
         await incoming.complete;
         const file = await gifToVideo(incoming.file, signal);
@@ -275,7 +288,7 @@ async function readSamples(src: string, signal: AbortSignal, report: Report): Pr
     }
 }
 
-export interface Match {
+interface Match {
     /** Calage, passage par passage ; null s'il n'est pas sûr. */
     pieces: Piece[] | null;
     /** Images par seconde des deux vidéos, si on les a toutes lues. */
@@ -296,7 +309,7 @@ function fpsOf({ starts }: Film): number {
     return 1 / (gaps[gaps.length >> 1] || FRAME);
 }
 
-export interface FoundStill {
+interface FoundStill {
     /** Milieu de l'image la plus ressemblante, en secondes ; null si aucune ne convient. */
     time: number | null;
     /** Assez ressemblante pour l'affirmer. */
@@ -548,4 +561,18 @@ async function refine(featuresA: Float32Array[], b: Samples, { first, last, shif
         [sides[0], b.images[i + shift]!, sides[1]].forEach((image, position) => { totals[position]! += similarity(featuresA[i]!, describe(frameImage(image, framing, ratio))); });
     }
     return shift * STEP + (totals.indexOf(Math.max(...totals)) - 1) * (totals.some(Boolean) ? FRAME : 0);
+}
+
+/** Place du dessin fixe sur l'image que le visiteur a montrée ; null si rien ne ressort. */
+export async function frameStill(picture: CanvasImageSource, width: number, height: number, stillSrc: string): Promise<Framing | null> {
+    const shown = createShrinker(width, height)(picture);
+    const image = await openImage(stillSrc);
+    const pool = createPool(new AbortController().signal);
+    try {
+        const still = createShrinker(image.naturalWidth, image.naturalHeight)(image);
+        const { located } = await pool.run({ images: [shown], framing: { kind: 'whole', zoom: 1, dx: 0, dy: 0 }, ratio: ratioOf(shown), still });
+        return located?.framing ?? null;
+    } finally {
+        pool.close();
+    }
 }

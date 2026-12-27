@@ -20,19 +20,31 @@ const MAX_AHEAD = 24;
 /** Images gardées juste avant celle demandée, pour reculer sans tout relire. */
 const BEHIND = 12;
 
-export interface FrameReader {
-    /** Nombre d'images à demander d'avance. */
-    ahead: number;
+/** Les images d'une vidéo, numérotées à partir de 0. */
+export interface Frames {
     count: number;
-    duration: number;
-    /** Images par seconde. */
-    fps: number;
     /** Rang de l'image affichée à ce moment. */
     at: (time: number) => number;
     /** Début d'une image, en secondes. */
     start: (order: number) => number;
     /** Milieu d'une image, en secondes. */
     middle: (order: number) => number;
+}
+
+/** Sans accès aux images : leur nombre et leur place, d'après leur cadence. */
+export function evenFrames(duration: number, fps: number): Frames {
+    const count = Math.max(1, Math.round(duration * fps));
+    return { count, at: time => Math.min(count - 1, Math.max(0, Math.floor(time * fps))), start: order => order / fps, middle: order => (order + 0.5) / fps };
+}
+
+export interface FrameReader extends Frames {
+    /** Le fichier, pour le relire en entier. */
+    source: Source;
+    /** Nombre d'images à demander d'avance. */
+    ahead: number;
+    duration: number;
+    /** Images par seconde. */
+    fps: number;
     /** Images à préparer, la plus urgente d'abord ; les autres sont oubliées. */
     want: (orders: number[]) => void;
     /** Cette image est-elle encore demandée ? Un autre a pu demander autre chose depuis. */
@@ -195,6 +207,7 @@ export async function openFrames(source: Source, onFail: () => void): Promise<Fr
     };
 
     return {
+        source,
         ahead,
         count: stamps.length,
         duration: starts.at(-1)!,

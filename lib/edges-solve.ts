@@ -4,7 +4,7 @@ import { describePoses, scorePoses, type DescribeJob, type ScoreJob } from '@/li
 import { locateStill, type StillMatch } from '@/lib/still';
 
 /** Contours de ces images, comparés à ceux de l'autre vidéo (« against ») ou à un dessin fixe (« still »). */
-interface SearchJob { images: Gray[]; framing: Framing; ratio: number; against?: Float32Array[]; still?: Gray }
+export interface SearchJob { images: Gray[]; framing: Framing; ratio: number; against?: Float32Array[]; still?: Gray }
 export interface SearchAnswer { features: Float32Array[]; found?: Found | undefined; located?: StillMatch | null | undefined }
 
 export type Job = SearchJob | DescribeJob | ScoreJob;
