@@ -86,6 +86,7 @@ export async function PopularList({ kind, period, page }: { kind: Kind; period: 
                 </div>
 
                 <ReadyFrames clips={shown.map(({ clip }) => clip)} />
+                <h2 className="sr-only">Ranking</h2>
                 {shown.length === 0 ? (
                     <p className="text-muted-foreground">Nothing here. <Link href={config.path} className="underline text-foreground">Back to the first page</Link></p>
                 ) : (

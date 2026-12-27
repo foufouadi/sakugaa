@@ -180,7 +180,7 @@ export default async function AnimationsPage({ searchParams }: PageProps) {
                         {drawn !== 0 && <Link
                             href={listHref(tags.includes(DRAWINGS) ? tags.filter(t => t !== DRAWINGS) : [...tags.filter(t => t !== `-${DRAWINGS}`), DRAWINGS], 1, top)}
                             prefetch={false}
-                            aria-pressed={tags.includes(DRAWINGS)}
+                            aria-current={tags.includes(DRAWINGS) ? 'true' : undefined}
                             className={`btn-smooth text-xs px-3.5 py-1.5 rounded-full font-medium border ${
                                 tags.includes(DRAWINGS)
                                     ? 'bg-white text-black border-white'
@@ -193,7 +193,7 @@ export default async function AnimationsPage({ searchParams }: PageProps) {
                             href={listHref(isComparableSearch(tags) ? tags.filter(t => t !== COMPARABLE) : [...tags.filter(t => t !== DRAWINGS && t !== `-${DRAWINGS}`), COMPARABLE], 1, top)}
                             prefetch={false}
                             rel="nofollow"
-                            aria-pressed={isComparableSearch(tags)}
+                            aria-current={isComparableSearch(tags) ? 'true' : undefined}
                             className={`btn-smooth text-xs px-3.5 py-1.5 rounded-full font-medium border ${
                                 isComparableSearch(tags)
                                     ? 'bg-white text-black border-white'

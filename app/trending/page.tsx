@@ -78,7 +78,7 @@ export default async function TrendingPage({ searchParams }: PageProps) {
                     </div>
                     <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
                         {canCompare && (
-                            <Link href={trendingHref(period, 1, !comparing)} prefetch={false} scroll={false} rel="nofollow" aria-pressed={comparing} className={`btn-smooth text-sm px-5 py-2.5 rounded-full font-medium border ${comparing ? 'bg-white text-black border-white' : 'bg-card text-muted-foreground border-border hover:border-white/30 hover:text-foreground'}`}>
+                            <Link href={trendingHref(period, 1, !comparing)} prefetch={false} scroll={false} rel="nofollow" aria-current={comparing ? 'true' : undefined} className={`btn-smooth text-sm px-5 py-2.5 rounded-full font-medium border ${comparing ? 'bg-white text-black border-white' : 'bg-card text-muted-foreground border-border hover:border-white/30 hover:text-foreground'}`}>
                                 <PendingLabel>Compare with drawings</PendingLabel>
                             </Link>
                         )}

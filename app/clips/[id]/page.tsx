@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Calendar, Clapperboard, ExternalLink, Star, User } from 'lucide-react';
+import { Calendar, Clapperboard, ExternalLink, Star, User, type LucideIcon } from 'lucide-react';
 import { CONTAINER } from '@/components/card-grid';
 import { BackLink } from '@/components/back-link';
 import { clipLabel } from '@/components/clip-card';
@@ -26,6 +26,19 @@ export const dynamic = 'force-dynamic';
 interface PageProps {
     params: Promise<{ id: string }>;
     searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+/** Une ligne des détails. L'icône est dans le titre : une liste de ce type n'accepte rien d'autre autour. */
+function Detail({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: React.ReactNode }) {
+    return (
+        <div className="relative pl-9">
+            <dt className="text-sm text-muted-foreground mb-1">
+                <Icon size={20} className="absolute left-0 top-0.5" aria-hidden="true" />
+                {label}
+            </dt>
+            {children}
+        </div>
+    );
 }
 
 function describe(clip: ClipDetail) {
@@ -173,38 +186,26 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                     <aside className="bg-card border border-border rounded-2xl p-6 md:p-7 h-fit lg:sticky lg:top-24">
                         <h2 className="text-lg font-bold text-foreground pb-4 mb-6 border-b border-border">Clip details</h2>
                         <dl className="space-y-6">
-                            <div className="flex items-start gap-4">
-                                <User size={20} className="text-muted-foreground mt-0.5 shrink-0" aria-hidden="true" />
-                                <div className="min-w-0">
-                                    <dt className="text-sm text-muted-foreground mb-1">{artists.length > 1 ? 'Animators' : 'Animator'}{clip.presumed && ' (presumed)'}</dt>
-                                    <dd className="font-semibold text-foreground">
-                                        {artists.length === 0 && 'Unknown'}
-                                        {artists.map((a, i) => (
-                                            <span key={a.name}>
-                                                {i > 0 && ', '}
-                                                <Link href={artistHref(a.name)} prefetch={false} className="underline decoration-white/30 underline-offset-4 hover:text-white">{prettyTag(a.name)}</Link>
-                                            </span>
-                                        ))}
-                                    </dd>
-                                </div>
-                            </div>
+                            <Detail icon={User} label={`${artists.length > 1 ? 'Animators' : 'Animator'}${clip.presumed ? ' (presumed)' : ''}`}>
+                                <dd className="font-semibold text-foreground">
+                                    {artists.length === 0 && 'Unknown'}
+                                    {artists.map((a, i) => (
+                                        <span key={a.name}>
+                                            {i > 0 && ', '}
+                                            <Link href={artistHref(a.name)} prefetch={false} className="underline decoration-white/30 underline-offset-4 hover:text-white">{prettyTag(a.name)}</Link>
+                                        </span>
+                                    ))}
+                                </dd>
+                            </Detail>
                             {series.length > 0 && (
-                                <div className="flex items-start gap-4">
-                                    <Clapperboard size={20} className="text-muted-foreground mt-0.5 shrink-0" aria-hidden="true" />
-                                    <div className="min-w-0">
-                                        <dt className="text-sm text-muted-foreground mb-1">Series</dt>
-                                        <dd className="font-semibold text-foreground">{mainSeries ? <Link href={animeHref(mainSeries.name)} prefetch={false} className="underline decoration-white/30 underline-offset-4 hover:text-white">{clip.title}</Link> : clip.title}{clip.source && !isLink(clip.source) && <span className="font-normal text-muted-foreground"> {clip.source}</span>}</dd>
-                                    </div>
-                                </div>
+                                <Detail icon={Clapperboard} label="Series">
+                                    <dd className="font-semibold text-foreground">{mainSeries ? <Link href={animeHref(mainSeries.name)} prefetch={false} className="underline decoration-white/30 underline-offset-4 hover:text-white">{clip.title}</Link> : clip.title}{clip.source && !isLink(clip.source) && <span className="font-normal text-muted-foreground"> {clip.source}</span>}</dd>
+                                </Detail>
                             )}
-                            <div className="flex items-start gap-4">
-                                <Calendar size={20} className="text-muted-foreground mt-0.5 shrink-0" aria-hidden="true" />
-                                <div className="min-w-0">
-                                    <dt className="text-sm text-muted-foreground mb-1">Added</dt>
-                                    <dd className="font-semibold text-foreground">{formatDate(clip.createdAt)}</dd>
-                                    <dd className="text-sm text-muted-foreground truncate">by {clip.uploader}</dd>
-                                </div>
-                            </div>
+                            <Detail icon={Calendar} label="Added">
+                                <dd className="font-semibold text-foreground">{formatDate(clip.createdAt)}</dd>
+                                <dd className="text-sm text-muted-foreground truncate">by {clip.uploader}</dd>
+                            </Detail>
                         </dl>
                         {/* La source d'origine s'ajoute au lien Sakugabooru, elle ne le remplace pas. */}
                         <div className="flex flex-col gap-3 mt-8">

@@ -120,10 +120,10 @@ export async function TagClips({ tag, title, subtitle, basePath, state, withAnim
                         {(drawn !== 0 || canCompare) && (
                             <>
                                 <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
-                                {drawn !== 0 && <Link href={go({ tags: drawings ? state.tags.filter(t => t !== DRAWINGS) : [...state.tags.filter(t => t !== `-${DRAWINGS}` && t !== COMPARABLE), DRAWINGS] })} prefetch={false} scroll={false} aria-pressed={drawings} className={drawings ? CHIP_ON : CHIP_OFF}>
+                                {drawn !== 0 && <Link href={go({ tags: drawings ? state.tags.filter(t => t !== DRAWINGS) : [...state.tags.filter(t => t !== `-${DRAWINGS}` && t !== COMPARABLE), DRAWINGS] })} prefetch={false} scroll={false} aria-current={drawings ? 'true' : undefined} className={drawings ? CHIP_ON : CHIP_OFF}>
                                     <PendingLabel>Drawings only</PendingLabel>
                                 </Link>}
-                                {canCompare && <Link href={go({ tags: comparing ? state.tags.filter(t => t !== COMPARABLE) : [...state.tags.filter(t => t !== DRAWINGS && t !== `-${DRAWINGS}`), COMPARABLE] })} prefetch={false} scroll={false} rel="nofollow" aria-pressed={comparing} className={comparing ? CHIP_ON : CHIP_OFF}>
+                                {canCompare && <Link href={go({ tags: comparing ? state.tags.filter(t => t !== COMPARABLE) : [...state.tags.filter(t => t !== DRAWINGS && t !== `-${DRAWINGS}`), COMPARABLE] })} prefetch={false} scroll={false} rel="nofollow" aria-current={comparing ? 'true' : undefined} className={comparing ? CHIP_ON : CHIP_OFF}>
                                     <PendingLabel>Compare with drawings</PendingLabel>
                                 </Link>}
                             </>
