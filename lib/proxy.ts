@@ -1,3 +1,5 @@
+import { stillId } from '@/lib/small-image';
+
 const SAKUGABOORU_DATA = /^https?:\/\/(?:www\.)?sakugabooru\.com\/data\/(.+)$/;
 
 /**
@@ -9,6 +11,15 @@ export function imageUrl(url: string | undefined | null): string {
     const match = url.match(SAKUGABOORU_DATA);
     return match ? `/api/proxy/${match[1]}` : url.replace(/^http:/, 'https:');
 }
+
+/** Petite version d'un dessin fixe, pour les cartes, ou '' si ce fichier n'en est pas un. */
+export function smallUrl(url: string | undefined | null): string {
+    const file = url?.match(SAKUGABOORU_DATA)?.[1];
+    return file && stillId(file) ? `/api/small/${file}` : '';
+}
+
+/** Les favoris d'avant gardent l'adresse du fichier d'origine, bien trop lourd pour une carte. */
+export const lighter = (poster: string) => poster.replace(/^\/api\/proxy\/(?=[a-f0-9]{32}\.(?:jpe?g|png)$)/i, '/api/small/');
 
 /**
  * Vidéos : toujours servies par le CDN de Sakugabooru, jamais par notre proxy.

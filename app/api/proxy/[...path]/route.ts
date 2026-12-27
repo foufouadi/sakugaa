@@ -1,47 +1,24 @@
-import { NextRequest, NextResponse } from "next/server";
-import { cachedFetch } from "@/lib/edge-cache";
+import { NextResponse } from "next/server";
+import { sourceImage } from "@/lib/source-image";
 
 const IMAGE = /^(?:(?:preview|sample|jpeg)\/)?[a-f0-9]{32}\.(?:jpg|jpeg|png|gif|webp)$/i;
 const VIDEO = /^[a-f0-9]{32}\.(?:mp4|webm|mov)$/i;
 
-/**
- * Le navigateur va chercher l'image lui-même chez Sakugabooru, comme il le fait déjà pour les vidéos :
- * il y arrive souvent quand Cloudflare n'y arrive pas. La raison est lue par worker.ts pour les
- * statistiques, puis retirée.
- */
-const fromSource = (sourceUrl: string, reason: string) =>
-    new NextResponse(null, { status: 302, headers: { Location: sourceUrl, 'Cache-Control': 'no-store', 'X-Sakugaa-Note': `Sakugabooru image: ${reason}`.replace(/[^\x20-\x7e]/g, ' ').slice(0, 200) } });
-
-export async function GET(
-    _request: NextRequest,
-    context: { params: Promise<{ path: string[] }> }
-) {
-    const path = (await context.params).path.join('/');
-    const sourceUrl = `https://www.sakugabooru.com/data/${path}`;
+export async function GET(_request: Request, { params }: { params: Promise<{ path: string[] }> }) {
+    const path = (await params).path.join('/');
 
     // Les vidéos ne transitent plus par ici : on renvoie vers le CDN source,
     // qui sait répondre aux requêtes partielles (voir lib/proxy.ts).
-    if (VIDEO.test(path)) return NextResponse.redirect(sourceUrl, 308);
+    if (VIDEO.test(path)) return NextResponse.redirect(`https://www.sakugabooru.com/data/${path}`, 308);
     if (!IMAGE.test(path)) return NextResponse.json({ error: 'Invalid path' }, { status: 400 });
 
-    try {
-        const response = await cachedFetch(sourceUrl, 2592000, {
-            headers: { 'User-Agent': 'Sakugaa/1.0 (https://sakugaa.com)' },
-        });
-        if (!response.ok) {
-            if (response.status === 404) return new NextResponse('Not found', { status: 404 });
-            await response.body?.cancel();
-            return fromSource(sourceUrl, `HTTP ${response.status}`);
-        }
-        return new NextResponse(response.body, {
-            headers: {
-                'Content-Type': response.headers.get('content-type') || 'image/jpeg',
-                'Cache-Control': 'public, max-age=2592000, immutable',
-                'CDN-Cache-Control': 'public, max-age=2592000',
-            },
-        });
-    } catch (error) {
-        console.error('Proxy fetch error:', error);
-        return fromSource(sourceUrl, error instanceof Error ? error.message : 'unknown error');
-    }
+    const image = await sourceImage(path);
+    if (!image.ok) return image;
+    return new Response(image.body, {
+        headers: {
+            'Content-Type': image.headers.get('content-type') || 'image/jpeg',
+            'Cache-Control': 'public, max-age=2592000, immutable',
+            'CDN-Cache-Control': 'public, max-age=2592000',
+        },
+    });
 }
