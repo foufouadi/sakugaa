@@ -131,7 +131,7 @@ function budgetText({ budget = [] }: Stats): string {
     const [today, before] = budget;
     if (!today) return 'Aucune extraction comptée.';
     const last = today.day === new Date().toISOString().slice(0, 10) ? 'Aujourd\'hui' : `Le ${slotLabel(today.day)}`;
-    return `${last} : ${fmt(today.used)} sur ${fmt(today.limit)}${before ? `. Le ${slotLabel(before.day)} : ${fmt(before.used)}` : ''}. Le compteur repart de zéro à minuit, temps universel.`;
+    return `${last} : ${fmt(today.used)} sur ${fmt(today.limit)}${before ? `. Le ${slotLabel(before.day)} : ${fmt(before.used)}` : ''}. Un extrait vidéo en compte 8. Le compteur repart de zéro à minuit, temps universel.`;
 }
 
 /** Erreurs, incidents, robots : ce qui ne parle pas des visiteurs. */
