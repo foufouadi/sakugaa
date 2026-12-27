@@ -11,7 +11,7 @@ const MIN_GAP_MS = 12;
  * l'iPhone peut ne pas fournir les images d'une vidéo transparente, et elle prend le relais si la copie échoue.
  * La place de la vidéo et son lancement reviennent au composant qui l'utilise.
  */
-export function SilentVideo({ ref, loop = false }: { ref: RefObject<HTMLVideoElement | null>; loop?: boolean }) {
+export function SilentVideo({ ref }: { ref: RefObject<HTMLVideoElement | null> }) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
 
     useEffect(() => {
@@ -54,7 +54,7 @@ export function SilentVideo({ ref, loop = false }: { ref: RefObject<HTMLVideoEle
     const place = "absolute inset-0 w-full h-full object-cover pointer-events-none opacity-0";
     return (
         <>
-            <video ref={ref} muted loop={loop} playsInline preload="auto" disablePictureInPicture disableRemotePlayback tabIndex={-1} aria-hidden="true" className={place} />
+            <video ref={ref} muted playsInline preload="auto" disablePictureInPicture disableRemotePlayback tabIndex={-1} aria-hidden="true" className={place} />
             <canvas ref={canvasRef} aria-hidden="true" className={place} />
         </>
     );

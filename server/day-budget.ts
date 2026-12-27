@@ -19,6 +19,8 @@ const LIMITS = {
     moment: { each: 300, all: 3_000 },
     /** Petites versions des dessins (voir lib/small-image.ts) : Cloudflare en offre 5 000 par mois. */
     small: { each: 300, all: 1_000 },
+    /** Extraits de vidéos (voir lib/excerpt.ts), comptés aussi dans lib/frame-budget.ts. */
+    excerpt: { each: 60, all: 400 },
 };
 
 const today = () => new Date().toISOString().slice(0, 10);

@@ -33,7 +33,7 @@ export function AdminDaily() {
                             ['Téléchargements · comparateur · favoris', `${fmt(day.downloads)} · ${fmt(day.compares)} · ${fmt(day.favorites)}`],
                             ['Recherches', fmt(day.searches)],
                             ['Comptes créés', fmt(day.accounts)],
-                            ['Images fabriquées', day.frames === null ? 'inconnu' : fmt(day.frames)],
+                            ['Images fabriquées (un extrait vidéo en compte 8)', day.frames === null ? 'inconnu' : fmt(day.frames)],
                         ]} />
                     </Card>
                 );

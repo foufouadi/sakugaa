@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Priority } from "@/components/card-grid";
 import { ClipImage } from "@/components/clip-image";
 import { SilentVideo } from "@/components/silent-video";
+import { loadLight } from "@/lib/light-video";
 import { savesData } from "@/lib/save-data";
 
 const HOVER_DELAY = 120;
@@ -82,22 +83,20 @@ function PreviewVideo({ src }: { src: string }) {
     useEffect(() => {
         const video = ref.current;
         if (!video) return;
-        video.src = src;
         // Économie d'énergie sur iPhone : lecture refusée, on garde la miniature.
-        video.play().catch((error: DOMException) => {
+        const play = () => void video.play().catch((error: DOMException) => {
             if (error.name === 'NotAllowedError') setBlocked(true);
         });
-        return () => {
-            // Retirer le src est le seul moyen fiable d'arrêter le téléchargement.
-            video.pause();
-            video.removeAttribute('src');
-            video.load();
-        };
+        // À la souris, on reste sur la carte pour regarder : le clip continue après l'extrait.
+        const whole = window.matchMedia('(hover: hover)').matches && !savesData();
+        const stop = loadLight(video, { src, width: 854, whole, play });
+        play();
+        return stop;
     }, [src]);
 
     if (blocked) return null;
 
-    return <SilentVideo ref={ref} loop />;
+    return <SilentVideo ref={ref} />;
 }
 
 interface ClipPreviewProps {
@@ -111,8 +110,8 @@ interface ClipPreviewProps {
 }
 
 /**
- * Première image du clip, puis la vidéo au survol de la carte parente. La vidéo
- * n'existe dans la page que pendant le survol : rien n'est téléchargé avant.
+ * Première image du clip, puis la vidéo au survol de la carte parente, en commençant par un extrait léger.
+ * La vidéo n'existe dans la page que pendant le survol : rien n'est téléchargé avant.
  */
 export function ClipPreview({ videoSrc, frame, poster, alt, priority }: ClipPreviewProps) {
     const ref = useRef<HTMLDivElement>(null);

@@ -1,10 +1,10 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
-import { edgeCache, fetchWithTimeout } from '@/lib/edge-cache';
+import { edgeCache } from '@/lib/edge-cache';
 import { DAILY_LIMIT, isSpent, spendFrame, type BudgetEnv } from '@/lib/frame-budget';
 import { frameKey, frameResponse, frameStoreKey, frameTime, type FrameStore } from '@/lib/frame-key';
-import { findTrailingIndex, joinHeadAndIndex } from '@/lib/mp4';
 import { findWindow } from '@/lib/mp4-window';
 import { rateLimitKey } from '@/lib/rate-limit';
+import { readHead, readRange, sourceVideo } from '@/lib/read-mp4';
 import { withinBudget } from '@/server/day-budget';
 import type { AccountEnv } from '@/server/env';
 
@@ -15,8 +15,6 @@ import type { AccountEnv } from '@/server/env';
  */
 const VIDEO = /^[a-f0-9]{32}\.mp4$/i;
 const WIDTH = 1280;
-const HEAD_BYTES = 1_000_000;
-const MAX_INDEX_BYTES = 2_000_000;
 /** Au-delà, l'image complète précédente est trop loin : on garde le début du clip. */
 const MAX_WINDOW_BYTES = 8_000_000;
 const OVERLOADED = /too many requests/i;
@@ -24,7 +22,6 @@ const RETRY_DELAYS_MS = [700, 1_800];
 /** En dessous de ce poids, l'image est noire, blanche ou presque unie. */
 const BLANK_BYTES = 22_000;
 const HOUR = 3_600;
-const HEADERS = { 'User-Agent': 'Sakugaa/1.0 (https://sakugaa.com)' };
 
 interface RateLimit { limit(options: { key: string }): Promise<{ success: boolean }> }
 
@@ -74,34 +71,10 @@ async function extract(media: Media, video: Uint8Array<ArrayBuffer>, env: Budget
     return best;
 }
 
-async function readRange(url: string, range: string, maxBytes: number): Promise<Uint8Array<ArrayBuffer>> {
-    const response = await fetchWithTimeout(url, { headers: { ...HEADERS, Range: `bytes=${range}` } });
-    // Sans réponse partielle, on recevrait la vidéo entière.
-    if (response.status !== 206 || Number(response.headers.get('content-length')) > maxBytes) {
-        await response.body?.cancel();
-        throw new Error(response.status === 206 ? 'video too heavy' : `video unreadable (HTTP ${response.status})`);
-    }
-    return new Uint8Array(await response.arrayBuffer());
-}
-
-/** Début du fichier, recollé à son index quand celui-ci se trouve à la fin. */
-async function readHead(url: string): Promise<Uint8Array<ArrayBuffer> | null> {
-    const head = await readRange(url, `0-${HEAD_BYTES - 1}`, HEAD_BYTES);
-    const split = findTrailingIndex(head);
-    if (!split || split.end <= head.byteLength) return head;
-    const index = await readRange(url, `${split.end}-`, MAX_INDEX_BYTES);
-    return joinHeadAndIndex(head, index, split);
-}
-
-/** Lit environ 1 Mo, quelle que soit la taille de la vidéo. */
-async function firstFrame(media: Media, url: string, env: BudgetEnv): Promise<ArrayBuffer | null> {
-    const head = await readHead(url);
-    return head && extract(media, head, env);
-}
+const firstFrame = async (media: Media, url: string, env: BudgetEnv) => extract(media, await readHead(url), env);
 
 async function frameAt(media: Media, url: string, time: number, env: BudgetEnv): Promise<ArrayBuffer | null> {
-    const head = await readHead(url);
-    const window = head && findWindow(head, time);
+    const window = findWindow(await readHead(url), time);
     if (!window || window.end - window.start > MAX_WINDOW_BYTES) throw new Error('moment not found');
     const samples = await readRange(url, `${window.start}-${window.end - 1}`, MAX_WINDOW_BYTES);
     return extractAt(media, window.build(samples), `${window.time.toFixed(3)}s`, env);
@@ -145,7 +118,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
     }
     if (!media) return new Response('Not available', { status: 404 });
 
-    const url = `https://www.sakugabooru.com/data/${file}`;
+    const url = sourceVideo(file);
     let overloaded = false;
     let spent = false;
     let reason = '';

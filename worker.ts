@@ -6,6 +6,7 @@
 // @ts-expect-error : fichier créé par « opennextjs-cloudflare build », sans types.
 import next from './.open-next/worker.js';
 import { errorNote } from './lib/error-note';
+import { askedExcerpt, excerptResponse, partOf } from './lib/excerpt';
 import { frameKey, frameResponse, frameStoreKey, frameTime, type FrameStore } from './lib/frame-key';
 import { isIncomplete } from './lib/incomplete';
 import { damagedState, ROUTER_STATE } from './lib/router-state';
@@ -57,11 +58,11 @@ const BROKEN = /\$RX\(|data-dgst=|:E\{"digest"/;
 
 const pageCache = () => (globalThis as unknown as { caches: { default: Cache } }).caches.default;
 
-/** Image déjà fabriquée : dans le cache de cette ville, sinon dans R2, commun à toutes les villes. */
-async function readyImage(key: string, name: string, toResponse: (image: ArrayBuffer) => Response, env: Env, ctx: Context): Promise<Response | undefined> {
+/** Image ou extrait déjà fabriqué : dans le cache de cette ville, sinon dans R2, commun à toutes les villes. */
+async function readyFile(key: string, name: string, toResponse: (file: ArrayBuffer) => Response, env: Env, ctx: Context): Promise<Response | undefined> {
     const hit = await pageCache().match(key);
     // Un échec récent y est noté aussi, en texte.
-    if (hit?.headers.get('content-type')?.startsWith('image/')) return hit;
+    if (hit && !hit.headers.get('content-type')?.startsWith('text/')) return hit;
     await hit?.body?.cancel();
     const stored = await env.FRAMES?.get(name).catch(() => null);
     if (!stored) return undefined;
@@ -72,10 +73,10 @@ async function readyImage(key: string, name: string, toResponse: (image: ArrayBu
 
 function cachedFrame(url: URL, file: string, env: Env, ctx: Context) {
     const time = frameTime(url);
-    return readyImage(frameKey(file, time), frameStoreKey(file, time), frameResponse, env, ctx);
+    return readyFile(frameKey(file, time), frameStoreKey(file, time), frameResponse, env, ctx);
 }
 
-/** Rien n'est fabriqué pour un robot : c'est compté (voir lib/frame-budget.ts et lib/small-image.ts). */
+/** Rien n'est fabriqué pour un robot : c'est compté (voir server/day-budget.ts). */
 const forRobot = (path: string) => new Response(null, { status: 302, headers: { Location: `/api/proxy/${path}`, 'Cache-Control': 'no-store' } });
 
 async function pageKey(request: Request, url: URL, version: string): Promise<string> {
@@ -162,9 +163,15 @@ async function handle(request: Request, url: URL, env: Env, ctx: Context): Promi
     const drawing = url.pathname.startsWith(SMALL) ? url.pathname.slice(SMALL.length) : '';
     const id = stillId(drawing);
     if (id) {
-        const ready = await readyImage(smallKey(id), smallStoreKey(id), smallResponse, env, ctx);
+        const ready = await readyFile(smallKey(id), smallStoreKey(id), smallResponse, env, ctx);
         if (ready) return ready;
         return isPlainRobot(request) ? forRobot(drawing) : next.fetch(request, env, ctx);
+    }
+    const excerpt = askedExcerpt(url.pathname);
+    if (excerpt) {
+        const ready = await readyFile(excerpt.key, excerpt.name, excerptResponse, env, ctx);
+        if (ready) return partOf(ready, request.headers.get('range'));
+        return isPlainRobot(request) ? new Response(null, { status: 204 }) : next.fetch(request, env, ctx);
     }
 
     return isPage(url) && env.VERSION?.id ? servePage(request, url, env.VERSION.id, env, ctx) : next.fetch(request, env, ctx);

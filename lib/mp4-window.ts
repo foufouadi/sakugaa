@@ -1,6 +1,6 @@
 /**
- * Découpe un MP4 autour d'une image : de l'image complète qui la précède jusqu'à
- * elle. On évite ainsi de lire toute la vidéo pour n'en extraire qu'un instant.
+ * Découpe un MP4 sans lire toute la vidéo : autour d'une image, de l'image complète
+ * qui la précède jusqu'à elle, ou son début.
  */
 import type { ColorCodes } from '@/lib/video-color';
 
@@ -93,13 +93,16 @@ function runs(data: Bytes, table: Box): number[] {
     return values;
 }
 
-export interface Mp4Window {
+interface Mp4Cut {
     /** Partie du fichier à lire. */
     start: number;
     end: number;
+    build(media: Bytes): Bytes;
+}
+
+export interface Mp4Window extends Mp4Cut {
     /** Position de l'image voulue dans la mini-vidéo, en secondes. */
     time: number;
-    build(media: Bytes): Bytes;
 }
 
 /** Où se trouve chaque image de la vidéo, et quand elle s'affiche. `file` doit contenir l'index complet (moov). */
@@ -177,6 +180,71 @@ function readTrack(file: Bytes) {
     return { view, track, movieHeader, info, table, part, stsd, durations, count, shift, size, shownAt, offsets, mediaScale, movieScale, origin: origin - delay, isKey };
 }
 
+type Track = NonNullable<ReturnType<typeof readTrack>>;
+
+/** Copie d'un en-tête (mvhd, tkhd ou mdhd) où est écrite une autre durée. */
+function withDuration(file: Bytes, header: Box, duration: number): Bytes {
+    const copy = file.slice(header.start, header.end);
+    const view = viewOf(copy);
+    const body = header.body - header.start;
+    const at = body + (header.type === 'tkhd' ? 20 : 16);
+    if (view.getUint8(body)) view.setBigUint64(at + 8, BigInt(duration));
+    else view.setUint32(at, duration);
+    return copy;
+}
+
+/** Mini-vidéo faite des images `first` à `last`, qui se suivent dans l'ordre de décodage. `exact` y écrit sa vraie durée. */
+function cutTrack(file: Bytes, found: Track, first: number, last: number, exact = false): Mp4Cut {
+    const { track, movieHeader, info, part, stsd, durations, shift, size, offsets, mediaScale, movieScale, isKey } = found;
+    const samples = Array.from({ length: last + 1 - first }, (_, i) => first + i);
+    let [start, end, length] = [Infinity, 0, 0];
+    for (const i of samples) {
+        const at = offsets[i] ?? 0;
+        start = Math.min(start, at);
+        end = Math.max(end, at + size(i));
+        length += durations[i] ?? 0;
+    }
+    const shown = Math.ceil(length / mediaScale * movieScale);
+    // Seules les images complètes permettent de commencer à lire : elles sont listées.
+    const keys = samples.flatMap((sample, i) => (i === 0 || !isKey || isKey.has(sample) ? [i + 1] : []));
+
+    const copy = (source: Box) => file.slice(source.start, source.end);
+    const copies = (parent: Box, ...types: string[]) =>
+        boxes(file, parent.body, parent.end).filter(child => types.includes(child.type)).map(child => !exact ? copy(child)
+            : child.type === 'tkhd' ? withDuration(file, child, shown) : child.type === 'mdhd' ? withDuration(file, child, length) : copy(child));
+    const mdia = part(track, 'mdia')!;
+
+    const index = (mediaStart: number) => box('moov',
+        exact ? withDuration(file, movieHeader, shown) : copy(movieHeader),
+        box('trak',
+            ...copies(track, 'tkhd'),
+            box('edts', box('elst', words(0, 1, shown, shift(first), 0x10000))),
+            box('mdia',
+                ...copies(mdia, 'mdhd', 'hdlr'),
+                box('minf',
+                    ...copies(info, 'vmhd', 'dinf'),
+                    box('stbl',
+                        copy(stsd),
+                        box('stts', words(0, samples.length, ...samples.flatMap(i => [1, durations[i] ?? 0]))),
+                        box('ctts', words(0x01000000, samples.length, ...samples.flatMap(i => [1, shift(i)]))),
+                        box('stss', words(0, keys.length, ...keys)),
+                        box('stsc', words(0, 1, 1, 1, 1)),
+                        box('stsz', words(0, 0, samples.length, ...samples.map(size))),
+                        box('stco', words(0, samples.length, ...samples.map(i => (offsets[i] ?? 0) - start + mediaStart)))
+                    )))));
+
+    return {
+        start,
+        end,
+        build(media) {
+            const type = box('ftyp', new TextEncoder().encode('isom'), words(512), new TextEncoder().encode('isomiso2avc1mp41'));
+            const mediaStart = type.byteLength + index(0).byteLength + 8;
+            // Sans passer par box() : les images ne sont copiées qu'une fois.
+            return concat([type, index(mediaStart), words(media.byteLength + 8), new TextEncoder().encode('mdat'), media]);
+        },
+    };
+}
+
 export interface VideoSample { offset: number; size: number; key: boolean; /** Moment d'affichage, en secondes. */ time: number }
 
 /** Images d'une vidéo H.264 dans l'ordre de décodage, pour les lire sans lecteur ; null pour un autre format. */
@@ -205,7 +273,7 @@ export function videoSamples(file: Bytes): { config: VideoDecoderConfig; samples
 export function findWindow(file: Bytes, time: number): Mp4Window | null {
     const found = readTrack(file);
     if (!found) return null;
-    const { track, movieHeader, info, part, stsd, durations, count, shift, size, shownAt, offsets, mediaScale, movieScale, origin, isKey } = found;
+    const { durations, count, shownAt, mediaScale, origin, isKey } = found;
     const wanted = time * mediaScale + origin;
 
     let target = 0;
@@ -218,44 +286,27 @@ export function findWindow(file: Bytes, time: number): Mp4Window | null {
         key = 0;
         for (const index of isKey) if (index <= target && shownAt(index) <= shownAt(target)) key = index;
     }
-
-    const samples = Array.from({ length: Math.min(count, target + TRAILING_SAMPLES + 1) - key }, (_, i) => key + i);
-    const start = Math.min(...samples.map(i => offsets[i] ?? 0));
-    const end = Math.max(...samples.map(i => (offsets[i] ?? 0) + size(i)));
-    const length = samples.reduce((sum, i) => sum + (durations[i] ?? 0), 0);
-
-    const copy = (source: Box) => file.slice(source.start, source.end);
-    const copies = (parent: Box, ...types: string[]) =>
-        boxes(file, parent.body, parent.end).filter(child => types.includes(child.type)).map(copy);
-    const mdia = part(track, 'mdia')!;
-
-    const index = (mediaStart: number) => box('moov',
-        copy(movieHeader),
-        box('trak',
-            ...copies(track, 'tkhd'),
-            box('edts', box('elst', words(0, 1, Math.ceil(length / mediaScale * movieScale), shift(key), 0x10000))),
-            box('mdia',
-                ...copies(mdia, 'mdhd', 'hdlr'),
-                box('minf',
-                    ...copies(info, 'vmhd', 'dinf'),
-                    box('stbl',
-                        copy(stsd),
-                        box('stts', words(0, samples.length, ...samples.flatMap(i => [1, durations[i] ?? 0]))),
-                        box('ctts', words(0x01000000, samples.length, ...samples.flatMap(i => [1, shift(i)]))),
-                        box('stss', words(0, 1, 1)),
-                        box('stsc', words(0, 1, 1, 1, 1)),
-                        box('stsz', words(0, 0, samples.length, ...samples.map(size))),
-                        box('stco', words(0, samples.length, ...samples.map(i => (offsets[i] ?? 0) - start + mediaStart)))
-                    )))));
-
     return {
-        start,
-        end,
+        ...cutTrack(file, found, key, Math.min(count - 1, target + TRAILING_SAMPLES)),
         time: (shownAt(target) - shownAt(key) + (durations[target] ?? 0) / 2) / mediaScale,
-        build(media) {
-            const type = box('ftyp', new TextEncoder().encode('isom'), words(512), new TextEncoder().encode('isomiso2avc1mp41'));
-            const mediaStart = type.byteLength + index(0).byteLength + 8;
-            return concat([type, index(mediaStart), box('mdat', media)]);
-        },
     };
+}
+
+/** Le début de la vidéo, sans le son : au plus `seconds` secondes, et `maxBytes` octets à lire. */
+export function findStart(file: Bytes, seconds: number, maxBytes: number): Mp4Cut | null {
+    const found = readTrack(file);
+    if (!found) return null;
+    const { count, shownAt, offsets, size, mediaScale, origin } = found;
+    // Une image peut être rangée avant d'autres qui se montrent plus tôt : on ne coupe que là où il n'en manque aucune.
+    const next = new Array<number>(count + 1).fill(Infinity);
+    for (let i = count - 1; i >= 0; i--) next[i] = Math.min(next[i + 1]!, shownAt(i));
+    let [last, latest, start, end] = [-1, -Infinity, Infinity, 0];
+    for (let i = 0; i < count; i++) {
+        latest = Math.max(latest, shownAt(i));
+        start = Math.min(start, offsets[i]!);
+        end = Math.max(end, offsets[i]! + size(i));
+        if (latest >= origin + seconds * mediaScale || end - start > maxBytes) break;
+        if (latest < next[i + 1]!) last = i;
+    }
+    return last < 0 ? null : cutTrack(file, found, 0, last, true);
 }
