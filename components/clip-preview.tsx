@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { Priority } from "@/components/card-grid";
 import { ClipImage } from "@/components/clip-image";
 import { SilentVideo } from "@/components/silent-video";
+import { savesData } from "@/lib/save-data";
 
 const HOVER_DELAY = 120;
 const SETTLE_DELAY = 250;
@@ -71,10 +73,7 @@ function observeTouch(element: Element, setActive: SetActive) {
     };
 }
 
-export function shouldSaveData() {
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    return Boolean(connection?.saveData) || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
+export const shouldSaveData = () => savesData() || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function PreviewVideo({ src }: { src: string }) {
     const ref = useRef<HTMLVideoElement>(null);
@@ -108,15 +107,14 @@ interface ClipPreviewProps {
     frame: string;
     poster: string;
     alt: string;
-    /** Image visible dès l'ouverture de la page : chargée en priorité. */
-    priority?: boolean;
+    priority?: Priority | undefined;
 }
 
 /**
  * Première image du clip, puis la vidéo au survol de la carte parente. La vidéo
  * n'existe dans la page que pendant le survol : rien n'est téléchargé avant.
  */
-export function ClipPreview({ videoSrc, frame, poster, alt, priority = false }: ClipPreviewProps) {
+export function ClipPreview({ videoSrc, frame, poster, alt, priority }: ClipPreviewProps) {
     const ref = useRef<HTMLDivElement>(null);
     const [active, setActive] = useState(false);
 

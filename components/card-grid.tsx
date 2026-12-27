@@ -3,3 +3,9 @@ export const CONTAINER = 'mx-auto w-full max-w-[2100px] px-5 md:px-10 2xl:px-16'
 
 /** Grille commune : trois grandes cartes égales par rangée, bien espacées. */
 export const CARD_GRID = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 2xl:gap-12';
+
+/** « first » : l'image la plus en vue, demandée avant les autres. « soon » : ses voisines, visibles aussi à l'ouverture. */
+export type Priority = 'first' | 'soon';
+
+/** Pour une liste en haut de la page. Sur un téléphone, une seule carte se voit à l'ouverture ; sur un ordinateur, une rangée ou deux. */
+export const cardPriority = (index: number): Priority | undefined => index === 0 ? 'first' : index < 3 ? 'soon' : undefined;

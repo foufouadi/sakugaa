@@ -43,7 +43,7 @@ function FeaturedClip({ clip, period }: { clip: ClipCardData; period: string }) 
             prefetch={false}
             className="group relative block lg:col-span-2 lg:row-span-2 aspect-video lg:aspect-auto overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-200 hover:border-white/30"
         >
-            <ClipImage frame={clip.frame} poster={clip.poster} alt={clipLabel(clip)} priority />
+            <ClipImage frame={clip.frame} poster={clip.poster} alt={clipLabel(clip)} priority="first" />
             {clip.isVideo && <HeroVideo src={clip.videoSrc} />}
             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
             <div className="absolute top-4 left-4 flex items-center gap-2">
@@ -129,7 +129,7 @@ export function HomeShowcase({ clips, period, series }: HomeShowcaseProps) {
                     <div className={`${CONTAINER} grid grid-cols-1 lg:grid-cols-3 lg:grid-rows-2 gap-6 lg:gap-8 2xl:gap-12 lg:h-[clamp(440px,70vh,860px)]`}>
                         <FeaturedClip clip={featured} period={period} />
                         {others.slice(0, 2).map(clip => (
-                            <ClipCard key={clip.id} clip={clip} priority className="aspect-video lg:aspect-auto" />
+                            <ClipCard key={clip.id} clip={clip} priority="soon" className="aspect-video lg:aspect-auto" />
                         ))}
                     </div>
                 </section>
@@ -147,7 +147,6 @@ export function HomeShowcase({ clips, period, series }: HomeShowcaseProps) {
                                 clip={clip}
                                 alt={`${name} sakuga clips`}
                                 title={name}
-                                priority
                                 subtitle={count === null ? 'Browse clips' : `${count.toLocaleString("en-US")} clips`}
                             />
                         ))}
@@ -157,7 +156,7 @@ export function HomeShowcase({ clips, period, series }: HomeShowcaseProps) {
 
             {others.length > 2 && (
                 <Section id="trending" title={`Trending this ${period}`} link={{ label: "Full ranking", href: period === "month" ? "/trending?period=month" : "/trending" }}>
-                    <ClipGrid clips={others.slice(2)} priorityCount={3} />
+                    <ClipGrid clips={others.slice(2)} />
                 </Section>
             )}
         </main>

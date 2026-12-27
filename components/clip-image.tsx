@@ -1,18 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { Priority } from "@/components/card-grid";
 
 interface ClipImageProps {
     frame: string;
     /** Miniature basse définition de Sakugabooru : visible en attendant l'image nette, ou seule s'il n'y en a pas. */
     poster: string;
     alt: string;
-    priority?: boolean;
+    /** Absente, l'image est chargée quand on s'en approche. */
+    priority?: Priority | undefined;
 }
 
 const fill = "absolute inset-0 w-full h-full object-cover";
 
-export function ClipImage({ frame, poster, alt, priority = false }: ClipImageProps) {
+export function ClipImage({ frame, poster, alt, priority }: ClipImageProps) {
+    const loading = priority ? 'eager' : 'lazy';
+    const urgency = priority === 'first' ? 'high' : 'auto';
     const ref = useRef<HTMLImageElement>(null);
     const [failed, setFailed] = useState(false);
     const [loaded, setLoaded] = useState(false);
@@ -29,13 +33,13 @@ export function ClipImage({ frame, poster, alt, priority = false }: ClipImagePro
     if (!sharp) {
         if (!poster) return null;
         // Texte masqué : sinon il s'affiche sur la carte pendant le chargement.
-        return <img src={poster} alt={alt} width={1280} height={720} loading={priority ? 'eager' : 'lazy'} decoding="async" className={`${fill} text-transparent`} />;
+        return <img src={poster} alt={alt} width={1280} height={720} loading={loading} fetchPriority={urgency} decoding="async" className={`${fill} text-transparent`} />;
     }
     return (
         <>
             {poster && (
                 // Petite miniature, vite là. Elle reste dessous : l'image nette la recouvre sans laisser voir le fond.
-                <img src={poster} alt="" aria-hidden="true" loading={priority ? 'eager' : 'lazy'} decoding="async" className={fill} />
+                <img src={poster} alt="" aria-hidden="true" loading={loading} decoding="async" className={fill} />
             )}
             <img
                 ref={ref}
@@ -43,8 +47,8 @@ export function ClipImage({ frame, poster, alt, priority = false }: ClipImagePro
                 alt={alt}
                 width={1280}
                 height={720}
-                loading={priority ? 'eager' : 'lazy'}
-                fetchPriority={priority ? 'high' : 'auto'}
+                loading={loading}
+                fetchPriority={urgency}
                 decoding="async"
                 onLoad={() => setLoaded(true)}
                 onError={() => setFailed(true)}

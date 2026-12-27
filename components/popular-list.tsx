@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArtistSearch } from '@/components/artist-search';
-import { CARD_GRID, CONTAINER } from '@/components/card-grid';
+import { CARD_GRID, cardPriority, CONTAINER } from '@/components/card-grid';
 import { HoverLink } from '@/components/hover-link';
 import { PendingLabel } from '@/components/link-pending';
 import { MediaCard } from '@/components/media-card';
 import { Pagination } from '@/components/pagination';
-import { ReadyFrames, VISIBLE_CARDS } from '@/components/ready-frames';
+import { ReadyFrames } from '@/components/ready-frames';
 import { animeHref, animeName, artistHref } from '@/lib/featured-artists';
 import { getPopular, HIDDEN_SERIES, PERIODS, type Period } from '@/lib/sakuga';
 import { prettyTag } from '@/lib/pretty-tag';
@@ -99,7 +99,7 @@ export async function PopularList({ kind, period, page }: { kind: Kind; period: 
                                 alt={`Best clip of the ${period}: ${config.name(tag)}`}
                                 title={config.name(tag)}
                                 subtitle={`${clips} ${clips === 1 ? 'clip' : 'clips'} this ${period}`}
-                                priority={i < VISIBLE_CARDS}
+                                priority={cardPriority(i)}
                             />
                         ))}
                     </div>

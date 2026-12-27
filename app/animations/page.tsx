@@ -4,7 +4,7 @@ import { CONTAINER } from '@/components/card-grid';
 import { ClipGrid } from '@/components/clip-card';
 import { PendingLabel } from '@/components/link-pending';
 import { Pagination } from '@/components/pagination';
-import { ReadyFrames, VISIBLE_CARDS } from '@/components/ready-frames';
+import { ReadyFrames } from '@/components/ready-frames';
 import { SeasonBar } from '@/components/season-bar';
 import { TagSearch } from '@/components/tag-search';
 import { SortToggle } from '@/components/sort-toggle';
@@ -138,7 +138,7 @@ async function Results({ tags, page, anime, top }: { tags: string[]; page: numbe
     return (
         <>
             <ReadyFrames clips={clips} />
-            <ClipGrid clips={clips} priorityCount={VISIBLE_CARDS} />
+            <ClipGrid clips={clips} first />
             <Pagination page={page} hasNext={(isComparableSearch(tags) || clips.length >= PAGE_SIZE) && page < (last ?? 5000)} href={next => listHref(tags, next, top)} last={last} />
         </>
     );
