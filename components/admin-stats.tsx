@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AdminDaily } from "@/components/admin-daily";
 import { AdminEmpty, useEmptySearches } from "@/components/admin-empty";
 import { AdminMatches } from "@/components/admin-matches";
+import { AdminRemoved } from "@/components/admin-removed";
 import { AdminHealth, AdminTech, problemsOf } from "@/components/admin-tech";
 import { button, Card, Chart, duration, Facts, fmt, HUMAN, moment, Nothing, plural, Ranking, Rankings, Section, Segments, share, Tile, Tiles, TwoColumns, words, type RankRow, type Versus } from "@/components/admin-ui";
 import { PlaceTimes, VisitActions, VisitDurations, VisitGroups } from "@/components/admin-visits";
@@ -189,7 +190,7 @@ function Dashboard() {
                     ]} />}
                     {tab === 'visiteurs' && <Visitors stats={stats} days={days} />}
                     {tab === 'contenu' && <Content stats={stats} />}
-                    {tab === 'clips' && <AdminMatches rows={matches} failed={failed} onDone={loadMatches} />}
+                    {tab === 'clips' && <><AdminMatches rows={matches} failed={failed} onDone={loadMatches} /><AdminRemoved /></>}
                     {tab === 'recherche' && <Searches stats={stats} empty={<AdminEmpty searches={searches} />} />}
                     {tab === 'technique' && <AdminTech stats={stats} />}
                 </div>

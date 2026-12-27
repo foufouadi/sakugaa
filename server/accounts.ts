@@ -5,7 +5,9 @@
  * l'identifiant du compte connecté, jamais un identifiant envoyé par le navigateur.
  */
 import { FAVORITES_BATCH, MAX_FAVORITES, mentions, parseComment, parseName, REPORT_REASONS } from '../lib/account-rules';
+import type { FrameStore } from '../lib/frame-key';
 import { PAIR } from '../lib/match-record';
+import { isRemoved } from '../lib/removed';
 import { rateLimitKey } from '../lib/rate-limit';
 import { collectStats, tidyEmpty, type AnalyticsEnv } from './analytics';
 import { dailyReport } from './daily';
@@ -15,6 +17,7 @@ import { finishLogin, startLogin } from './google';
 import { fail, json, readJson as readBody } from './http';
 import { acceptFix, keepMatch, listMatches, parseClips, redoMatch, refuseMatch } from './matches';
 import { PERIODS } from './period';
+import { listRemoved, removeClip, restoreClip } from './removed';
 import { clearedCookies, currentUser, now, type SessionUser } from './session';
 
 const ROUTES = /^\/api\/(auth|me|avatar|favorites|comments|notifications|admin)(\/|$)/;
@@ -66,14 +69,14 @@ function parseClip(value: unknown) {
     };
 }
 
-async function listFavorites(env: ReadyEnv, userId: string): Promise<unknown[]> {
-    const { results } = await env.DB.prepare('SELECT clip FROM favorites WHERE user_id = ? ORDER BY added_at DESC LIMIT ?')
-        .bind(userId, MAX_FAVORITES).all<{ clip: string }>();
-    return results.map(row => JSON.parse(row.clip) as unknown);
+async function listFavorites(env: ReadyEnv, userId: string, ctx: Context): Promise<unknown[]> {
+    const { results } = await env.DB.prepare('SELECT clip_id AS id, clip FROM favorites WHERE user_id = ? ORDER BY added_at DESC LIMIT ?')
+        .bind(userId, MAX_FAVORITES).all<{ id: number; clip: string }>();
+    return results.filter(row => !isRemoved(ctx, row.id)).map(row => JSON.parse(row.clip) as unknown);
 }
 
-async function favorites(request: Request, id: string | undefined, env: ReadyEnv, user: SessionUser): Promise<Response> {
-    if (request.method === 'GET') return json({ clips: await listFavorites(env, user.id) });
+async function favorites(request: Request, id: string | undefined, env: ReadyEnv, user: SessionUser, ctx: Context): Promise<Response> {
+    if (request.method === 'GET') return json({ clips: await listFavorites(env, user.id, ctx) });
     if (request.method === 'DELETE') {
         // Sans numéro dans l'adresse : plusieurs clips d'un coup.
         const wanted = id === undefined ? (await readJson(request))?.ids : [id];
@@ -100,7 +103,7 @@ async function favorites(request: Request, id: string | undefined, env: ReadyEnv
         ON CONFLICT (user_id, clip_id) DO NOTHING`).bind(user.id, rows, MAX_FAVORITES).run();
     // Toute la liste est lourde : seulement si le navigateur en a besoin.
     if (body.quiet === true) return json({ ok: true });
-    return json({ clips: await listFavorites(env, user.id) });
+    return json({ clips: await listFavorites(env, user.id, ctx) });
 }
 
 async function listComments(url: URL, env: ReadyEnv, user: SessionUser | null): Promise<Response> {
@@ -262,6 +265,19 @@ async function moderate(request: Request, [kind, id = '', action]: string[], env
         else return fail(400, 'invalid');
         return json({ ok: true });
     }
+    if (kind === 'removed') {
+        if (request.method === 'GET') return json({ clips: await listRemoved(env.DB) });
+        const clip = parseId(id);
+        if (!clip) return fail(400, 'invalid');
+        if (request.method === 'DELETE') await restoreClip(env.DB, clip);
+        else {
+            const body = await readJson(request);
+            const file = /\/([a-f0-9]{32})\.\w+$/i.exec(String(body?.file))?.[1]?.toLowerCase();
+            if (request.method !== 'PUT' || !file) return fail(400, 'invalid');
+            await removeClip(env.DB, (env as { FRAMES?: FrameStore }).FRAMES, { id: clip, file, title: String(body?.title).slice(0, 200) });
+        }
+        return json({ ok: true });
+    }
     if (request.method === 'GET' && kind === 'comments') {
         const before = parseId(new URL(request.url).searchParams.get('before')) ?? 1e12;
         const { results } = await env.DB.prepare(`
@@ -369,7 +385,7 @@ async function route(request: Request, url: URL, env: ReadyEnv, ctx: Context): P
     if (area === 'me') return me(request, parts[0], env, user);
     if (area === 'comments') return comments(request, url, parts, env, user, ctx);
     if (!user) return area === 'admin' ? fail(404, 'missing') : fail(401, 'signin');
-    if (area === 'favorites') return favorites(request, parts[0], env, user);
+    if (area === 'favorites') return favorites(request, parts[0], env, user, ctx);
     if (area === 'notifications') return notifications(request, parts[0], env, user);
     return moderate(request, parts, env, user);
 }

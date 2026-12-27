@@ -10,7 +10,7 @@ import { TrackEmpty } from '@/components/page-views';
 import { partHref } from '@/lib/anime-parts';
 import { isSeasonTag } from '@/lib/season';
 import { COMPARABLE, isComparableSearch, NEWEST } from '@/lib/comparable';
-import { getClipCount, getClips, hasComparable, PAGE_SIZE } from '@/lib/sakuga';
+import { getClipCount, getClips, hasComparable, isFull, PAGE_SIZE } from '@/lib/sakuga';
 
 /** Ce que l'adresse demande : page, tri et étiquettes cherchées. */
 export interface ListState {
@@ -148,7 +148,7 @@ export async function TagClips({ tag, title, subtitle, basePath, state, withAnim
                 <>
                     <ReadyFrames clips={clips} />
                     <ClipGrid clips={clips} first />
-                    <Pagination page={state.page} hasNext={(comparing || clips.length >= PAGE_SIZE) && (last === undefined || state.page < last)} href={page => listHref(basePath, { ...state, page })} last={last} />
+                    <Pagination page={state.page} hasNext={(comparing || isFull(clips)) && (last === undefined || state.page < last)} href={page => listHref(basePath, { ...state, page })} last={last} />
                 </>
             )}
         </>

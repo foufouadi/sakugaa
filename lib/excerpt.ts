@@ -6,7 +6,8 @@
 const VERSION = 1;
 export const EXCERPT_SECONDS = 8;
 /** Une carte, et le grand clip en haut d'une page. */
-export type ExcerptWidth = 854 | 1280;
+export const EXCERPT_WIDTHS = [854, 1280] as const;
+export type ExcerptWidth = typeof EXCERPT_WIDTHS[number];
 const PATH = /^\/api\/excerpt\/(854|1280)\/([a-f0-9]{32})\.mp4$/i;
 const SOURCE = /^https:\/\/(?:www\.)?sakugabooru\.com\/data\/([a-f0-9]{32}\.mp4)$/i;
 
@@ -16,11 +17,14 @@ export function excerptUrl(video: string, width: ExcerptWidth): string {
     return file ? `/api/excerpt/${width}/${file}` : '';
 }
 
+/** Nom d'un extrait dans R2. */
+export const excerptName = (width: number, id: string) => `excerpt${VERSION}/${width}/${id}.mp4`;
+
 /** Extrait demandé par cette adresse : son nom dans R2, et son adresse dans le cache. */
 export function askedExcerpt(path: string) {
     const [, width, id] = PATH.exec(path.toLowerCase()) ?? [];
     if (!id) return null;
-    const name = `excerpt${VERSION}/${width}/${id}.mp4`;
+    const name = excerptName(Number(width), id);
     return { width: Number(width), file: `${id}.mp4`, name, key: `https://sakugaa.com/__${name}` };
 }
 

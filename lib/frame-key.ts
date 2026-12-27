@@ -20,6 +20,9 @@ export const frameStoreKey = (file: string, time?: string) =>
 export interface FrameStore {
     get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
     put(key: string, value: ArrayBuffer, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
+    /** Au plus mille à la fois ; « truncated » dit s'il en reste. */
+    list(options: { prefix: string }): Promise<{ objects: { key: string }[]; truncated: boolean }>;
+    delete(keys: string[]): Promise<void>;
 }
 
 const MONTH = 2_592_000;

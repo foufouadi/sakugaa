@@ -7,7 +7,7 @@ import { Pagination } from '@/components/pagination';
 import { ReadyFrames } from '@/components/ready-frames';
 import { SortToggle } from '@/components/sort-toggle';
 import { COMPARABLE } from '@/lib/comparable';
-import { daysAgo, getClipCount, getClips, hasComparable, PAGE_SIZE, SAFE_TAGS } from '@/lib/sakuga';
+import { daysAgo, getClipCount, getClips, hasComparable, isFull, PAGE_SIZE, SAFE_TAGS } from '@/lib/sakuga';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,7 +59,7 @@ async function Results({ period, page, comparing }: { period: Period; page: numb
             {clips.length > 0
                 ? <ClipGrid clips={clips} first />
                 : <p className="py-24 text-center text-muted-foreground">No more clips for this {period}.</p>}
-            <Pagination page={page} hasNext={(comparing || clips.length >= PAGE_SIZE) && page < (last ?? MAX_PAGE)} href={next => trendingHref(period, next, comparing)} last={last} />
+            <Pagination page={page} hasNext={(comparing || isFull(clips)) && page < (last ?? MAX_PAGE)} href={next => trendingHref(period, next, comparing)} last={last} />
         </>
     );
 }

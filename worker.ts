@@ -9,6 +9,7 @@ import { errorNote } from './lib/error-note';
 import { askedExcerpt, excerptResponse, partOf } from './lib/excerpt';
 import { frameKey, frameResponse, frameStoreKey, frameTime, type FrameStore } from './lib/frame-key';
 import { isIncomplete } from './lib/incomplete';
+import { isRemovedFile, keepRemoved } from './lib/removed';
 import { damagedState, ROUTER_STATE } from './lib/router-state';
 import { smallKey, smallResponse, smallStoreKey, stillId } from './lib/small-image';
 import { accountResponse } from './server/accounts';
@@ -19,6 +20,7 @@ import { cleanMatches, matchResponse } from './server/matches';
 import { isPage, readRequest, withoutTracking } from './server/page-address';
 import { tooFast, type PageLimits } from './server/page-limit';
 import { prepareResponse } from './server/prepare';
+import { removedClips } from './server/removed';
 import { currentUser } from './server/session';
 
 interface Env extends AnalyticsEnv, PageLimits {
@@ -86,7 +88,7 @@ async function pageKey(request: Request, url: URL, version: string): Promise<str
     // « _rsc » résume ces mêmes en-têtes, et « next-url » avec.
     const address = new URL(url);
     address.searchParams.delete('_rsc');
-    // La version évite de servir une page qui réclame les fichiers d'une ancienne mise en ligne.
+    // La version évite de servir une page qui réclame les fichiers d'une ancienne mise en ligne, ou qui montre un clip retiré.
     return `${url.origin}/__page/${version}/${hash}${address.pathname}${address.search}`;
 }
 
@@ -141,6 +143,9 @@ async function servePage(request: Request, url: URL, version: string, env: Env, 
 
 async function handle(request: Request, url: URL, env: Env, ctx: Context): Promise<Response> {
     if (SCANNER.test(url.pathname)) return new Response('Not found', { status: 404 });
+    const removed = await removedClips(env.DB, ctx);
+    if (url.pathname.startsWith('/api/') && isRemovedFile(removed, url.href)) return new Response('Not found', { status: 404 });
+    keepRemoved(ctx, removed);
     const match = await matchResponse(request, url, env);
     if (match) return match;
     const account = await accountResponse(request, url, env, ctx);
@@ -174,7 +179,7 @@ async function handle(request: Request, url: URL, env: Env, ctx: Context): Promi
         return isPlainRobot(request) ? new Response(null, { status: 204 }) : next.fetch(request, env, ctx);
     }
 
-    return isPage(url) && env.VERSION?.id ? servePage(request, url, env.VERSION.id, env, ctx) : next.fetch(request, env, ctx);
+    return isPage(url) && env.VERSION?.id ? servePage(request, url, env.VERSION.id + removed.version, env, ctx) : next.fetch(request, env, ctx);
 }
 
 const worker = {

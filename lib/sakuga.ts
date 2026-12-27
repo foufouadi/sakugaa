@@ -11,6 +11,7 @@ import { cachedFetch, fetchWithRetry, remembered } from '@/lib/edge-cache';
 import { keepIncomplete } from '@/lib/incomplete';
 import { prettyTag } from '@/lib/pretty-tag';
 import { frameUrl, imageUrl, smallUrl, videoUrl } from '@/lib/proxy';
+import { isRemoved } from '@/lib/removed';
 import { isFirstSeason, isSeasonTag, seasonOf } from '@/lib/season';
 import { COMPARABLE, isComparableSearch, NEWEST } from '@/lib/comparable';
 import { drawingStage } from '@/lib/stage';
@@ -29,6 +30,8 @@ function posterUrl(post: SakugabooruPost): string {
 export { prettyTag };
 
 export const PAGE_SIZE = 18;
+/** Y a-t-il sans doute une page suivante ? Une page pleine a parfois quelques trous : clips sans fichier, ou retirés du site. */
+export const isFull = (clips: unknown[]) => clips.length > PAGE_SIZE * 0.8;
 /** Clips tout public, sans les documents de production. */
 export const SAFE_TAGS = 'rating:s -production_materials';
 
@@ -58,6 +61,16 @@ async function api<T>(path: string, params: Record<string, string | number>, rev
     return res.json() as Promise<T>;
 }
 
+/** Clip retiré du site ? « clip » : son numéro, ou l'adresse d'un de ses fichiers. */
+export function isGone(clip: number | string): boolean {
+    try {
+        return isRemoved(getCloudflareContext().ctx, clip);
+    } catch {
+        // Hors de Cloudflare, la liste n'est pas lue.
+        return false;
+    }
+}
+
 async function getPosts(tags: string, limit: number, page: number, revalidate: number) {
     const data = await api<{ posts?: SakugabooruPost[]; tags?: TagTypes }>(
         'post.json',
@@ -66,7 +79,7 @@ async function getPosts(tags: string, limit: number, page: number, revalidate: n
         { limit, page, tags, api_version: 2, include_tags: 1 },
         revalidate
     );
-    return { posts: (data.posts ?? []).filter(p => p.file_url), types: data.tags ?? {} };
+    return { posts: (data.posts ?? []).filter(post => post.file_url && !isGone(post.id)), types: data.tags ?? {} };
 }
 
 function describe(post: SakugabooruPost, types: TagTypes) {

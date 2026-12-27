@@ -15,6 +15,7 @@ import { FavoriteButton } from '@/components/favorite-button';
 import { ShareButton } from '@/components/share-button';
 import { DownloadButton } from '@/components/download-button';
 import { PrepareFrames } from '@/components/prepare-frames';
+import { RemoveClip } from '@/components/remove-clip';
 import { animeHref, artistHref } from '@/lib/featured-artists';
 import { playerLink, readPlayerStart } from '@/lib/player-link';
 import { bothStages } from '@/lib/stage';
@@ -171,6 +172,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                                 <FavoriteButton clip={card} />
                                 <ShareButton clipId={clip.id} title={clipLabel(clip)} isVideo={clip.isVideo} />
                                 <DownloadButton fileUrl={clip.fileUrl} clipId={clip.id} fileSize={clip.fileSize} ext={clip.ext} />
+                                <RemoveClip clipId={clip.id} file={clip.fileUrl} title={clipLabel(clip)} />
                             </div>
                         </div>
 
