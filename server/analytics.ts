@@ -28,6 +28,7 @@ import { DEFAULT_LIMIT } from '../lib/frame-budget';
 import { rateLimitKey } from '../lib/rate-limit';
 import { withinBudget } from './day-budget';
 import { allowed, isReady, siteOrigin, type AccountEnv } from './env';
+import { readText } from './http';
 import { periodOf, slotOf, type PeriodId, type Range } from './period';
 import { currentUser } from './session';
 import { collectVisits, countActive, KEEP_DAYS, prepareTables, recordStep, type VisitStats } from './visits';
@@ -58,7 +59,7 @@ const cut = (text: string, length: number) => text.slice(0, length);
 
 const INTERNAL = 'internal';
 /** Moteurs de recherche reconnus par Cloudflare (Google, Bing…) : bienvenus, et ils se limitent eux-mêmes. */
-const SEARCH_ENGINE = '(Search Engine Crawler)';
+const SEARCH_ENGINE = 'Search Engine Crawler';
 
 /** Appel du site à lui-même (miniatures, pages rafraîchies) : Cloudflare ajoute toujours une adresse aux visites venues de l'extérieur. */
 export const isInternal = (request: Request) => !request.headers.has('cf-connecting-ip');
@@ -78,6 +79,9 @@ export function botLabel(request: Request): string {
     if (BOT_AGENT.test(agent)) return cut(named ?? agent.match(BOT_AGENT)?.[1]?.toLowerCase() ?? 'tool', 80);
     return '';
 }
+
+/** Google, Bing… Vérifié par Cloudflare, pas d'après le nom que le programme se donne. */
+export const isSearchEngine = (request: Request) => (request as Request & { cf?: CfProperties }).cf?.verifiedBotCategory === SEARCH_ENGINE;
 
 /** Aperçu d'un lien partagé (Discord, X…) : demandé par un robot, mais vu par des gens. */
 const LINK_PREVIEW = /discord|twitter|facebookexternalhit|whatsapp|telegram|slack|linkedin|embedly|preview/i;
@@ -194,6 +198,9 @@ function searchOf(address: URL): string {
 const RENTED = new Set([212238, 9009, 62874, 30058, 64249, 46635, 27411, 18779, 55470, 396356, 201341, 47007, 3257, 263740]);
 const isRented = (request: Request) => RENTED.has((request as Request & { cf?: CfProperties }).cf?.asn ?? 0);
 
+/** Une adresse, un titre et un détail : quelques centaines d'octets. */
+const MAX_HIT = 4_000;
+
 /** Signal envoyé par les vrais navigateurs (POST /api/hit) : page vue ou événement. */
 export async function recordHit(request: Request, env: AnalyticsEnv): Promise<Response> {
     const done = new Response(null, { status: 204 });
@@ -201,14 +208,14 @@ export async function recordHit(request: Request, env: AnalyticsEnv): Promise<Re
     // Un autre site ne peut pas gonfler les chiffres.
     const origin = request.headers.get('origin');
     if (!origin || ![siteOrigin(env), new URL(request.url).origin].includes(origin)) return done;
-    const raw = await request.text().catch(() => '');
-    if (raw.length > 2_000) return done;
+    if (!await allowed(env.ACCOUNT_LIMIT, `hit:${rateLimitKey(request)}`).catch(() => true)) return done;
+    const raw = await readText(request, MAX_HIT).catch(() => null);
+    if (!raw) return done;
     let body: { path?: unknown; title?: unknown; ref?: unknown; arrival?: unknown; event?: unknown; detail?: unknown; seconds?: unknown };
     try { body = JSON.parse(raw); } catch { return done; }
     const address = typeof body.path === 'string' && body.path.startsWith('/') ? URL.parse(body.path, 'https://sakugaa.com') : null;
     // Les pages deviennent des liens dans /admin : aucune ne doit mener ailleurs.
     if (address?.origin !== 'https://sakugaa.com' || address.pathname.startsWith('//')) return done;
-    if (!await allowed(env.ACCOUNT_LIMIT, `hit:${rateLimitKey(request)}`).catch(() => true)) return done;
     if (await isAdmin(request, env)) return done;
 
     const person = await visitor(env, request);

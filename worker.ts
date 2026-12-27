@@ -12,16 +12,16 @@ import { damagedState, ROUTER_STATE } from './lib/router-state';
 import { accountResponse } from './server/accounts';
 import { checkAlerts, isInternal, isPlainRobot, logRequest, recordHit, saveSnapshot, type AnalyticsEnv } from './server/analytics';
 import { cleanBudgets } from './server/day-budget';
-import { isReady, type Limiter } from './server/env';
+import { isReady } from './server/env';
 import { cleanMatches, matchResponse } from './server/matches';
-import { isTooFast, tooFastResponse } from './server/page-limit';
+import { isPage } from './server/page-address';
+import { tooFast, type PageLimits } from './server/page-limit';
 import { prepareResponse } from './server/prepare';
 import { currentUser } from './server/session';
 
-interface Env extends AnalyticsEnv {
+interface Env extends AnalyticsEnv, PageLimits {
     WORKER_SELF_REFERENCE?: { fetch(request: Request): Promise<Response> };
     FRAMES?: FrameStore;
-    PAGE_LIMIT?: Limiter;
 }
 interface Context { waitUntil(task: Promise<unknown>): void }
 /** Note laissée par une route pour les statistiques (« overloaded »…), retirée avant l'envoi. */
@@ -145,8 +145,7 @@ async function handle(request: Request, url: URL, env: Env, ctx: Context): Promi
         return next.fetch(request, env, ctx);
     }
 
-    const isPage = !url.pathname.startsWith('/api/') && !url.pathname.startsWith('/_next/') && !url.pathname.startsWith('/cdn-cgi/');
-    return isPage && env.VERSION?.id ? servePage(request, url, env.VERSION.id, env, ctx) : next.fetch(request, env, ctx);
+    return isPage(url) && env.VERSION?.id ? servePage(request, url, env.VERSION.id, env, ctx) : next.fetch(request, env, ctx);
 }
 
 const worker = {
@@ -158,9 +157,10 @@ const worker = {
             await ready?.body?.cancel();
             return Boolean(ready);
         });
-        if (await isTooFast(request, url, env.PAGE_LIMIT)) {
+        const refused = isPage(url) && await tooFast(request, env);
+        if (refused) {
             ctx.waitUntil(logRequest(env, request, url, 429));
-            return tooFastResponse();
+            return refused;
         }
         // Next répond 500 quand cet en-tête est abîmé. Sans lui, il envoie simplement la page entière.
         // Retiré avant Next, et pas après l'erreur : Next redirige selon ces en-têtes, et tournerait en rond.
