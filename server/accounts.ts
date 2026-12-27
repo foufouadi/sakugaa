@@ -1,6 +1,6 @@
 /**
  * Comptes, favoris et commentaires. Servi directement par le Worker, sans démarrer
- * Next, pour tenir dans les 10 ms de calcul de l'offre gratuite.
+ * Next : plus rapide.
  * Règle : hors modération, chaque requête SQL qui modifie quelque chose porte
  * l'identifiant du compte connecté, jamais un identifiant envoyé par le navigateur.
  */
@@ -20,7 +20,7 @@ import { clearedCookies, currentUser, now, type SessionUser } from './session';
 const ROUTES = /^\/api\/(auth|me|avatar|favorites|comments|notifications|admin)(\/|$)/;
 const MAX_BODY = 1_000_000;
 const PAGE = 20;
-/** Réponses envoyées au plus pour une page de discussions. */
+/** Réponses envoyées au plus pour une page de discussions : les dernières écrites. */
 const MAX_REPLIES = 300;
 const COMMENTS_PER_DAY = 50;
 /** Supprimer un compte : la connexion doit dater de moins de dix minutes. */
@@ -117,8 +117,8 @@ async function listComments(url: URL, env: ReadyEnv, user: SessionUser | null): 
     const threads = results.slice(0, PAGE);
     const replies = threads.length
         ? (await env.DB.prepare(`${select}
-            WHERE c.root_id IN (SELECT value FROM json_each(?2)) AND u.banned = 0 ORDER BY c.id LIMIT ?3`)
-            .bind(viewer, JSON.stringify(threads.map(thread => thread.id)), MAX_REPLIES).all<Row>()).results
+            WHERE c.root_id IN (SELECT value FROM json_each(?2)) AND u.banned = 0 ORDER BY c.id DESC LIMIT ?3`)
+            .bind(viewer, JSON.stringify(threads.map(thread => thread.id)), MAX_REPLIES).all<Row>()).results.reverse()
         : [];
     const clean = ({ root: _, ...row }: Row) => ({ ...row, mine: row.mine === 1 });
     return json({
