@@ -43,11 +43,16 @@ export function setAccount(next: Account | null) {
 /** Compte connecté. Sans le cookie témoin, aucun appel au serveur. */
 export function loadAccount(): Promise<Account | null> {
     return loading ??= (document.cookie.split('; ').includes('signed_in=1')
-        ? api<{ user: Account | null }>('me').then(({ user }) => user).catch(() => null)
+        ? api<{ user: Account | null }>('me').then(({ user }) => user)
         : Promise.resolve(null)
     ).then(user => {
         setAccount(user);
         return user;
+    }, () => {
+        // Le site ne répond pas : comme sans compte pour l'instant, mais la prochaine demande réessaiera.
+        setAccount(null);
+        loading = null;
+        return null;
     });
 }
 
