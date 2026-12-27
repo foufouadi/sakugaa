@@ -44,4 +44,5 @@ const nextConfig = {
 
 export default withBundleAnalyzer(nextConfig);
 
-initOpenNextCloudflareForDev();
+// Avec « next dev » seulement : pendant la construction, il chercherait à joindre Cloudflare pour rien.
+if (process.env.NODE_ENV === 'development') initOpenNextCloudflareForDev();
