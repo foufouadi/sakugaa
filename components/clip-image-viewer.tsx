@@ -18,6 +18,7 @@ const MIN_SCALE = 1;
 const MAX_SCALE = 6;
 const DOUBLE_SCALE = 2.5;
 const CLOSE_DURATION_MS = 230;
+const ZOOM_EASE = "320ms cubic-bezier(0.22, 1, 0.36, 1)";
 
 const clampScale = (value: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, value));
 
@@ -233,16 +234,30 @@ export function ClipImageViewer({ src, fullSrc, alt, width, height }: ClipImageV
                             visible ? "scale-100 opacity-100" : "scale-95 opacity-0"
                         } ${scale > 1 ? (dragging ? "cursor-grabbing" : "cursor-grab") : "cursor-zoom-in"}`}
                     >
-                        <img
-                            src={fullSrc}
-                            alt={alt}
-                            draggable={false}
+                        {/* Agrandie pour de vrai, et non par « scale » : un iPhone étirerait l'image déjà réduite à l'écran, toute floue. */}
+                        <div
+                            className="relative shrink-0"
                             style={{
-                                transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`,
-                                transition: dragging || wheeling ? "none" : "transform 320ms cubic-bezier(0.22, 1, 0.36, 1)",
+                                width: `min(${width}px, 94vw, ${90 * width / height}vh)`,
+                                aspectRatio: `${width} / ${height}`,
+                                transform: `translate(${offset.x}px, ${offset.y}px)`,
+                                transition: dragging || wheeling ? "none" : `transform ${ZOOM_EASE}`,
                             }}
-                            className="max-w-[94vw] max-h-[90vh] object-contain"
-                        />
+                        >
+                            <img
+                                src={fullSrc}
+                                alt={alt}
+                                draggable={false}
+                                style={{
+                                    width: `${scale * 100}%`,
+                                    height: `${scale * 100}%`,
+                                    left: `${(1 - scale) * 50}%`,
+                                    top: `${(1 - scale) * 50}%`,
+                                    transition: dragging || wheeling ? "none" : ["width", "height", "left", "top"].map(name => `${name} ${ZOOM_EASE}`).join(", "),
+                                }}
+                                className="absolute max-w-none"
+                            />
+                        </div>
                     </div>
                 </div>,
                 document.body
