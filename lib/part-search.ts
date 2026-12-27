@@ -97,7 +97,7 @@ const SHIFT_COST = 1;
 const CUT_COST = 0.5;
 /** Note d'un dessin hors de portée. */
 const UNKNOWN = -0.5;
-/** Images montrées loin de ce que les autres annonçaient, à partir desquelles les dessins ont leur propre rythme. */
+/** Images montrées que les autres n'annonçaient pas, à partir desquelles les dessins ont leur propre rythme. */
 const MAX_SURPRISES = 2;
 
 /** Les dessins continuent-ils avant le début, et après la fin ? */
@@ -271,7 +271,7 @@ export class PartSearch {
         const poses = points.map(({ image, drawing }): Pose => ({ image, drawing, own: heldAround(a, image, part), held: heldAround(b, drawing) }));
         const { drawings: fine, noteOf } = poses.length ? await this.#through(part, poses, open) : await this.#along(part, [[start, start + offset]], open);
         const through = (shown: Pose[]) => this.#straight(part, offset, shown, noteOf, beside);
-        const surprises = poses.filter(pose => awayFrom(pose, through(poses.filter(other => other !== pose))?.[pose.image - part[0]] ?? -1) > 1);
+        const surprises = poses.filter(pose => awayFrom(pose, through(poses.filter(other => other !== pose))?.[pose.image - part[0]] ?? -1) > 0);
         const straight = surprises.length < MAX_SURPRISES ? through(poses) : null;
         const level = straight ?? through([])!;
         let [gain, ahead] = [0, 0];
