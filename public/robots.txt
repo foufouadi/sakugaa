@@ -11,4 +11,11 @@ User-agent: BLEXBot
 User-agent: DataForSeoBot
 Disallow: /
 
+# Ils relisaient chaque page jusqu'à 28 fois par jour : une page toutes les 5 secondes suffit.
+User-agent: Claude-SearchBot
+User-agent: meta-webindexer
+Content-Signal: search=yes,ai-train=no,use=reference
+Allow: /
+Crawl-delay: 5
+
 Sitemap: https://sakugaa.com/sitemap.xml
