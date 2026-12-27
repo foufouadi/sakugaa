@@ -48,7 +48,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
     // Lien vers un instant précis : l'aperçu montre cet instant, et garde l'adresse complète.
     const start = readPlayerStart(await searchParams);
     const moment = start.time ?? start.loop?.from;
-    const image = clip.frame ? `${clip.frame}${moment === undefined ? '' : `?t=${moment.toFixed(3)}`}` : clip.poster;
+    const image = clip.frame ? `${clip.frame}${moment === undefined ? '' : `?t=${moment.toFixed(3)}`}` : clip.imageSrc;
     const ogImages = image ? [{ url: image }] : undefined;
     return {
         title,
@@ -97,16 +97,12 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
     // Celle du lecteur est demandée tout de suite par le navigateur.
     const laterFrames = [...new Set([...clip.versions.map(v => v.frame), ...related.map(c => c.frame)])].filter(frame => frame && frame !== clip.frame);
 
-    const posterUrl = clip.poster
-        ? (clip.poster.startsWith('http') ? clip.poster : `https://sakugaa.com${clip.poster}`)
-        : undefined;
-
     const jsonLd = clip.isVideo && {
         '@context': 'https://schema.org',
         '@type': 'VideoObject',
         name: clipLabel(clip),
         description: describe(clip),
-        ...(posterUrl && { thumbnailUrl: posterUrl }),
+        thumbnailUrl: new URL(clip.frame || clip.poster, 'https://sakugaa.com').href,
         uploadDate: new Date(clip.createdAt * 1000).toISOString(),
         contentUrl: clip.videoSrc,
     };

@@ -9,6 +9,7 @@ import { errorNote } from './lib/error-note';
 import { frameKey, frameResponse, frameStoreKey, frameTime, type FrameStore } from './lib/frame-key';
 import { isIncomplete } from './lib/incomplete';
 import { damagedState, ROUTER_STATE } from './lib/router-state';
+import { smallKey, smallResponse, smallStoreKey, stillId } from './lib/small-image';
 import { accountResponse } from './server/accounts';
 import { checkAlerts, isInternal, isPlainRobot, logRequest, recordHit, saveSnapshot, type AnalyticsEnv } from './server/analytics';
 import { cleanBudgets } from './server/day-budget';
@@ -43,6 +44,7 @@ const PAGE_CACHE_CONTROL = 'private, no-cache, no-store, max-age=0, must-revalid
 
 const ADMIN_PAGE = '/admin';
 const FRAME = /^\/api\/frame\/([a-f0-9]{32}\.mp4)$/i;
+const SMALL = '/api/small/';
 /** Robots qui cherchent des failles WordPress ou des fichiers secrets. */
 const SCANNER = /\/(wp-|wordpress|xmlrpc|\.env|\.git)|\.php$/i;
 /**
@@ -55,19 +57,26 @@ const BROKEN = /\$RX\(|data-dgst=|:E\{"digest"/;
 
 const pageCache = () => (globalThis as unknown as { caches: { default: Cache } }).caches.default;
 
-/** Image déjà extraite : dans le cache de cette ville, sinon dans R2, commun à toutes les villes. */
-async function cachedFrame(url: URL, file: string, env: Env, ctx: Context): Promise<Response | undefined> {
-    const time = frameTime(url);
-    const key = frameKey(file, time);
+/** Image déjà fabriquée : dans le cache de cette ville, sinon dans R2, commun à toutes les villes. */
+async function readyImage(key: string, name: string, toResponse: (image: ArrayBuffer) => Response, env: Env, ctx: Context): Promise<Response | undefined> {
     const hit = await pageCache().match(key);
-    if (hit?.headers.get('content-type') === 'image/jpeg') return hit;
+    // Un échec récent y est noté aussi, en texte.
+    if (hit?.headers.get('content-type')?.startsWith('image/')) return hit;
     await hit?.body?.cancel();
-    const stored = await env.FRAMES?.get(frameStoreKey(file, time)).catch(() => null);
+    const stored = await env.FRAMES?.get(name).catch(() => null);
     if (!stored) return undefined;
-    const response = frameResponse(await stored.arrayBuffer());
+    const response = toResponse(await stored.arrayBuffer());
     ctx.waitUntil(pageCache().put(key, response.clone()).catch(() => {}));
     return response;
 }
+
+function cachedFrame(url: URL, file: string, env: Env, ctx: Context) {
+    const time = frameTime(url);
+    return readyImage(frameKey(file, time), frameStoreKey(file, time), frameResponse, env, ctx);
+}
+
+/** Rien n'est fabriqué pour un robot : c'est compté (voir lib/frame-budget.ts et lib/small-image.ts). */
+const forRobot = (path: string) => new Response(null, { status: 302, headers: { Location: `/api/proxy/${path}`, 'Cache-Control': 'no-store' } });
 
 async function pageKey(request: Request, url: URL, version: string): Promise<string> {
     const variant = JSON.stringify(VARY.map(name => request.headers.get(name)));
@@ -148,9 +157,14 @@ async function handle(request: Request, url: URL, env: Env, ctx: Context): Promi
     if (file) {
         const ready = await cachedFrame(url, file, env, ctx);
         if (ready) return ready;
-        // Un robot reçoit la miniature de Sakugabooru : les extractions du jour sont comptées (voir lib/frame-budget.ts).
-        if (isPlainRobot(request)) return new Response(null, { status: 302, headers: { Location: `/api/proxy/preview/${file.slice(0, 32).toLowerCase()}.jpg`, 'Cache-Control': 'no-store' } });
-        return next.fetch(request, env, ctx);
+        return isPlainRobot(request) ? forRobot(`preview/${file.slice(0, 32).toLowerCase()}.jpg`) : next.fetch(request, env, ctx);
+    }
+    const drawing = url.pathname.startsWith(SMALL) ? url.pathname.slice(SMALL.length) : '';
+    const id = stillId(drawing);
+    if (id) {
+        const ready = await readyImage(smallKey(id), smallStoreKey(id), smallResponse, env, ctx);
+        if (ready) return ready;
+        return isPlainRobot(request) ? forRobot(drawing) : next.fetch(request, env, ctx);
     }
 
     return isPage(url) && env.VERSION?.id ? servePage(request, url, env.VERSION.id, env, ctx) : next.fetch(request, env, ctx);

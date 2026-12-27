@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ClipGrid } from "@/components/clip-card";
 import { useAccount } from "@/lib/account";
 import { useFavorites } from "@/lib/favorites";
+import { lighter } from "@/lib/proxy";
 
 /** Dit où les favoris sont gardés, selon que l'on est connecté ou non. */
 export function FavoritesNote() {
@@ -35,7 +36,7 @@ export function FavoritesList() {
     }
     return (
         <>
-            <ClipGrid clips={clips.slice(0, shown)} />
+            <ClipGrid clips={clips.slice(0, shown).map(clip => ({ ...clip, poster: lighter(clip.poster) }))} />
             {clips.length > shown && (
                 <div className="mt-12 flex justify-center">
                     <button type="button" onClick={() => setShown(shown + STEP)} className="btn-smooth px-6 py-3 rounded-full bg-foreground text-background text-sm font-semibold hover:bg-white">

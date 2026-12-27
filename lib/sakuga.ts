@@ -10,7 +10,7 @@ import { readCredits, unknownNames, type Credit, type Nicknames } from '@/lib/cr
 import { cachedFetch, fetchWithRetry, remembered } from '@/lib/edge-cache';
 import { keepIncomplete } from '@/lib/incomplete';
 import { prettyTag } from '@/lib/pretty-tag';
-import { frameUrl, imageUrl, videoUrl } from '@/lib/proxy';
+import { frameUrl, imageUrl, smallUrl, videoUrl } from '@/lib/proxy';
 import { isFirstSeason, isSeasonTag, seasonOf } from '@/lib/season';
 import { COMPARABLE, isComparableSearch, NEWEST } from '@/lib/comparable';
 import { drawingStage } from '@/lib/stage';
@@ -19,12 +19,11 @@ import type { ArtistTag, ClipCardData, ClipDetail, ClipVersion, SakugabooruPost,
 const API = 'https://www.sakugabooru.com';
 const HEADERS = { 'User-Agent': 'Sakugaa/1.0 (https://sakugaa.com)' };
 const VIDEO_EXTS = new Set(['mp4', 'webm', 'mov']);
-const MAX_POSTER_BYTES = 1_500_000;
 
-/** Image nette pour les clips fixes, sauf si elle est trop lourde pour une carte. */
+/** Image nette et légère pour un dessin fixe ; sinon la miniature de Sakugabooru. */
 function posterUrl(post: SakugabooruPost): string {
-    const light = !VIDEO_EXTS.has(post.file_ext) && post.file_ext !== 'gif' && post.file_size <= MAX_POSTER_BYTES;
-    return imageUrl((light ? post.file_url : undefined) ?? post.preview_url);
+    const still = !VIDEO_EXTS.has(post.file_ext) && post.file_ext !== 'gif';
+    return (still && smallUrl(post.sample_url ?? post.file_url)) || imageUrl(post.preview_url);
 }
 
 export { prettyTag };
