@@ -5,11 +5,20 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { forgetGoogleAnalytics } from "@/lib/counting";
 import { track, trackTime } from "@/lib/track";
 
+/**
+ * Montre à la règle Cloudflare « copieur » que la page a tourné dans un vrai navigateur : sans lui, ouvrir un clip
+ * dans un nouvel onglet demande de prouver qu'on est humain. La même valeur pour tout le monde, donc il n'identifie personne.
+ */
+function markRealBrowser() {
+    document.cookie = `real_browser=1; Max-Age=${30 * 86_400}; path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+}
+
 /** Compte une page vue à chaque changement d'adresse. */
 export function PageViews() {
     const pathname = usePathname();
     const search = useSearchParams().toString();
     useEffect(forgetGoogleAnalytics, []);
+    useEffect(markRealBrowser, []);
     useEffect(() => {
         // Le titre est mis à jour juste après la navigation.
         const timer = setTimeout(() => track(), 300);
