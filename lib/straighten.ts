@@ -43,10 +43,68 @@ function groupsOf(spans: Span[]): { base: Span; spans: Span[] }[] {
     });
 }
 
-/** Ce que la recherche gagne, par image, à ne pas suivre l'animation : au-dessus, les dessins ont leur propre rythme. Mesuré : au plus 0,05 sur de vrais clips qui la suivent. */
+/** Ce que la recherche gagne, par image, à ne pas suivre l'animation : au-dessus, dans tout le passage ou dans un plan, ses dessins ont leur propre rythme. */
 const OWN_PACE = 0.055;
+/**
+ * Un même écart, image après image, n'est pas une hésitation : la recherche a raison contre le chemin droit s'il dure, ou s'il ressemble
+ * nettement mieux. Vérifié à l'œil sur 13 vraies paires.
+ */
+const LASTING = 12;
+const SHORTEST = 4;
+const PROOF = 0.4;
+/** Une pose tenue interrompt souvent l'écart, le temps d'une ou deux images. */
+const PAUSE = 3;
 /** Un passage s'arrête souvent à quelques images du changement de plan : ses dessins vont jusque-là. */
 const EXTEND = 16;
+
+/** Rend à la recherche, plan par plan, les images où elle avait raison contre le chemin droit. */
+function keepRight(a: Film, b: Film, { drawings: before, noteOf, cuts }: Exact, now: number[]) {
+    const straight = [...now];
+    const offsetOf = (image: number) => middleOf(b, before[image]!) - middleOf(a, image);
+    const differs = (image: number) => before[image]! >= 0 && straight[image]! >= 0 && before[image] !== straight[image];
+    const gainOf = (images: number[]) => images.reduce((sum, image) => sum + (noteOf(image, before[image]!) ?? 0) - (noteOf(image, straight[image]!) ?? 0), 0);
+    const kept = new Set<number>();
+    const ends = [...cuts.a, before.length];
+    for (const [at, start] of cuts.a.entries()) {
+        const end = ends[at + 1]!;
+        // Le chemin droit change de plan avec l'animation, et la recherche montre encore le plan d'avant : elle s'y est perdue.
+        const cut = start && cuts.b.find(drawing => Math.abs(drawing - straight[start]!) <= CAREFUL);
+        const late = before[start + CAREFUL + 1]!;
+        if (cut && late >= 0 && late < cut) continue;
+
+        const other = Array.from({ length: end - start }, (_, index) => start + index).filter(differs);
+        if (gainOf(other) >= OWN_PACE * (end - start)) {
+            for (const image of other) kept.add(image);
+            continue;
+        }
+        const left = new Set(other);
+        for (const first of left) {
+            const run = [first];
+            for (const image of left) {
+                if (image > run.at(-1)! + PAUSE) break;
+                if (image > first && Math.abs(offsetOf(image) - offsetOf(first)) < 0.75 * FRAME) run.push(image);
+            }
+            for (const image of run) left.delete(image);
+            const gain = gainOf(run);
+            if (gain >= 0 && run.length >= LASTING || gain >= PROOF && run.length >= SHORTEST) for (const image of run) kept.add(image);
+        }
+    }
+    for (const image of kept) now[image] = before[image]!;
+    // Autour, le chemin droit ne doit pas revenir en arrière, ni dépasser ce qui suit.
+    const settle = (from: number, step: 1 | -1) => {
+        for (let image = from + step; differs(image) && !kept.has(image) && (now[image]! - now[image - step]!) * step < 0; image += step) now[image] = before[image]!;
+    };
+    for (const image of kept) {
+        settle(image, 1);
+        settle(image, -1);
+    }
+    // Un trou n'est comblé que si le chemin droit est gardé des deux côtés.
+    for (let image = 0; image < now.length; image++) {
+        const start = image;
+        while (before[image]! < 0) image++;
+        if (image > start && (kept.has(start - 1) || kept.has(image))) now.fill(-1, start, image);
+    }
+}
 
 /** Dessin de chaque image, redressé, d'après ce que la recherche a trouvé. */
 export function straighten(a: Film, b: Film, { drawings: before, noteOf, cuts }: Exact): number[] {
@@ -65,6 +123,7 @@ export function straighten(a: Film, b: Film, { drawings: before, noteOf, cuts }:
             now[next] = to;
         }
     };
+    const offsetOf = (image: number) => middleOf(b, now[image]!) - middleOf(a, image);
     const redone = groupsOf(spansOf(a, b, before)).map(({ base, spans }) => {
         const [first, last] = [spans[0]!.first, spans.at(-1)!.last];
         const parts = partsOf(scene, { first, last }, () => true);
@@ -92,9 +151,10 @@ export function straighten(a: Film, b: Film, { drawings: before, noteOf, cuts }:
         const between = (image: number) => spans.some((span, at) => image > span.last && image < (spans[at + 1]?.first ?? 0));
         for (const [image, drawing] of straight) if (before[image]! >= 0 || between(image)) now[image] = drawing;
     }
+    keepRight(a, b, { drawings: before, noteOf, cuts }, now);
     for (const { first, last, early, late } of redone) {
-        extend(first, -1, early);
-        extend(last, 1, late);
+        extend(first, -1, now[first] === before[first] ? offsetOf(first) : early);
+        extend(last, 1, now[last] === before[last] ? offsetOf(last) : late);
     }
     return now;
 }
