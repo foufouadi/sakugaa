@@ -48,11 +48,10 @@ export async function openScene(films: [FrameReader, FrameReader], sources: [str
 export interface Fixed { fixes: SentFix[]; pieces: Piece[] | null }
 
 /**
- * « choosing » : il cherche encore le bon dessin. « reading » : les vidéos ne sont pas encore lues en entier. « working » : le
- * reste du clip arrive, plan par plan. « done » : tout est là. « around » : sans les images, tout le passage a bougé. « empty » :
+ * « reading » : les vidéos ne sont pas encore lues en entier. « working » : le reste du clip arrive, plan par plan. « done » : tout est là. « around » : sans les images, tout le passage a bougé. « empty » :
  * refusé, il ne resterait rien à comparer.
  */
-export type FixStep = 'start' | 'choosing' | 'reading' | 'working' | 'done' | 'around' | 'undone' | 'empty';
+export type FixStep = 'start' | 'reading' | 'working' | 'done' | 'around' | 'undone' | 'empty';
 export interface FixState {
     fixed: Fixed;
     step: FixStep;
@@ -67,10 +66,7 @@ export interface FixState {
     seen: boolean;
 }
 /** Le résultat complet n'est pas encore là. */
-export const isPending = ({ step }: FixState) => step === 'choosing' || step === 'reading' || step === 'working';
-
-/** Après le dernier geste, avant de chercher le reste du plan. */
-const SETTLE_MS = 600;
+export const isPending = ({ step }: FixState) => step === 'reading' || step === 'working';
 
 /** Moins d'une demi-image d'écart. */
 const SAME_MOMENT = 0.02;
@@ -88,6 +84,8 @@ export class SyncFix {
     #earlier: Fixed[];
     /** Image du dernier choix, numérotée à partir de 1. */
     #frame = 0;
+    /** Calage d'avant les choix faits pour cette image. */
+    #base: Fixed;
     /** Images dont il a déjà vu le résultat. */
     #tried = new Set<number>();
     /** Remet tout comme avant le dernier choix, s'il est refusé. */
@@ -98,12 +96,11 @@ export class SyncFix {
     #read = 0;
     #life = new AbortController();
     #work = new AbortController();
-    #timer: ReturnType<typeof setTimeout> | undefined;
 
     /** « before » : calage d'avant la correction d'un autre visiteur, à portée de « Undo ». */
     constructor(read: ReadScene, start: Fixed, before: Fixed | null, private onChange: (state: FixState) => void) {
         this.#earlier = before ? [before] : [];
-        this.#sent = start;
+        this.#sent = this.#base = start;
         this.state = { fixed: start, step: 'start', more: false, share: 0, canUndo: this.#earlier.length > 0, unsent: false, seen: false };
         this.#reading = read(this.#life.signal, share => {
             if (share < this.#read + READ_STEP) return;
@@ -112,33 +109,27 @@ export class SyncFix {
         }).catch(() => null).then(scene => (this.#scene = scene));
     }
 
-    /** L'image et son dessin sont justes ; « none » : l'image n'a pas de dessin. « image » : du début à la fin de cette image. */
+    /** L'image et son dessin sont justes : le reste du plan est cherché tout de suite ; « none » : l'image n'a pas de dessin. « image » : du début à la fin de cette image. */
     choose(fix: SentFix, image: Span, none = false) {
-        // Un autre choix pour la même image remplace le premier, et tout ce qu'il avait entraîné.
-        const again = this.#frame === fix.frame;
-        const before = again ? this.#earlier.at(-1)! : this.state.fixed;
+        // Un autre choix pour la même image remplace le premier, et tout ce qu'il avait entraîné ; « Undo » y ramène quand même.
+        const before = this.#frame === fix.frame ? this.#base : this.state.fixed;
         const pieces = replacePart(before.pieces ?? [], image, none ? [] : [{ ...image, offset: fix.other - image.from, rate: 0 }]);
         if (!pieces.length) return this.#tell('empty');
         this.#stop();
-        const [{ fixed }, count, frame] = [this.state, this.#earlier.length, this.#frame];
+        const [{ fixed }, count, frame, base] = [this.state, this.#earlier.length, this.#frame, this.#base];
         this.#refuse = () => {
             this.#earlier.length = count;
             this.#frame = frame;
+            this.#base = base;
             this.#tell('empty', { fixed });
         };
-        if (!again) this.#earlier.push(before);
+        this.#earlier.push(fixed);
         this.#frame = fix.frame;
+        this.#base = before;
         const fixes = [...before.fixes.filter(({ frame }) => frame !== fix.frame), none ? { ...fix, none: image } : fix].slice(-MAX_FIXES);
-        this.#tell('choosing', { fixed: { fixes, pieces } });
-        this.#timer = setTimeout(() => this.hurry(), none ? 0 : SETTLE_MS);
-    }
-
-    /** N'attend plus la fin des gestes pour chercher le reste du plan. */
-    hurry() {
-        if (this.#timer === undefined) return;
-        clearTimeout(this.#timer);
-        this.#timer = undefined;
-        void this.#follow(this.state.fixed, this.#earlier.at(-1)!);
+        const chosen = { fixes, pieces };
+        this.#tell('working', { fixed: chosen });
+        void this.#follow(chosen, before);
     }
 
     /** Le visiteur vient de revoir ce résultat ; rien ne part avant. */
@@ -175,8 +166,6 @@ export class SyncFix {
     }
 
     #stop() {
-        clearTimeout(this.#timer);
-        this.#timer = undefined;
         this.#work.abort();
         this.#work = new AbortController();
     }

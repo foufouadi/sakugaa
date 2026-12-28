@@ -89,8 +89,7 @@ export function useMatchFix({ pair, clips, found, fps, read }: MatchFixOptions) 
         const before = !mine && found.trial ? { fixes: [], pieces: piecesOf(found.trial.before) } : null;
         toolRef.current = new SyncFix(read, start, before, next => {
             liveRef.current = next.fixed.pieces;
-            // Tant qu'il cherche le bon dessin, « liveRef » suffit : inutile de tout redessiner à chaque image.
-            setFix(last => (last?.state.step === 'choosing' && next.step === 'choosing' ? last : { pair, state: next }));
+            setFix({ pair, state: next });
         });
         setFix({ pair, state: toolRef.current.state });
     };

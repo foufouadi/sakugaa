@@ -239,6 +239,15 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     const whole = useRef(false);
     useEffect(() => { whole.current = fixing; });
 
+    /** Pendant une correction : le visiteur cherche deux images qui vont ensemble, et chaque côté bouge seul. Rien n'est calculé en attendant. */
+    const [free, setFree] = useState(false);
+    /** La même chose, lue par les gestes et par ce qui se redessine à chaque image. */
+    const freeRef = useRef(false);
+    const setSides = (value: boolean) => {
+        freeRef.current = value;
+        setFree(value);
+    };
+
     /** Image demandée par le lien (« &at= », en secondes), depuis /admin. */
     const [asked, setAsked] = useState(() => Number(new URLSearchParams(window.location.search).get('at')) || 0);
     // Sinon, premier moment où les deux vidéos montrent la même chose.
@@ -270,7 +279,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     /** Place de la vidéo de droite d'après le calage ; null s'il n'y en a pas, ou si un côté a été déplacé à la main. */
     const placeAt = useCallback((time: number) => {
         const [a, b] = [leftRef.current, rightRef.current];
-        if (!liveRef.current || !a || !b) return null;
+        if (!liveRef.current || !a || !b || (fixing && freeRef.current)) return null;
         const place = placeAnywhere(liveRef.current, time, b.video.duration);
         if (locked || fixing || (loopRequest.current && following.current)) return place;
         return Math.abs(placeAnywhere(liveRef.current, a.time(), b.video.duration).time - b.time()) > BY_HAND ? null : place;
@@ -540,6 +549,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         const range = passage();
         const next = a.time() + direction * FRAME;
         if (!range || !a.canStep(direction) || (direction > 0 ? next >= range.to : next < range.from)) return;
+        if (fixing && freeRef.current) return a.step(direction);
         const aligned = placeAt(next) !== null;
         if (!aligned && !fixing && !b.canStep(direction)) return;
         a.step(direction);
@@ -549,11 +559,12 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         else b.step(direction);
     }, [pause, passage, placeAt, liveRef, fixing]);
 
-    /** Va à ce moment des deux côtés. */
+    /** Va à ce moment des deux côtés ; à gauche seulement, si chacun bouge seul. */
     const moveBoth = useCallback((time: number) => {
         const [a, b] = [leftRef.current, rightRef.current];
         if (!a || !b) return;
         pause();
+        if (fixing && freeRef.current) return a.seek(time);
         const other = placeAt(time)?.time ?? time + (fixing ? offset.current : b.time() - a.time());
         a.seek(time);
         b.seek(within(other, b.video));
@@ -632,32 +643,47 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         const [a, b] = [leftRef.current, rightRef.current];
         pause();
         if (a && b) offset.current = b.time() - a.time();
+        // Sans calage, il n'y a rien à suivre : les deux côtés sont libres dès le départ.
+        setSides(!pieces);
         match.open();
     };
-    /** L'image de gauche va avec ce dessin ; null : elle n'en a pas. */
-    const choose = (order: number | null) => {
+    /** Les deux images affichées vont ensemble ; « none » : celle de gauche n'a pas de dessin. */
+    const choose = (none = false) => {
         const [a, b, images, drawings] = [leftRef.current, rightRef.current, framesOf(0), framesOf(1)];
         if (!a || !b || !images || !drawings) return;
         pause();
         const image = images.at(a.time());
-        const drawing = order ?? drawings.at(b.time());
+        const drawing = drawings.at(b.time());
         const [time, other] = [images.middle(image), drawings.middle(drawing)];
-        if (order !== null) {
-            b.seek(other);
-            offset.current = other - time;
-        }
-        toolRef.current?.choose({ time, other, frame: image + 1, drawing: drawing + 1 }, { from: images.start(image), to: images.start(image + 1) }, order === null);
+        if (!none) offset.current = other - time;
+        setSides(false);
+        toolRef.current?.choose({ time, other, frame: image + 1, drawing: drawing + 1 }, { from: images.start(image), to: images.start(image + 1) }, none);
+    };
+    /** Dès qu'on touche aux dessins, chaque côté bouge seul, jusqu'à « These match ». */
+    const moveDrawing = (order: number) => {
+        const [b, drawings] = [rightRef.current, framesOf(1)];
+        if (!b || !drawings) return;
+        pause();
+        setSides(true);
+        b.seek(drawings.middle(order));
     };
     const stepDrawing = (direction: 1 | -1, repeated: boolean) => {
         const [b, drawings] = [rightRef.current, framesOf(1)];
         if (!b || !drawings || (repeated && b.video.seeking)) return;
         const next = drawings.at(b.time()) + direction;
-        if (next >= 0 && next < drawings.count) choose(next);
+        if (next >= 0 && next < drawings.count) moveDrawing(next);
     };
     const undo = () => {
+        const a = leftRef.current;
+        if (freeRef.current && liveRef.current && a) {
+            // Rien n'a encore été choisi : le dessin revient simplement à sa place.
+            setSides(false);
+            return moveBoth(a.time());
+        }
         const last = toolRef.current?.state.fixed.fixes.at(-1);
         toolRef.current?.undo();
         // On revoit l'image dont le choix vient d'être annulé.
+        setSides(!liveRef.current);
         if (last) moveBoth(last.time);
     };
     /** Choix déjà revu : le suivant se vérifie depuis le début de son plan. */
@@ -665,9 +691,8 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     const togglePlay = () => {
         if (playing) return pause();
         const last = toolRef.current?.state.fixed.fixes.at(-1);
-        if (fixing && last && last !== replayed.current) {
+        if (fixing && !free && last && last !== replayed.current) {
             replayed.current = last;
-            toolRef.current?.hurry();
             const start = toolRef.current?.start ?? null;
             if (start !== null) moveBoth(start + MIDDLE_OF_FIRST_FRAME);
         }
@@ -675,7 +700,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     };
 
     // Une seconde de lecture du résultat complet : il a été vu, on peut l'envoyer.
-    const watching = fixing && playing && state !== null && state.unsent && !state.seen && !isPending(state);
+    const watching = fixing && !free && playing && state !== null && state.unsent && !state.seen && !isPending(state);
     useEffect(() => {
         if (!watching) return;
         let quarters = 0;
@@ -693,13 +718,23 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         const [a, b] = [leftRef.current, rightRef.current];
         const changed = shownPieces.current !== pieces;
         shownPieces.current = pieces;
-        if (!range || !a || !b || !liveRef.current || loopRequest.current || !(changed || locked)) return;
+        if (!range || !a || !b || !liveRef.current || loopRequest.current || (fixing && freeRef.current) || !(changed || locked)) return;
         const time = a.time();
         const inside = time >= range.from && time < range.to ? time : range.from + MIDDLE_OF_FIRST_FRAME;
         if (inside !== time) a.seek(inside);
         const place = placeAnywhere(liveRef.current, inside, b.video.duration);
         if (!place.held) b.seek(within(place.time, b.video));
-    }, [pieces, liveRef, locked, passage]);
+    }, [pieces, liveRef, locked, fixing, passage]);
+
+    /** Images de l'animation restées sans dessin après le dernier choix, comptées à partir de 1. */
+    const emptied = (): [number, number] | null => {
+        const last = state?.fixed.fixes.at(-1);
+        const images = framesOf(0);
+        if (!last?.none || !images || !pieces) return null;
+        const before = pieces.findLast(({ from }) => from <= last.time);
+        const after = pieces.find(({ from }) => from > last.time);
+        return [images.at((before?.to ?? 0) + MIDDLE_OF_FIRST_FRAME) + 1, after ? images.at(after.from - MIDDLE_OF_FIRST_FRAME) + 1 : images.count];
+    };
 
     /** Garde l'image affichée : c'est celle de ce dessin fixe. */
     const keepFrame = async () => {
@@ -937,6 +972,8 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
                 {fixing && state ? (
                     <FixSync
                         state={state}
+                        free={free}
+                        emptied={emptied}
                         drawings={Boolean(rightClip.stage && !leftClip.stage)}
                         playing={playing}
                         onPlay={togglePlay}
@@ -945,9 +982,10 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
                         onStepBoth={step}
                         player={rightRef}
                         frames={() => framesOf(1)}
-                        onMove={choose}
+                        onMove={moveDrawing}
                         onStepDrawings={stepDrawing}
-                        onNone={() => choose(null)}
+                        onMatch={() => choose()}
+                        onNone={() => choose(true)}
                         onUndo={undo}
                         onCancel={match.cancel}
                         onSend={match.send}
