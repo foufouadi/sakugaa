@@ -386,7 +386,7 @@ const SHARED = 0.25;
 
 /** Plan seul retrouvé loin des autres : il doit être plus long et plus ressemblant. */
 const MIN_LONE = 12;
-const LONE = 0.35;
+const LONE = 0.4;
 /** Images de chaque plan comparées d'abord, puis nombre de paires de plans essayées. */
 const GLANCES = [3, 9, 18];
 const MAX_PAIRS = 160;
