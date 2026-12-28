@@ -16,7 +16,7 @@ import { FullImage } from "@/components/full-image";
 import { line, MatchQuestion, small } from "@/components/match-question";
 import { MatchPreview, MatchProgressBar, showProgress } from "@/components/match-progress";
 import { useMatchFix } from "@/components/use-match-fix";
-import { frameStill, matchClips, matchStill, unlockVideos, type MatchProgress } from "@/lib/align";
+import { forgetVideos, frameStill, matchClips, matchStill, unlockVideos, type MatchProgress } from "@/lib/align";
 import { pairKey, recordOf, type MatchRecord, type Rates, type SentFix, type StillRecord } from "@/lib/match-record";
 import { shareMatch, storedMatch, type StoredMatch } from "@/lib/match-store";
 import { commonRange, followRate, hasExtra, paceTo, placeAnywhere, placeFor, RESEEK, watchDelay, type Piece } from "@/lib/pieces";
@@ -262,6 +262,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     }, []);
 
     useEffect(() => () => cancelAnimationFrame(loopRequest.current), []);
+    useEffect(() => forgetVideos, []);
 
     /** Calage trouvé et pas en cours de correction : aucun côté ne se déplace seul, il fait foi. */
     const locked = linked && pieces !== null && !fixing && (key !== '' || phone || stacked);

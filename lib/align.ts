@@ -75,6 +75,16 @@ interface Samples {
 const recent = new Map<string, Samples>();
 const MAX_RECENT = 3;
 
+function forget(src: string, { video, url }: Samples) {
+    recent.delete(src);
+    if (video) close(video);
+    URL.revokeObjectURL(url);
+}
+/** À la fermeture de la comparaison : ces vidéos et leurs images prennent des dizaines de Mo. */
+export function forgetVideos() {
+    for (const [src, samples] of recent) forget(src, samples);
+}
+
 /** Clip déjà lu, d'après l'adresse donnée au lecteur. */
 const readAt = (url: string) => [...recent.values()].find(known => known.url === url);
 
@@ -277,9 +287,7 @@ async function readSamples(run: Pool['run'], src: string, signal: AbortSignal, r
         recent.set(src, samples);
         for (const [key, old] of recent) {
             if (recent.size <= MAX_RECENT) break;
-            recent.delete(key);
-            if (old.video) close(old.video);
-            URL.revokeObjectURL(old.url);
+            forget(key, old);
         }
         return samples;
     } catch (error) {
