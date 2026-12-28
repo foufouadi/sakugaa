@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
     return (
-        <LegalPage title="Privacy" updated="December 27, 2026">
+        <LegalPage title="Privacy" updated="December 28, 2026">
             <LegalSection title="When you visit the site">
                 <p>
                     I make Sakugaa on my own, and I&apos;d like to know if it works well for the people who use it. So the site
@@ -75,12 +75,17 @@ export default function PrivacyPage() {
                     the site receives from them is an identifier, so it can recognize you next time.
                 </p>
                 <p>
-                    Your account then holds the name and picture you chose, your favorites, your comments, the replies you
+                    Your account then holds the name and picture you chose, your favorites, your comments, the clips you posted, the replies you
                     got and any comment you reported. Other visitors can see your name, your picture and your comments, but not the
                     rest.
                 </p>
                 <p>
-                    You can delete a comment whenever you like, or delete your whole account from
+                    If you post a clip, your browser first removes its sound and the details hidden in the file, such as the place, the
+                    date or the name of your phone. Only you and I can see it until it is published, then everyone can, with your name next to it.
+                    A refused video is deleted right away, and the answer stays on your account page for 30 days.
+                </p>
+                <p>
+                    You can delete a comment or a clip whenever you like, or delete your whole account from
                     the <Link href="/account" className={legalLink}>account page</Link>. It disappears from the site right away, although a
                     backup copy can exist for up to 30 more days.
                 </p>
@@ -97,8 +102,8 @@ export default function PrivacyPage() {
 
             <LegalSection title="Who else is involved">
                 <p>
-                    The site runs on Cloudflare, which also stores its data. The videos come directly from Sakugabooru, so your
-                    browser connects to their servers when you play one. Google takes care of the sign-in and of my
+                    The site runs on Cloudflare, which also stores its data and the clips posted by visitors. All the other videos come
+                    directly from Sakugabooru, so your browser connects to their servers when you play one. Google takes care of the sign-in and of my
                     mailbox. Some of these companies may handle data outside Europe, for example in the United States.
                 </p>
                 <p>There are no ads on Sakugaa, and nothing is sold.</p>

@@ -1,9 +1,13 @@
 "use client";
 
-import { EyeOff, Undo2 } from "lucide-react";
+import { EyeOff, ShieldCheck, Undo2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { api, errorCode, signInUrl, useAccount } from "@/lib/account";
+import { isPostId } from "@/lib/posts";
+
+const button = "btn-smooth flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium border border-border bg-surface-muted text-foreground hover:border-white/35 hover:bg-white/[0.06]";
 
 /** Retire le clip du site, ou le remet. Pour l'administrateur seul : le serveur vérifie à chaque appel que c'est bien lui. */
 export function RemoveClip({ clipId, file, title }: { clipId: number; file: string; title: string }) {
@@ -12,6 +16,8 @@ export function RemoveClip({ clipId, file, title }: { clipId: number; file: stri
     const [asking, setAsking] = useState(false);
     const [problem, setProblem] = useState('');
     if (!admin) return null;
+    // Le clip d'un visiteur se corrige et se retire à côté des autres, avec une raison pour son auteur.
+    if (isPostId(clipId)) return <Link href="/admin#clips" prefetch={false} className={button}><ShieldCheck size={18} aria-hidden="true" /> Moderate</Link>;
 
     const change = async (remove: boolean) => {
         setProblem('');
@@ -28,7 +34,7 @@ export function RemoveClip({ clipId, file, title }: { clipId: number; file: stri
             <button
                 type="button"
                 onClick={() => removed ? void change(false) : setAsking(true)}
-                className="btn-smooth flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium border border-border bg-surface-muted text-foreground hover:border-white/35 hover:bg-white/[0.06]"
+                className={button}
             >
                 {removed ? <Undo2 size={18} aria-hidden="true" /> : <EyeOff size={18} aria-hidden="true" />}
                 {removed ? 'Put back' : 'Remove'}

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { CommentBody } from "@/components/comments";
-import { api, markNotificationsSeen } from "@/lib/account";
+import { api, markSeen } from "@/lib/account";
 
 interface Notification { id: number; clipId: number; body: string; createdAt: number; name: string; avatar: string | null; seen: boolean }
 
@@ -15,7 +15,7 @@ export function Notifications() {
     useEffect(() => {
         api<{ notifications: Notification[] }>('notifications').then(({ notifications }) => {
             setItems(notifications);
-            if (notifications.some(item => !item.seen)) void markNotificationsSeen();
+            if (notifications.some(item => !item.seen)) void markSeen('notifications');
         }, () => undefined);
     }, []);
 

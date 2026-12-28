@@ -79,6 +79,12 @@ export function DownloadButton({ fileUrl, clipId, fileSize, ext }: DownloadButto
 
     const handleDownload = async () => {
         if (downloading) return;
+        const name = `sakuga-${clipId}.${ext.toLowerCase()}`;
+        // Clip d'un visiteur : le fichier est déjà sur le site, rien à compter.
+        if (fileUrl.startsWith('/')) {
+            track('download');
+            return saveAs(fileUrl, name);
+        }
         if (cooldown > 0) {
             setDismissed(false);
             return;
@@ -90,7 +96,6 @@ export function DownloadButton({ fileUrl, clipId, fileSize, ext }: DownloadButto
 
         track('download');
         const href = `/api/download?${new URLSearchParams({ url: fileUrl, id: String(clipId) })}`;
-        const name = `sakuga-${clipId}.${ext.toLowerCase()}`;
 
         if (fileSize > STREAM_THRESHOLD_BYTES) {
             recordDownload();

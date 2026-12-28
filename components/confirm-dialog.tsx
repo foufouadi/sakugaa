@@ -42,7 +42,7 @@ export function ConfirmDialog({ title, text, icon: Icon = Trash2, action, onConf
                 {/* « Cancel » en premier : c'est lui qui répond à la touche Entrée. */}
                 <div className="mt-7 grid grid-cols-2 gap-3">
                     <button type="button" onClick={onClose} className="btn-smooth h-11 rounded-full border border-border bg-surface-muted text-sm font-semibold hover:border-white/35">Cancel</button>
-                    <button type="button" onClick={() => { onClose(); onConfirm(); }} className="btn-smooth h-11 rounded-full bg-rose-500 text-sm font-semibold text-white hover:bg-rose-400">{action}</button>
+                    <button type="button" onClick={() => { onClose(); onConfirm(); }} className="btn-smooth h-11 rounded-full bg-rose-600 text-sm font-semibold text-white hover:bg-rose-700">{action}</button>
                 </div>
             </div>
         </dialog>

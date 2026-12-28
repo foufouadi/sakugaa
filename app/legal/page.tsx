@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function LegalNoticePage() {
     return (
-        <LegalPage title="Legal Notice" updated="December 18, 2026">
+        <LegalPage title="Legal Notice" updated="December 28, 2026">
             <LegalSection title="Publisher">
                 <p>
                     Sakugaa is an independent, non-commercial personal project published by Foued Attar, who is also its
@@ -36,8 +36,8 @@ export default function LegalNoticePage() {
                 <p>
                     Clips, images and tags come from the public API of{" "}
                     <a href="https://www.sakugabooru.com" target="_blank" rel="noopener noreferrer" className={legalLink}>Sakugabooru</a>,
-                    which hosts the videos. Sakugaa is not affiliated with Sakugabooru. Anime excerpts remain the
-                    property of their respective owners and are shown to highlight the work of animators.
+                    which hosts the videos, except for the clips posted by visitors, which are stored here. Sakugaa is not affiliated
+                    with Sakugabooru. Anime excerpts remain the property of their respective owners and are shown to highlight the work of animators.
                 </p>
             </LegalSection>
 
@@ -54,11 +54,25 @@ export default function LegalNoticePage() {
                 </p>
             </LegalSection>
 
+            <LegalSection title="Clips posted by visitors" id="posts">
+                <p>
+                    A clip must show one short animated cut, and say which anime it comes from. No whole scenes, episodes or films, no
+                    private videos, nothing sexual, hateful or illegal. You are responsible for what you post: only send a clip you
+                    are allowed to share.
+                </p>
+                <p>
+                    A person checks each clip before anyone else can see it. It may be refused, corrected or removed later, and you
+                    are told why. You can remove your own clips at any time from your{" "}
+                    <Link href="/account" className={legalLink}>account page</Link>. If a clip should not be there, tell us through
+                    the <Link href="/contact" className={legalLink}>contact form</Link> with its link.
+                </p>
+            </LegalSection>
+
             <LegalSection title="Removal requests">
                 <p>
                     If you own the rights to a clip and want it removed from Sakugaa, send us its link and proof of
-                    ownership through the <Link href="/contact" className={legalLink}>contact form</Link>. To remove the original file, you also need
-                    to contact Sakugabooru.
+                    ownership through the <Link href="/contact" className={legalLink}>contact form</Link>. If the file comes from Sakugabooru, you
+                    also need to contact them to remove the original.
                 </p>
             </LegalSection>
         </LegalPage>

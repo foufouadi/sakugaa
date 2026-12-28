@@ -4,7 +4,7 @@ import SHORT from '@/data/short-titles.json';
 const ROMAN = /\b(ii|iii|iv|vii|viii|ix)\b/g;
 
 /** yutaka_nakamura → Yutaka Nakamura, fate/grand_order → Fate/Grand Order */
-function capitals(tag: string): string {
+export function capitals(tag: string): string {
     return tag.replace(/^season:/, 'season ').replace(/_/g, ' ').replace(ROMAN, number => number.toUpperCase()).replace(/(^|[\s(/\-])(\p{L})/gu, (_, sep: string, c: string) => sep + c.toUpperCase());
 }
 
@@ -30,6 +30,9 @@ export function shortTitle(tag: string): string | null {
 
 /** Nom affiché d'une étiquette. */
 export const prettyTag = (tag: string): string => shortTitle(tag) ?? capitals(tag);
+
+/** L'inverse : « Yutaka Nakamura » → yutaka_nakamura */
+export const toTag = (text: string): string => text.trim().toLowerCase().replace(/\s+/g, '_');
 
 /** Titre complet, quand le nom affiché est raccourci. */
 export const fullTitle = (tag: string): string | null => shortTitle(tag) && capitals(tag.replace(/_series$/, ''));

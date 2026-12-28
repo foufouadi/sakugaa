@@ -9,8 +9,10 @@ export interface Account {
     /** Adresse de la photo choisie. */
     avatar: string | null;
     admin: boolean;
-    /** Réponses et mentions pas encore lues. */
+    /** Réponses, mentions et décisions sur ses clips pas encore lues. */
     unread: number;
+    /** Peut proposer un clip en ce moment. */
+    posting: boolean;
 }
 
 export class ApiError extends Error {}
@@ -56,8 +58,9 @@ export function loadAccount(): Promise<Account | null> {
     });
 }
 
-export async function markNotificationsSeen() {
-    await api('notifications/seen', 'POST').catch(() => undefined);
+/** Réponses et mentions, ou décisions sur ses clips : la page du compte montre les deux. */
+export async function markSeen(what: 'notifications' | 'posts') {
+    await api(`${what}/seen`, 'POST').catch(() => undefined);
     if (account) setAccount({ ...account, unread: 0 });
 }
 

@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { CONTAINER } from "@/components/card-grid";
 import { KofiLink } from "@/components/kofi";
+import { getPosting } from "@/lib/visitor-clips";
 
 export function Footer() {
+    const { open, count } = getPosting();
     return (
         <footer className="mt-12 border-t border-white/[0.06] bg-background py-7">
             <div className={`${CONTAINER} flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted-foreground`}>
@@ -14,6 +16,7 @@ export function Footer() {
                 <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
                     <Link href="/about" className="hover:text-foreground transition-colors">About</Link>
                     <Link href="/sakuga" prefetch={false} className="hover:text-foreground transition-colors">What is sakuga?</Link>
+                    {(open || count > 0) && <Link href="/posts" prefetch={false} className="hover:text-foreground transition-colors">Clips from visitors</Link>}
                     <Link href="/updates" className="hover:text-foreground transition-colors">Updates</Link>
                     <Link href="/contact" className="hover:text-foreground transition-colors">Contact</Link>
                     <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>

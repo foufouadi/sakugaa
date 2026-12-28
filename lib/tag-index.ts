@@ -7,7 +7,7 @@
 import { familyOf, seasonNumber, type AnimeParts } from '@/lib/anime-parts';
 import SHORT from '@/data/short-titles.json';
 import { nameKey } from '@/lib/name-key';
-import { shortTitle } from '@/lib/pretty-tag';
+import { shortTitle, toTag } from '@/lib/pretty-tag';
 import { askedSeason, isSeasonTag, seasonNames, seasonTag, type Season } from '@/lib/season';
 import { buildTypoIndex, closest, type TypoIndex } from '@/lib/typos';
 
@@ -181,10 +181,6 @@ export function loadTagIndex(): Promise<TagIndex> {
 }
 
 /** « Chainsaw Man » → « chainsaw_man », la forme des étiquettes. */
-export function toTag(text: string): string {
-    return text.trim().toLowerCase().replace(/\s+/g, '_');
-}
-
 /** Étiquettes qui commencent par la saisie, puis synonymes et autres noms, puis celles qui la contiennent. */
 export function suggest(index: TagIndex, text: string, allowed: (name: string, kind: TagKind) => boolean, limit = 8): Suggestion[] {
     const query = nameKey(text);
