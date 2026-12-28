@@ -1,4 +1,5 @@
 import { cachedFetch } from '@/lib/edge-cache';
+import { SOURCE_HEADERS } from '@/lib/source-headers';
 
 /** Rien d'autre ne passe par le site. */
 const IMAGE = /^image\/(jpe?g|png|gif|webp)\b/i;
@@ -15,7 +16,7 @@ const fromSource = (url: string, reason: string) =>
 export async function sourceImage(path: string): Promise<Response> {
     const url = `https://www.sakugabooru.com/data/${path}`;
     try {
-        const response = await cachedFetch(url, 2_592_000, { headers: { 'User-Agent': 'Sakugaa/1.0 (https://sakugaa.com)' } });
+        const response = await cachedFetch(url, 2_592_000, { headers: SOURCE_HEADERS });
         if (response.ok && IMAGE.test(response.headers.get('content-type') ?? '')) return response;
         await response.body?.cancel();
         return response.status === 404 ? new Response('Not found', { status: 404 }) : fromSource(url, response.ok ? 'not an image' : `HTTP ${response.status}`);

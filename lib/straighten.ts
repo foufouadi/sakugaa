@@ -2,7 +2,7 @@
  * Redresse un calage trouvé tout seul. Image par image, la recherche hésite souvent entre deux dessins voisins ; presque toujours, ils
  * avancent pourtant comme l'animation : on suit chaque passage comme si un visiteur en avait montré le milieu.
  */
-import { FRAME } from '@/lib/exact-edges';
+import { FRAME } from '@/lib/frame-rate';
 import { imageAt, middleOf, type Exact, type Film } from '@/lib/exact-poses';
 import { CAREFUL, straightPath, type Shot, type Start } from '@/lib/part-search';
 import { REACH } from '@/lib/poses';

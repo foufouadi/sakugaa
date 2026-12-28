@@ -1,4 +1,5 @@
 /** Calages gardés sur le serveur : leur forme, leur contrôle, et quand deux résultats disent la même chose. */
+import { FRAME } from './frame-rate';
 import type { Framing } from './framing';
 import { momentIn, type Piece } from './pieces';
 
@@ -10,7 +11,6 @@ export interface StillRecord { time: number | null; sure: boolean; framing: Fram
 export type MatchRecord = { pieces: Piece[] | null; /** Images par seconde des deux vidéos. */ fps?: Rates | undefined } | { still: StillRecord };
 export type Rates = [number, number];
 
-const FRAME = 1001 / 24000;
 const MAX_SECONDS = 36_000;
 const MAX_PIECES = 3000;
 const MAX_RATE = 8;

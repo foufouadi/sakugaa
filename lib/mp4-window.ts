@@ -58,7 +58,7 @@ export function find(data: Bytes, parent: Box, ...path: string[]): Box | undefin
     return box;
 }
 
-export function concat(parts: Bytes[]): Bytes {
+export function concat(parts: Uint8Array[]): Bytes {
     const out = new Uint8Array(parts.reduce((sum, part) => sum + part.byteLength, 0));
     let offset = 0;
     for (const part of parts) {

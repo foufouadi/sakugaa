@@ -20,12 +20,12 @@ import { forgetVideos, frameStill, matchClips, matchStill, unlockVideos, type Ma
 import { pairKey, recordOf, type MatchRecord, type Rates, type SentFix, type StillRecord } from "@/lib/match-record";
 import { shareMatch, storedMatch, type StoredMatch } from "@/lib/match-store";
 import { commonRange, followRate, hasExtra, paceTo, placeAnywhere, placeFor, RESEEK, watchDelay, type Piece } from "@/lib/pieces";
+import { FRAME } from "@/lib/frame-rate";
 import { evenFrames, type FrameReader, type Frames } from "@/lib/frame-reader";
 import { openFilms } from "@/lib/films";
 import { isPending, openScene } from "@/lib/sync-fix";
 import type { ClipVersion } from "@/app/type/sakugabooru";
 
-const FRAME = 1001 / 24000;
 const MIDDLE_OF_FIRST_FRAME = FRAME / 2;
 /** Écart toléré pendant la lecture, en secondes, avant de rattraper en douceur. */
 const DRIFT = 0.006;

@@ -1,5 +1,6 @@
 /** Passe des passages trouvés par la recherche aux dessins exacts, image par image. */
-import { FRAME, type Passage } from '@/lib/exact-edges';
+import type { Passage } from '@/lib/exact-edges';
+import { FRAME } from '@/lib/frame-rate';
 import type { Framing, Gray } from '@/lib/framing';
 import { bestOf, cutsOf, followPoses, LOOSE, motionOf, noteIn, paceOf, REACH, resemblance, slidesOf, STEADY, TOGETHER, wholeFraming, type DescribeJob, type Fixed, type Pose, type ScoreJob } from '@/lib/poses';
 

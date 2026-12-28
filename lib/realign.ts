@@ -4,7 +4,7 @@
  * Le reste ne bouge pas.
  */
 import { piecesOf } from '@/lib/drawings';
-import { FRAME } from '@/lib/exact-edges';
+import { FRAME } from '@/lib/frame-rate';
 import { imageAt, middleOf, type Film } from '@/lib/exact-poses';
 import { ratioOf, type Framing } from '@/lib/framing';
 import { awayFrom, CAREFUL, framingOf, heldAround, PartSearch, placeOf, type Followed, type Knot, type Point, type Scene, type Shot, type Shown, type Start } from '@/lib/part-search';

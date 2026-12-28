@@ -14,11 +14,11 @@ import { frameUrl, imageUrl, smallUrl, videoUrl } from '@/lib/proxy';
 import { isRemoved } from '@/lib/removed';
 import { isFirstSeason, isSeasonTag, seasonOf } from '@/lib/season';
 import { COMPARABLE, isComparableSearch, NEWEST } from '@/lib/comparable';
+import { SOURCE_HEADERS } from '@/lib/source-headers';
 import { drawingStage } from '@/lib/stage';
 import type { ArtistTag, ClipCardData, ClipDetail, ClipVersion, SakugabooruPost, TagType } from '@/app/type/sakugabooru';
 
 const API = 'https://www.sakugabooru.com';
-const HEADERS = { 'User-Agent': 'Sakugaa/1.0 (https://sakugaa.com)' };
 const VIDEO_EXTS = new Set(['mp4', 'webm', 'mov']);
 
 /** Image nette et légère pour un dessin fixe ; sinon la miniature de Sakugabooru. */
@@ -53,7 +53,7 @@ function markIncomplete() {
 async function api<T>(path: string, params: Record<string, string | number>, revalidate: number): Promise<T> {
     const query = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
     const url = `${API}/${path}?${query}`;
-    const res = await (revalidate ? cachedFetch(url, revalidate, { headers: HEADERS }) : fetchWithRetry(url, { headers: HEADERS })).catch((error: unknown) => { markIncomplete(); throw error; });
+    const res = await (revalidate ? cachedFetch(url, revalidate, { headers: SOURCE_HEADERS }) : fetchWithRetry(url, { headers: SOURCE_HEADERS })).catch((error: unknown) => { markIncomplete(); throw error; });
     if (!res.ok) {
         markIncomplete();
         throw new Error(`Sakugabooru ${path}: HTTP ${res.status}`);
@@ -476,7 +476,7 @@ export async function getClipCount(tags: string): Promise<number | null> {
     if (season) return (await getFirstSeason(withoutOrder(others)).catch(() => null))?.posts.length ?? getClipCount(others);
     try {
         const query = new URLSearchParams({ tags, limit: '1' });
-        const res = await cachedFetch(`${API}/post.xml?${query}`, 3600, { headers: HEADERS });
+        const res = await cachedFetch(`${API}/post.xml?${query}`, 3600, { headers: SOURCE_HEADERS });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const match = /<posts count="(\d+)"/.exec(await res.text());
         return match ? Number(match[1]) : null;

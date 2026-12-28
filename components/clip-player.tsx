@@ -8,7 +8,7 @@ import type { FrameReader } from "@/lib/frame-reader";
 import { HoldButton } from "@/components/hold-button";
 import { useShareLink } from "@/components/share-button";
 import { pagePlayer, type PlayerStart } from "@/lib/player-link";
-import { DEFAULT_FRAME_DURATION, refineFrameDuration } from "@/lib/frame-rate";
+import { FRAME, refineFrameDuration } from "@/lib/frame-rate";
 
 const SPEEDS = [1, 0.5, 0.25, 0.1];
 const SAMPLES = 48;
@@ -133,7 +133,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
     const loopStartRef = useRef<HTMLInputElement>(null);
     const loopEndRef = useRef<HTMLInputElement>(null);
 
-    const duration = useRef(start?.fps ? 1 / start.fps : DEFAULT_FRAME_DURATION);
+    const duration = useRef(start?.fps ? 1 / start.fps : FRAME);
     /** Passage répété : milieu de sa première et de sa dernière image. */
     const loop = useRef<Region | null>(start?.loop ?? null);
     /** Ne vaut qu'à l'arrivée du lecteur : un calage corrigé ensuite ne doit pas le faire sauter. */
@@ -484,7 +484,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
     const readMoment = useCallback((): PlayerStart => ({
         ...((videoRef.current?.paused || !loop.current) && { time: currentTime() }),
         ...(loop.current && { loop: loop.current }),
-        ...(Math.abs(duration.current - DEFAULT_FRAME_DURATION) > 0.0001 && { fps: 1 / duration.current }),
+        ...(Math.abs(duration.current - FRAME) > 0.0001 && { fps: 1 / duration.current }),
     }), [currentTime]);
 
     useEffect(() => {

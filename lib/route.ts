@@ -3,7 +3,7 @@
  * probable. Avancer ensemble ne coûte rien, sauter ailleurs coûte cher, comme pour la recherche automatique.
  */
 import type { Table } from '@/lib/align-shots';
-import { FRAME } from '@/lib/exact-edges';
+import { FRAME } from '@/lib/frame-rate';
 import { imageAt, middleOf, type Film } from '@/lib/exact-poses';
 
 /** Une image sur deux suffit pour trouver le chemin ; il se règle ensuite à l'image près. */

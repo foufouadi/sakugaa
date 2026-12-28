@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { rateLimitKey } from '@/lib/rate-limit';
+import { SOURCE_HEADERS } from '@/lib/source-headers';
 
 // Seuls les fichiers de Sakugabooru sont autorisés : sans ce contrôle, n'importe
 // qui pouvait faire passer n'importe quel site par sakugaa.com.
@@ -75,7 +76,7 @@ export async function GET(request: Request) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), CONNECT_TIMEOUT_MS);
         const response = await fetch(match[0], {
-            headers: { 'User-Agent': 'Sakugaa/1.0 (https://sakugaa.com)', ...(bounds && { Range: `bytes=${from}-${to}` }) },
+            headers: { ...SOURCE_HEADERS, ...(bounds && { Range: `bytes=${from}-${to}` }) },
             signal: controller.signal,
         }).finally(() => clearTimeout(timer));
 

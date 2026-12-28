@@ -1,7 +1,7 @@
 /** Cherche les dessins d'un morceau de l'animation, d'après les images que le visiteur a montrées. */
 import { describe, type FoundFraming, type FramingJob } from '@/lib/edges';
 import type { SearchAnswer, SearchJob } from '@/lib/edges-solve';
-import { FRAME } from '@/lib/exact-edges';
+import { FRAME } from '@/lib/frame-rate';
 import { drawingsOf, imageAt, lookAt, middleOf, remember, type Film, type Look, type NoteOf, type Run } from '@/lib/exact-poses';
 import { frameImage, likelyFramings, ratioOf, type Framing, type Gray } from '@/lib/framing';
 import { cutsOf, REACH, wholeFraming, type Fixed } from '@/lib/poses';

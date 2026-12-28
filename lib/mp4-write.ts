@@ -2,6 +2,8 @@
  * Le strict nécessaire pour ranger des images H.264 dans un fichier MP4 : une piste vidéo, sans son.
  * L'index est écrit avant les images, comme l'attendent les réseaux sociaux.
  */
+import { concat } from '@/lib/mp4-window';
+
 export interface Sample {
     data: Uint8Array;
     /** Moment d'affichage et durée, en microsecondes. */
@@ -16,16 +18,6 @@ type Bytes = Uint8Array<ArrayBuffer>;
 const SCALE = 90_000;
 const ticks = (microseconds: number) => Math.round(microseconds * SCALE / 1e6);
 
-function join(parts: Uint8Array[]): Bytes {
-    const result = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-    let at = 0;
-    for (const part of parts) {
-        result.set(part, at);
-        at += part.length;
-    }
-    return result;
-}
-
 const numbers = (size: 2 | 4, values: number[]): Bytes => {
     const result = new Uint8Array(values.length * size);
     const view = new DataView(result.buffer);
@@ -38,8 +30,8 @@ const text = (value: string) => Uint8Array.from(value, char => char.charCodeAt(0
 const zeros = (length: number) => new Uint8Array(length);
 
 const box = (name: string, ...content: Uint8Array[]): Bytes => {
-    const body = join(content);
-    return join([u32(body.length + 8), text(name), body]);
+    const body = concat(content);
+    return concat([u32(body.length + 8), text(name), body]);
 };
 /** Boîte avec version et drapeaux. */
 const full = (name: string, flags: number, ...content: Uint8Array[]) => box(name, u32(flags), ...content);
