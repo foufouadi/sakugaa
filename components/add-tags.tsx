@@ -18,7 +18,8 @@ interface AddTagsProps {
     has: string[];
     /** Ses anime : leurs personnages sont proposés. */
     series: string[];
-    /** Une vidéo : on peut dire qui en a animé quel passage. */
+    /** Animateurs connus : à partir de deux, sur une vidéo, on peut dire qui a fait quel passage. */
+    artists: string[];
     isVideo: boolean;
 }
 
@@ -44,7 +45,7 @@ function charactersOf(lists: Record<string, string[]>, series: string[]): string
 }
 
 /** Bouton « Add a tag », et de quoi en choisir ou en proposer. Sans compte aussi. */
-export function AddTags({ clipId, title, image, has, series, isVideo }: AddTagsProps) {
+export function AddTags({ clipId, title, image, has, series, artists, isVideo }: AddTagsProps) {
     const account = useAccount();
     const id = useId();
     const [open, setOpen] = useState(false);
@@ -64,6 +65,8 @@ export function AddTags({ clipId, title, image, has, series, isVideo }: AddTagsP
     const [problem, setProblem] = useState('');
     const inputRef = useRef<HTMLInputElement>(null);
     const signedIn = Boolean(account);
+    /** Seul, un animateur a tout fait : il n'y a rien à demander. */
+    const several = isVideo && new Set([...artists, ...animators]).size > 1;
 
     useEffect(() => {
         if (!open) return;
@@ -149,8 +152,8 @@ export function AddTags({ clipId, title, image, has, series, isVideo }: AddTagsP
                 <button type="button" onClick={() => setOpen(true)} className={`${chip} border-dashed border-white/25 text-muted-foreground hover:border-white/50 hover:text-foreground`}>
                     <Plus size={16} aria-hidden="true" /> Add a tag
                 </button>
-                {isVideo && (
-                    <button type="button" onClick={() => openParts(clipId)} className={`${chip} border-dashed border-white/25 text-muted-foreground hover:border-white/50 hover:text-foreground`}>
+                {several && (
+                    <button type="button" onClick={() => openParts(clipId, '', animators)} className={`${chip} border-dashed border-white/25 text-muted-foreground hover:border-white/50 hover:text-foreground`}>
                         <Clock size={16} aria-hidden="true" /> Who animated which part?
                     </button>
                 )}
@@ -248,8 +251,8 @@ export function AddTags({ clipId, title, image, has, series, isVideo }: AddTagsP
                     </button>
                 </div>
             )}
-            {isVideo && animators.map(name => (
-                <button key={name} type="button" onClick={() => openParts(clipId, name)} className={`${chip} mt-3 border-dashed border-white/25 text-left text-foreground hover:border-white/50`}>
+            {several && animators.map(name => (
+                <button key={name} type="button" onClick={() => openParts(clipId, name, animators)} className={`${chip} mt-3 border-dashed border-white/25 text-left text-foreground hover:border-white/50`}>
                     <Clock size={16} className="shrink-0" aria-hidden="true" /> Which part did {pretty(name)} animate?
                 </button>
             ))}

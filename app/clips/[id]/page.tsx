@@ -210,7 +210,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
 
                         <section aria-label="Tags">
                             <ClipTags tags={clip.tags} added={added} />
-                            {!posted && <AddTags key={clip.id} clipId={clip.id} title={clipLabel(clip)} image={clip.frame || clip.poster} has={[...clip.tags.map(tag => tag.name), ...added.map(({ tag }) => tag)]} series={series.map(tag => tag.name)} isVideo={clip.isVideo} />}
+                            {!posted && <AddTags key={clip.id} clipId={clip.id} title={clipLabel(clip)} image={clip.frame || clip.poster} has={[...clip.tags.map(tag => tag.name), ...added.map(({ tag }) => tag)]} series={series.map(tag => tag.name)} artists={[...credited, ...others]} isVideo={clip.isVideo} />}
                         </section>
 
                         <Comments key={clip.id} clipId={clip.id} />

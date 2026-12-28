@@ -2,9 +2,8 @@
 
 import { Check, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
-import { SuggestInput } from "@/components/suggest-input";
 import { api, errorCode } from "@/lib/account";
-import { CLIP_END, clock, NOTE_MAX, parsePart, parseTag } from "@/lib/clip-tags";
+import { CLIP_END, clock, NOTE_MAX, parsePart } from "@/lib/clip-tags";
 import { closeParts, usePartPanel } from "@/lib/part-panel";
 import { pagePlayer } from "@/lib/player-link";
 
@@ -33,8 +32,7 @@ function Panel({ clipId, title, image, artists }: ClipPartsProps) {
     const { artist, extra } = usePartPanel();
     const id = useId();
     const names = [...new Set([...artists, ...extra])];
-    /** null : quelqu'un d'autre, dont le nom est écrit. */
-    const [chosen, setChosen] = useState<string | null>(artist || (names.length === 1 ? names[0]! : names.length ? '' : null));
+    const [chosen, setChosen] = useState(artist);
     const [start, setStart] = useState(0);
     const [stop, setStop] = useState(CLIP_END);
     const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
@@ -52,21 +50,20 @@ function Panel({ clipId, title, image, artists }: ClipPartsProps) {
         setState('idle');
         setProblem('');
     };
-    const submit = async (event: SubmitEvent<HTMLFormElement>) => {
+    const submit = async (event: SubmitEvent) => {
         event.preventDefault();
-        const name = chosen ?? parseTag(new FormData(event.currentTarget).get('artist'));
-        if (!name) return setProblem(chosen === null ? 'Please write the name of the animator in plain letters.' : 'Please choose the animator.');
+        if (!chosen) return setProblem('Please choose the animator.');
         if (start === 0 && stop === CLIP_END) return setProblem('Move the video, then press “Start here” or “End here”.');
         if (!parsePart(start, stop)) return setProblem('The end comes before the start.');
         setState('sending');
         setProblem('');
         try {
-            await api('tags/part', 'POST', { clip: clipId, title, image, artist: name, start, stop, note: noteRef.current?.value ?? '' });
+            await api('tags/part', 'POST', { clip: clipId, title, image, artist: chosen, start, stop, note: noteRef.current?.value ?? '' });
             // Le suivant commence souvent là où celui-ci finit.
             setStart(stop === CLIP_END ? 0 : stop);
             setStop(CLIP_END);
             if (noteRef.current) noteRef.current.value = '';
-            if (names.length > 1) setChosen('');
+            setChosen('');
             setState('sent');
         } catch (error) {
             setState('idle');
@@ -81,17 +78,14 @@ function Panel({ clipId, title, image, artists }: ClipPartsProps) {
                 <button type="button" onClick={closeParts} aria-label="Close" className="btn-smooth -my-2 -mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:text-foreground"><X size={18} aria-hidden="true" /></button>
             </div>
 
-            {names.length > 0 && (
-                <div role="group" aria-label="Animator" className="mt-2 flex flex-wrap gap-2">
-                    {[...names, null].map(name => (
-                        <button key={name ?? 'other'} type="button" aria-pressed={name === chosen} onClick={() => { setChosen(name); setState('idle'); setProblem(''); }}
-                            className={`${chip} ${name === chosen ? 'border-white bg-white text-black' : 'border-border text-muted-foreground hover:border-white/35 hover:text-foreground'}`}>
-                            {name === null ? 'Someone else' : pretty(name)}
-                        </button>
-                    ))}
-                </div>
-            )}
-            {chosen === null && <div className="relative z-10 mt-3"><SuggestInput id={`${id}-artist`} kind="a" name="artist" aria-label="Name of the animator" placeholder="Name of the animator" maxLength={40} className={field} /></div>}
+            <div role="group" aria-label="Animator" className="mt-2 flex flex-wrap gap-2">
+                {names.map(name => (
+                    <button key={name} type="button" aria-pressed={name === chosen} onClick={() => { setChosen(name); setState('idle'); setProblem(''); }}
+                        className={`${chip} ${name === chosen ? 'border-white bg-white text-black' : 'border-border text-muted-foreground hover:border-white/35 hover:text-foreground'}`}>
+                        {pretty(name)}
+                    </button>
+                ))}
+            </div>
 
             <p className="mt-3 text-sm text-muted-foreground">Move the video to the right moment, then press:</p>
             <div ref={rowRef} className="mt-2 grid scroll-mb-24 grid-cols-2 gap-2 md:scroll-mb-8">

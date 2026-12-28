@@ -19,7 +19,7 @@ const change = (next: PartPanel) => {
     for (const listener of listeners) listener();
 };
 
-export const openParts = (clip: number, artist = '') => change({ clip, artist, extra: artist ? [artist] : [] });
+export const openParts = (clip: number, artist = '', extra: string[] = []) => change({ clip, artist, extra });
 export const closeParts = () => change(CLOSED);
 
 const subscribe = (listener: () => void) => {
