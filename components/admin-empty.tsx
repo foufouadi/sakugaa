@@ -19,7 +19,7 @@ const SHORT = 8;
 export function useEmptySearches(stats: Stats | undefined): EmptySearches | null {
     const [index, setIndex] = useState<TagIndex | null>(null);
     const [tidiedHere, setTidiedHere] = useState(0);
-    useEffect(() => { void loadTagIndex().then(setIndex); }, []);
+    useEffect(() => { if (stats) void loadTagIndex(stats.empty.map(row => row.query).join(' ')).then(setIndex); }, [stats]);
     if (!stats || !index) return null;
 
     const tidied = Math.max(tidiedHere, stats.tidiedAt ?? 0);

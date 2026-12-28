@@ -14,7 +14,7 @@ export function EmptySearch({ query }: { query: string }) {
     useEffect(() => {
         if (!query) return;
         let left = false;
-        void loadTagIndex().then(index => {
+        void loadTagIndex(query).then(index => {
             if (left) return;
             const found = betterSearch(index, query);
             if (found) {

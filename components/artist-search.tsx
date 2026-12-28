@@ -4,11 +4,11 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { familyOf, partHref, seasonNumber, type AnimeParts } from "@/lib/anime-parts";
-import { animeHref, animeName, artistHref } from "@/lib/featured-artists";
+import { animeHref, artistHref } from "@/lib/featured-artists";
 import { nameKey } from "@/lib/name-key";
 import { askedSeason } from "@/lib/season";
 import { prettyTag } from "@/lib/pretty-tag";
-import { loadAnimeNames, loadAnimeParts } from "@/lib/tag-index";
+import { isOtherScript, loadAnimeNames, loadAnimeParts, readList } from "@/lib/tag-index";
 import { track, trackSearch } from "@/lib/track";
 import { buildTypoIndex, closest } from "@/lib/typos";
 
@@ -20,21 +20,22 @@ type Kind = 'artist' | 'anime';
 
 const KINDS = {
     artist: { file: '/artists.json', href: artistHref, name: prettyTag, label: 'Search an animator', empty: 'No animator found' },
-    anime: { file: '/anime.json', href: animeHref, name: animeName, label: 'Search an anime', empty: 'No anime found' },
+    anime: { file: '/anime.json', href: animeHref, name: prettyTag, label: 'Search an anime', empty: 'No anime found' },
 };
 
 // Les milliers de noms ne sont téléchargés que si le visiteur utilise la recherche.
-const lists = new Map<Kind, Promise<Artist[]>>();
-function loadList(kind: Kind) {
-    let list = lists.get(kind);
+const lists = new Map<string, Promise<Artist[]>>();
+function loadList(kind: Kind, text: string) {
+    const key = kind === 'anime' && isOtherScript(text) ? 'anime, tous les noms' : kind;
+    let list = lists.get(key);
     if (!list) {
         list = Promise.all([
-            fetch(KINDS[kind].file).then(res => res.ok ? res.json() as Promise<[string, number][]> : Promise.reject(new Error(String(res.status)))),
-            kind === 'anime' ? loadAnimeNames() : {} as Record<string, string[]>,
+            readList<[string, number][]>(KINDS[kind].file),
+            kind === 'anime' ? loadAnimeNames(text) : {} as Record<string, string[]>,
         ])
             .then(([entries, names]) => entries.map(([name, count]): Artist => [name, count, [name, ...(names[name] ?? [])].map(nameKey)]))
-            .catch(() => { lists.delete(kind); return []; });
-        lists.set(kind, list);
+            .catch(() => { lists.delete(key); return []; });
+        lists.set(key, list);
     }
     return list;
 }
@@ -68,7 +69,7 @@ export function ArtistSearch({ kind = 'artist' }: { kind?: Kind }) {
     if (asked?.rest) {
         const seasons = new Map(results.flatMap(artist => {
             const part = familyOf(parts, artist[0])?.parts.find(p => seasonNumber(p) === asked.season);
-            return part ? [[part[0], { artist, href: partHref(part[0]), name: `${animeName(artist[0]).replace(/ Series$/, '')} · ${part[1]}`, count: part[2] }] as const] : [];
+            return part ? [[part[0], { artist, href: partHref(part[0]), name: `${prettyTag(artist[0]).replace(/ Series$/, '')} · ${part[1]}`, count: part[2] }] as const] : [];
         }));
         if (seasons.size) choices.splice(0, choices.length, ...seasons.values());
     }
@@ -109,8 +110,8 @@ export function ArtistSearch({ kind = 'artist' }: { kind?: Kind }) {
                 placeholder={`${config.label}...`}
                 className="w-full pl-12 pr-12 py-3.5 bg-card border border-border focus:border-white/35 rounded-full text-base text-foreground placeholder:text-muted-foreground focus:outline-none transition-colors duration-200"
                 value={value}
-                onFocus={() => { setOpen(true); void loadList(kind).then(setArtists); if (kind === 'anime') void loadAnimeParts().then(setParts); }}
-                onChange={(event) => { setValue(event.target.value); setSelected(0); setOpen(true); }}
+                onFocus={() => { setOpen(true); void loadList(kind, value).then(setArtists); if (kind === 'anime') void loadAnimeParts().then(setParts); }}
+                onChange={(event) => { setValue(event.target.value); setSelected(0); setOpen(true); void loadList(kind, event.target.value).then(setArtists); }}
                 onKeyDown={onKeyDown}
                 onBlur={() => setOpen(false)}
             />
