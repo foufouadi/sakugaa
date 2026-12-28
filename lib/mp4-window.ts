@@ -5,14 +5,16 @@
 import type { ColorCodes } from '@/lib/video-color';
 
 type Bytes = Uint8Array<ArrayBuffer>;
-interface Box { type: string; start: number; body: number; end: number }
+export interface Box { type: string; start: number; body: number; end: number }
 
 /** Images ajoutées après la cible, pour que le décodeur la restitue bien. */
 const TRAILING_SAMPLES = 6;
+/** Deux heures de vidéo : au-delà, un index annonce n'importe quoi. */
+const MAX_SAMPLES = 500_000;
 
 const viewOf = (data: Bytes) => new DataView(data.buffer, data.byteOffset, data.byteLength);
 
-function boxes(data: Bytes, from: number, to: number): Box[] {
+export function boxes(data: Bytes, from: number, to: number): Box[] {
     const view = viewOf(data);
     const list: Box[] = [];
     let start = from;
@@ -47,7 +49,7 @@ export function indexRegion(head: Bytes, size: number): { start: number; end: nu
     return at < size ? { start: at, end: size } : null;
 }
 
-function find(data: Bytes, parent: Box, ...path: string[]): Box | undefined {
+export function find(data: Bytes, parent: Box, ...path: string[]): Box | undefined {
     let box: Box | undefined = parent;
     for (const type of path) {
         if (!box) return undefined;
@@ -88,7 +90,7 @@ function runs(data: Bytes, table: Box): number[] {
     const values: number[] = [];
     for (let i = 0, at = table.body + 8; i < view.getUint32(table.body + 4); i++, at += 8) {
         const value = view.getInt32(at + 4);
-        for (let n = view.getUint32(at); n > 0; n--) values.push(value);
+        for (let n = Math.min(view.getUint32(at), MAX_SAMPLES - values.length); n > 0; n--) values.push(value);
     }
     return values;
 }
@@ -106,7 +108,7 @@ export interface Mp4Window extends Mp4Cut {
 }
 
 /** Où se trouve chaque image de la vidéo, et quand elle s'affiche. `file` doit contenir l'index complet (moov). */
-function readTrack(file: Bytes) {
+export function readTrack(file: Bytes) {
     const view = viewOf(file);
     const moov = boxes(file, 0, file.byteLength).find(child => child.type === 'moov');
     if (!moov) return null;
