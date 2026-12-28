@@ -257,6 +257,8 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         keptRef.current = side;
         setKept(side);
     };
+    /** Il garde ce qu'il vient de corriger, et cherche une autre image avant d'envoyer. */
+    const [going, setGoing] = useState(false);
     /** Un seul côté est en train de jouer. */
     const alone = useRef(false);
 
@@ -668,6 +670,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         const [a, b] = [leftRef.current, rightRef.current];
         pause();
         if (a && b) offset.current = b.time() - a.time();
+        setGoing(false);
         holdSide(null);
         setUnused(false);
         match.open();
@@ -706,6 +709,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         const [time, other] = [images.middle(image), drawings.middle(drawing)];
         if (!none) offset.current = other - time;
         holdSide(null);
+        setGoing(false);
         // Le bouton touché va devenir « Send it » : la barre d'espace doit revoir le résultat, pas l'envoyer.
         areaRef.current?.focus({ preventScroll: true });
         toolRef.current?.choose({ time, other, frame: image + 1, drawing: drawing + 1 }, { from: images.start(image), to: images.start(image + 1) }, none ? (none === 'drawings' ? 'dropped' : none) : null);
@@ -729,6 +733,8 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         pause();
         setUnused(false);
         holdSide(null);
+        // S'il avait déjà corrigé une autre image, il revient au choix de la suivante.
+        setGoing(true);
         moveBoth(leftAt.current);
     };
     const moveDrawing = (order: number) => {
@@ -744,6 +750,10 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         const next = drawings.at(b.time()) + direction;
         if (next >= 0 && next < drawings.count) moveDrawing(next);
     };
+    /** Choix déjà revu : le suivant se vérifie depuis le début de son plan. */
+    const replayed = useRef<SentFix | undefined>(undefined);
+    /** Passage à revoir ; à sa fin, la lecture s'arrête et revient sur l'image choisie (« back »). */
+    const replay = useRef<{ from: number; to: number; back: number } | null>(null);
     /** Le résultat ne va pas : on l'annule, et l'on cherche encore à partir de la même paire. */
     const retry = () => {
         const [a, b, tool] = [leftRef.current, rightRef.current, toolRef.current];
@@ -756,20 +766,27 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         a.seek(last.time);
         b.seek(last.other);
     };
-    const undoTheirs = () => {
-        const a = leftRef.current;
-        toolRef.current?.undo();
-        if (a) moveBoth(a.time());
+    const another = () => {
+        pause();
+        replay.current = null;
+        setCanEmptyShot(false);
+        setGoing(true);
+        // Le bouton touché disparaît : le clavier reste dans l'outil.
+        areaRef.current?.focus({ preventScroll: true });
+    };
+    const undoLast = () => {
+        const [a, tool] = [leftRef.current, toolRef.current];
+        const last = tool?.state.fixed.fixes.at(-1);
+        if (!a || !tool) return;
+        tool.undo();
+        // On revoit l'image dont le choix vient d'être annulé.
+        moveBoth(last?.time ?? a.time());
     };
     /** Revient d'une étape. */
     const undo = () => {
         if (keptRef.current !== null) back();
-        else if (toolRef.current?.state.unsent) retry();
+        else if (toolRef.current?.state.unsent) (going ? undoLast : retry)();
     };
-    /** Choix déjà revu : le suivant se vérifie depuis le début de son plan. */
-    const replayed = useRef<SentFix | undefined>(undefined);
-    /** Passage à revoir ; à sa fin, la lecture s'arrête et revient sur l'image choisie (« back »). */
-    const replay = useRef<{ from: number; to: number; back: number } | null>(null);
     /** Un côté est figé : seul l'autre joue. */
     const playAlone = (side: 0 | 1) => {
         const player = (side ? rightRef : leftRef).current;
@@ -784,7 +801,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         if (fixing && keptRef.current !== null) return playAlone(keptRef.current ? 0 : 1);
         const [tool, a] = [toolRef.current, leftRef.current];
         const last = tool?.state.fixed.fixes.at(-1);
-        if (fixing && kept === null && tool && a) {
+        if (fixing && kept === null && !going && tool && a) {
             const isNew = last && last !== replayed.current;
             if (isNew) {
                 const shot = tool.shot;
@@ -983,7 +1000,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     ];
     const timeline = <SharedTimeline player={leftRef} range={passage} onMove={moveBoth} />;
     const isDrawn = Boolean(rightClip.stage && !leftClip.stage);
-    const phase = fixing && linked && state ? phaseOf(state, kept) : null;
+    const phase = fixing && linked && state ? phaseOf(state, kept, going) : null;
     /** Ce qui est posé sur chaque vidéo pendant une correction. */
     const overlayOf = (side: 0 | 1) => (phase === 'pick' ? <PickSide side={side} drawn={isDrawn} isEmpty={side ? isEmpty : undefined} onPick={() => pickSide(side)} /> : phase === 'find' && kept === side ? <StaysStill /> : null);
     const fixBar = phase === 'find' && kept === 0 ? (
@@ -1114,7 +1131,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
                 {fixing && state ? (
                     <FixSync
                         state={state}
-                        phase={phaseOf(state, kept)}
+                        phase={phaseOf(state, kept, going)}
                         still={kept}
                         drawn={isDrawn}
                         playing={playing}
@@ -1128,7 +1145,8 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
                         onNone={pieces && (() => choose(kept ? 'drawings' : 'image'))}
                         onShot={canEmptyShot ? () => choose('shot') : null}
                         onRetry={retry}
-                        onUndoTheirs={undoTheirs}
+                        onAnother={another}
+                        onUndo={undoLast}
                         onSend={match.send}
                     />
                 ) : fixing ? (

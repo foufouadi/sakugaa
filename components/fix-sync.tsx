@@ -7,11 +7,11 @@ import { isPending, type FixState } from "@/lib/sync-fix";
 /**
  * Corriger le calage, une chose à la fois. « pick » : on s'arrête là où ça ne va pas, et l'on touche le côté dont on cherche
  * la paire. « find » : ce côté ne bouge plus, la barre ne bouge que l'autre. « wait » : le reste du clip suit. « result » : il se
- * joue tout seul, et ne part que si on l'envoie.
+ * joue tout seul, et ne part que si on l'envoie ; on peut d'abord corriger d'autres images.
  */
 export type FixPhase = 'pick' | 'find' | 'wait' | 'result';
-/** « still » : côté qui ne bouge plus, à gauche (0) ou à droite (1). */
-export const phaseOf = (state: FixState, still: 0 | 1 | null): FixPhase => (still !== null ? 'find' : isPending(state) ? 'wait' : state.unsent ? 'result' : 'pick');
+/** « still » : côté qui ne bouge plus, à gauche (0) ou à droite (1). « going » : il garde ce résultat, et cherche une autre image à corriger. */
+export const phaseOf = (state: FixState, still: 0 | 1 | null, going: boolean): FixPhase => (still !== null ? 'find' : isPending(state) ? 'wait' : state.unsent && !going ? 'result' : 'pick');
 
 /** Ce que l'on cherche en partant de ce côté ; « drawn » : à droite, ce sont bien des dessins. */
 const findFrom = (side: 0 | 1, drawn: boolean) => (!drawn ? 'Find its match' : side ? 'Find it in the animation' : 'Find its drawing');
@@ -83,25 +83,38 @@ interface FixSyncProps {
     onShot: (() => void) | null;
     /** Annule ce résultat, et cherche encore. */
     onRetry: () => void;
-    /** Défait la correction d'un autre visiteur. */
-    onUndoTheirs: () => void;
+    /** Garde ce résultat, et passe à une autre image. */
+    onAnother: () => void;
+    /** Défait le dernier choix gardé ou, avant le premier, la correction d'un autre visiteur. */
+    onUndo: () => void;
     /** Envoie ce qui vient d'être revu, et ferme l'outil. */
     onSend: () => void;
 }
 
 /** Sous les deux vidéos : la barre, et les boutons de l'étape. */
-export function FixSync({ state, phase, still, drawn, playing, bar, unused, emptied, onPlay, onCancel, onBack, onMatch, onNone, onShot, onRetry, onUndoTheirs, onSend }: FixSyncProps) {
+export function FixSync({ state, phase, still, drawn, playing, bar, unused, emptied, onPlay, onCancel, onBack, onMatch, onNone, onShot, onRetry, onAnother, onUndo, onSend }: FixSyncProps) {
     const percent = Math.round(state.share * 100);
     const { fixes } = state.fixed;
+    /** Corrections gardées, pas encore envoyées. */
+    const waiting = phase === 'pick' && state.unsent;
     const none = phase === 'result' ? emptied() : null;
     const [first, last] = none ?? [0, 0];
     const note = phase === 'pick' && state.step === 'empty' ? 'That would leave nothing to compare.'
+        : waiting ? 'Your fix is kept. Fix another spot, or send it.'
         : phase === 'find' && unused ? (drawn ? 'This drawing is already left out.' : 'This part is already left out.')
             : none && `${first === last ? `Frame ${first} has` : `Frames ${first} to ${last} have`} no ${drawn ? 'drawing' : 'match'} now.`;
     return (
         <div role="group" aria-label="Fix the sync" className="w-full max-w-3xl flex flex-col gap-4 [@media(max-height:30rem)]:gap-2.5">
             <div className="min-h-16 flex flex-col justify-center gap-1.5">
-                {note && <p role="status" className="text-center text-sm font-semibold text-foreground">{note}</p>}
+                {note && (
+                    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+                        <p role="status" className="text-center text-sm font-semibold text-foreground">{note}</p>
+                        {phase === 'result' && onShot && (
+                            <button type="button" onClick={onShot} title="Nothing in this whole shot has a match"
+                                className="btn-smooth h-8 px-3 rounded-full border border-white/15 text-[13px] text-foreground whitespace-nowrap hover:border-white/35 touch-manipulation">Same for the whole shot</button>
+                        )}
+                    </div>
+                )}
                 {phase === 'pick' || phase === 'find' ? bar : phase === 'wait' ? (
                     <div className="flex flex-col items-center gap-3">
                         <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -122,7 +135,9 @@ export function FixSync({ state, phase, still, drawn, playing, bar, unused, empt
             <div className="flex items-center gap-2 sm:justify-end">
                 {phase === 'pick' && <>
                     <Action onClick={onCancel} title="Close without sending anything">Cancel</Action>
-                    {state.canUndo && !fixes.length && <Action onClick={onUndoTheirs} title="Go back to the sync from before another visitor's fix">Undo their fix</Action>}
+                    {waiting ? <Action onClick={onUndo} title="Undo your last fix">Undo</Action>
+                        : state.canUndo && !fixes.length && <Action onClick={onUndo} title="Go back to the sync from before another visitor's fix">Undo their fix</Action>}
+                    {waiting && <Action main onClick={onSend} off={!state.seen && fixes.length > 0}>Send it</Action>}
                 </>}
                 {phase === 'find' && <>
                     <Action onClick={onBack}>Back</Action>
@@ -132,7 +147,7 @@ export function FixSync({ state, phase, still, drawn, playing, bar, unused, empt
                 {phase === 'wait' && <Action onClick={onRetry}>Back</Action>}
                 {phase === 'result' && <>
                     {fixes.length ? <Action onClick={onRetry} title="Undo this and keep looking">Try again</Action> : <Action onClick={onCancel}>Cancel</Action>}
-                    {onShot && <Action onClick={onShot} title="Nothing in this whole shot has a match">Whole shot</Action>}
+                    {fixes.length > 0 && <Action onClick={onAnother} off={!state.seen} title="Keep this, and fix another spot before sending">Fix another</Action>}
                     {/* Il ne part qu'une fois revu, sauf quand on a seulement défait la correction d'un autre. */}
                     <Action main onClick={onSend} off={!state.seen && fixes.length > 0}>Send it</Action>
                 </>}
