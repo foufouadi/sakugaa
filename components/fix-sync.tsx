@@ -27,7 +27,7 @@ export function FixStepTitle({ phase, still, drawn }: { phase: FixPhase; still: 
     );
 }
 
-/** Posé sur chaque vidéo à la première étape : partir de ce côté. « isEmpty » : il n'y a rien ici, donc rien à chercher. */
+/** Sous chaque vidéo à la première étape : partir de ce côté. « isEmpty » : il n'y a rien ici, donc rien à chercher. */
 export function PickSide({ side, drawn, isEmpty, onPick }: { side: 0 | 1; drawn: boolean; isEmpty?: (() => boolean) | undefined; onPick: () => void }) {
     const ref = useRef<HTMLButtonElement>(null);
     useEffect(() => {
@@ -42,14 +42,22 @@ export function PickSide({ side, drawn, isEmpty, onPick }: { side: 0 | 1; drawn:
     }, [isEmpty]);
     return (
         <button ref={ref} type="button" onClick={onPick} title="Keep this one still, and look for what goes with it"
-            className="btn-smooth absolute bottom-2.5 left-1/2 z-10 -translate-x-1/2 h-10 px-4 rounded-full bg-foreground text-background text-sm font-bold whitespace-nowrap shadow-[0_2px_12px_rgba(0,0,0,0.6)] hover:bg-white touch-manipulation [&[hidden]]:hidden">
+            className="btn-smooth h-full px-4 rounded-full bg-foreground text-background text-sm font-bold whitespace-nowrap hover:bg-white touch-manipulation [&[hidden]]:hidden">
             {findFrom(side, drawn)}
         </button>
     );
 }
 
-/** Sur le côté qui ne bouge plus. */
-export const StaysStill = () => <span className="absolute top-2 left-2 z-10 px-3 py-1 rounded-full bg-black/80 text-[13px] text-foreground pointer-events-none">Stays still</span>;
+/** Sous le côté qui ne bouge plus. */
+export const StaysStill = () => <span className="px-3 py-1 rounded-full bg-white/10 text-[13px] text-foreground">Stays still</span>;
+
+/** À côté du nom de la barre : tout le clip, ou seulement la scène dessinée. */
+export function WholeClip({ whole, onChange }: { whole: boolean; onChange: (whole: boolean) => void }) {
+    return (
+        <button type="button" onClick={() => onChange(!whole)} title={whole ? 'The bar covers only the part with drawings' : 'The bar covers the whole clip'}
+            className="btn-smooth h-7 px-3 rounded-full border border-white/15 text-foreground whitespace-nowrap hover:border-white/35 touch-manipulation">{whole ? 'Just this scene' : 'Whole clip'}</button>
+    );
+}
 
 /** « off » : grisé, mais le clavier reste dessus, car il va resservir. */
 function Action({ off = false, main = false, ...props }: Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'title' | 'children'> & { off?: boolean; main?: boolean }) {

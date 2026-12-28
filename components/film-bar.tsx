@@ -33,6 +33,12 @@ interface FilmBarProps {
     images: Gray[] | undefined;
     /** Ce que la barre bouge. */
     label: string;
+    /** Partie montrée, première et dernière image ; toute la vidéo si elle est absente. */
+    part?: [number, number] | null | undefined;
+    /** L'image affichée est sortie de cette partie. */
+    onLeave?: (() => void) | undefined;
+    /** À côté du nom de la barre. */
+    extra?: ReactNode;
     onMove: (order: number) => void;
     onStep: (direction: 1 | -1, repeated: boolean) => void;
     /** Numéro de l'image ; sur un grand écran, il est au-dessus de la vidéo. */
@@ -40,12 +46,14 @@ interface FilmBarProps {
 }
 
 /** Une bande de petites images à parcourir, et deux flèches pour aller à l'image près. */
-export function FilmBar({ player, frames, images, label, onMove, onStep, count }: FilmBarProps) {
+export function FilmBar({ player, frames, images, label, part, onLeave, extra, onMove, onStep, count }: FilmBarProps) {
     const input = useRef<HTMLInputElement>(null);
     const strip = useRef<HTMLCanvasElement>(null);
     const head = useRef<HTMLDivElement>(null);
     const framesRef = useRef(frames);
-    useEffect(() => { framesRef.current = frames; });
+    const leaveRef = useRef(onLeave);
+    useEffect(() => { framesRef.current = frames; leaveRef.current = onLeave; });
+    const [from, to] = part ?? [0, Infinity];
 
     useEffect(() => {
         let request = 0;
@@ -54,21 +62,24 @@ export function FilmBar({ player, frames, images, label, onMove, onStep, count }
             const [slider, side, all] = [input.current, player.current, framesRef.current()];
             if (!slider || !side || !all) return;
             const order = all.at(side.time());
-            slider.max = String(all.count);
+            if (order < from || order > to) leaveRef.current?.();
+            const last = Math.min(to, all.count - 1);
+            slider.min = String(from + 1);
+            slider.max = String(last + 1);
             slider.value = String(order + 1);
-            head.current?.style.setProperty('left', `${(order + 0.5) / all.count * 100}%`);
+            head.current?.style.setProperty('left', `${Math.max(0, Math.min(1, (order - from + 0.5) / (last - from + 1))) * 100}%`);
         };
         request = requestAnimationFrame(update);
         return () => cancelAnimationFrame(request);
-    }, [player]);
+    }, [player, from, to]);
 
     useEffect(() => {
         const canvas = strip.current;
         if (!canvas || !images) return;
-        const observer = new ResizeObserver(() => drawStrip(canvas, images));
+        const observer = new ResizeObserver(() => drawStrip(canvas, images.slice(from, to + 1)));
         observer.observe(canvas);
         return () => observer.disconnect();
-    }, [images]);
+    }, [images, from, to]);
 
     // On touche la bande n'importe où : sur iPhone, une barre ordinaire ne bouge que si l'on attrape sa poignée.
     const last = useRef(-1);
@@ -76,7 +87,8 @@ export function FilmBar({ player, frames, images, label, onMove, onStep, count }
         const all = framesRef.current();
         if (!all || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
         const { left, width } = event.currentTarget.getBoundingClientRect();
-        const order = Math.max(0, Math.min(all.count - 1, Math.floor((event.clientX - left) / width * all.count)));
+        const end = Math.min(to, all.count - 1);
+        const order = Math.max(from, Math.min(end, from + Math.floor((event.clientX - left) / width * (end - from + 1))));
         if (order === last.current) return;
         last.current = order;
         onMove(order);
@@ -92,9 +104,10 @@ export function FilmBar({ player, frames, images, label, onMove, onStep, count }
 
     return (
         <div role="group" aria-label={label}>
-            <div className="mb-1.5 flex items-center justify-center gap-3 text-[13px] text-muted-foreground">
+            <div className="mb-1.5 h-7 flex items-center justify-center gap-3 text-[13px] text-muted-foreground">
                 {label}
                 <span aria-hidden="true" className="flex lg:hidden">{count}</span>
+                {extra}
             </div>
             <div className="flex items-center gap-1">
                 <HoldButton className={iconButton} onStep={repeated => onStep(-1, repeated)} aria-label={`Previous frame, ${label}`} title="Previous frame">

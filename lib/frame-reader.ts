@@ -50,6 +50,8 @@ export interface FrameReader extends Frames {
     /** Cette image est-elle encore demandée ? Un autre a pu demander autre chose depuis. */
     wants: (order: number) => boolean;
     get: (order: number) => ImageBitmap | undefined;
+    /** Cette image reste prête, même loin de celles demandées, jusqu'à la prochaine que l'on garde ainsi. */
+    pin: (order: number) => void;
     close: () => void;
 }
 
@@ -95,6 +97,7 @@ export async function openFrames(source: Source, onFail: () => void): Promise<Fr
     const making = new Set<number>();
     let wanted: number[] = [];
     let wantedSet = new Set<number>();
+    let pinned = -1;
     let choice = 0;
     let failed = false;
     let closed = false;
@@ -117,7 +120,7 @@ export async function openFrames(source: Source, onFail: () => void): Promise<Fr
     const forget = () => {
         for (const [order, image] of cache) {
             if (cache.size <= ahead + IN_FLIGHT) break;
-            if (wantedSet.has(order)) continue;
+            if (wantedSet.has(order) || order === pinned) continue;
             cache.delete(order);
             image.close();
         }
@@ -230,6 +233,7 @@ export async function openFrames(source: Source, onFail: () => void): Promise<Fr
         },
         wants: order => wantedSet.has(order),
         get: order => cache.get(order),
+        pin: order => { pinned = order; },
         close: () => {
             closed = true;
             wake();

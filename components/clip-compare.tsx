@@ -11,7 +11,7 @@ import { caption, Thumbnail, thumbnailClass } from "@/components/clip-thumbnail"
 import { NoMatchNote } from "@/components/no-match-note";
 import { CompareVideo } from "@/components/compare-video";
 import { FilmBar } from "@/components/film-bar";
-import { FixStepTitle, FixSync, phaseOf, PickSide, StaysStill } from "@/components/fix-sync";
+import { FixStepTitle, FixSync, phaseOf, PickSide, StaysStill, WholeClip } from "@/components/fix-sync";
 import { FrameCount } from "@/components/frame-count";
 import { FullImage } from "@/components/full-image";
 import { line, MatchQuestion, small } from "@/components/match-question";
@@ -38,6 +38,10 @@ const READY = 6;
 const BEFORE = 1.5;
 /** Au moins ça de chaque côté de l'image choisie, en secondes. */
 const AROUND = 1;
+/** La scène dessinée prend moins que cette part du clip : la barre ne montre qu'elle. */
+const SCENE_ONLY = 0.7;
+/** De chaque côté de cette scène, au moins, en secondes. */
+const SEARCH_AROUND = 3;
 /** Plus d'une image d'écart avec le calage trouvé : quelqu'un a déplacé un côté à la main. */
 const BY_HAND = 0.06;
 
@@ -75,8 +79,8 @@ interface SideProps {
     fit?: CSSProperties | undefined;
     /** Petit mot posé sur la vidéo. */
     note?: ReactNode;
-    /** Posé sur ce côté pendant une correction. */
-    overlay?: ReactNode;
+    /** Sous ce côté pendant une correction ; la même place est gardée tant qu'il choisit, pour que l'image ne change pas de taille. */
+    foot?: ReactNode;
     /** Pendant une correction : on ne change pas de version. */
     fixing: boolean;
     isEmpty?: () => boolean;
@@ -112,7 +116,7 @@ function ready(video: HTMLVideoElement): Promise<void> {
     });
 }
 
-function Side({ title, versions, selected, playable, onSelect, playerRef, searching, src, film, startTime, fps, stacked, bare, clip, fit, note, overlay, fixing, isEmpty, together, onMove }: SideProps) {
+function Side({ title, versions, selected, playable, onSelect, playerRef, searching, src, film, startTime, fps, stacked, bare, clip, fit, note, foot, fixing, isEmpty, together, onMove }: SideProps) {
     return (
         <section className={`min-w-0 ${stacked ? '[grid-area:1/1]' : ''}`} style={clip ? { clipPath: clip, zIndex: 1 } : undefined}>
             <h3 className={stacked ? 'sr-only' : `flex items-baseline gap-2 mb-2 font-bold text-foreground ${!bare ? '' : fixing ? 'max-lg:sr-only' : 'max-lg:mb-1 max-lg:text-sm'}`}>
@@ -148,8 +152,8 @@ function Side({ title, versions, selected, playable, onSelect, playerRef, search
                     </a>
                 )}
                 {note}
-                {overlay}
             </div>
+            {foot !== undefined && <div className="h-[var(--foot)] pt-1.5 lg:pt-2 flex items-center justify-center">{foot}</div>}
             {!stacked && !fixing && <VersionList versions={versions} selected={selected} onSelect={onSelect} className={bare ? 'hidden lg:flex' : 'flex'} />}
         </section>
     );
@@ -259,6 +263,9 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     };
     /** Il garde ce qu'il vient de corriger, et cherche une autre image avant d'envoyer. */
     const [going, setGoing] = useState(false);
+    /** Scène dessinée, en secondes d'animation, quand le clip est bien plus long : la barre ne montre qu'elle. */
+    const [scene, setScene] = useState<{ from: number; to: number } | null>(null);
+    const [wholeBar, setWholeBar] = useState(false);
     /** Un seul côté est en train de jouer. */
     const alone = useRef(false);
 
@@ -670,6 +677,14 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         const [a, b] = [leftRef.current, rightRef.current];
         pause();
         if (a && b) offset.current = b.time() - a.time();
+        if (a && b && liveRef.current) {
+            const range = commonRange(liveRef.current, a.video.duration, b.video.duration);
+            // Le calage est peut-être faux de peu : on garde de quoi chercher autour.
+            const margin = Math.max(SEARCH_AROUND, (range.to - range.from) * 0.1);
+            const [from, to] = [Math.max(0, range.from - margin), Math.min(a.video.duration, range.to + margin)];
+            setScene(to - from < a.video.duration * SCENE_ONLY ? { from, to } : null);
+        } else setScene(null);
+        setWholeBar(false);
         setGoing(false);
         holdSide(null);
         setUnused(false);
@@ -708,6 +723,9 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         }
         const [time, other] = [images.middle(image), drawings.middle(drawing)];
         if (!none) offset.current = other - time;
+        // Après la lecture, on revient sur ces deux images : elles restent prêtes, sinon on verrait un instant la dernière du passage.
+        filmA?.pin(image);
+        filmB?.pin(drawing);
         holdSide(null);
         setGoing(false);
         // Le bouton touché va devenir « Send it » : la barre d'espace doit revoir le résultat, pas l'envoyer.
@@ -1001,13 +1019,27 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     const timeline = <SharedTimeline player={leftRef} range={passage} onMove={moveBoth} />;
     const isDrawn = Boolean(rightClip.stage && !leftClip.stage);
     const phase = fixing && linked && state ? phaseOf(state, kept, going) : null;
-    /** Ce qui est posé sur chaque vidéo pendant une correction. */
-    const overlayOf = (side: 0 | 1) => (phase === 'pick' ? <PickSide side={side} drawn={isDrawn} isEmpty={side ? isEmpty : undefined} onPick={() => pickSide(side)} /> : phase === 'find' && kept === side ? <StaysStill /> : null);
+    /** Quelque chose est à toucher ou à lire sous les vidéos ; ensuite, elles reprennent cette place. */
+    const choosing = phase === 'pick' || phase === 'find';
+    /** Ce qui est sous chaque vidéo pendant une correction. */
+    const footOf = (side: 0 | 1) => (!choosing ? undefined : phase === 'pick' ? <PickSide side={side} drawn={isDrawn} isEmpty={side ? isEmpty : undefined} onPick={() => pickSide(side)} /> : phase === 'find' && kept === side ? <StaysStill /> : null);
+    const sceneFrames = scene && (() => {
+        const images = filmA ?? (fps && evenFrames(scene.to, fps[0]));
+        return images ? [images.at(scene.from), images.at(scene.to - MIDDLE_OF_FIRST_FRAME)] as [number, number] : null;
+    })();
+    const part = wholeBar ? null : sceneFrames;
+    const changeBar = (whole: boolean) => {
+        const time = leftRef.current?.time() ?? 0;
+        // Ailleurs dans le clip : on revient au début de la scène.
+        if (!whole && scene && (time < scene.from || time >= scene.to)) moveBoth(scene.from + MIDDLE_OF_FIRST_FRAME);
+        setWholeBar(whole);
+    };
     const fixBar = phase === 'find' && kept === 0 ? (
         <FilmBar key="right" player={rightRef} frames={() => framesOf(1)} images={state?.images?.[1]} label={isDrawn ? 'Moves the drawings' : 'Moves the other one'} onMove={moveDrawing} onStep={stepDrawing}
             count={<FrameCount player={rightRef} film={filmB ?? undefined} fps={fps?.[1]} />} />
     ) : (
         <FilmBar key="left" player={leftRef} frames={() => framesOf(0)} images={state?.images?.[0]} label={phase === 'pick' ? 'Moves both' : isDrawn ? 'Moves the animation' : 'Moves the other one'}
+            part={part} onLeave={() => setWholeBar(true)} extra={scene && <WholeClip whole={wholeBar} onChange={changeBar} />}
             onMove={order => { const images = framesOf(0); if (images) moveBoth(images.middle(order)); }} onStep={step}
             count={<FrameCount player={leftRef} film={filmA ?? undefined} fps={fps?.[0]} />} />
     );
@@ -1059,11 +1091,11 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         <div ref={rootRef} className="flex-1 min-h-0 flex flex-col">
             {bar && createPortal(settings, bar)}
             {phase && <FixStepTitle phase={phase} still={kept} drawn={isDrawn} />}
-            <div ref={stageRef} className={(fixing && linked) || compact ? `fit-stage ${stacked ? 'fit-one' : ''} ${fixing ? 'fix-stage lg:[--title:2rem]' : '[--title:1.5rem]'}`
+            <div ref={stageRef} className={(fixing && linked) || compact ? `fit-stage ${stacked ? 'fit-one' : ''} ${fixing ? `fix-stage ${choosing ? '[--foot:2.75rem] [--title:var(--foot)] lg:[--foot:3rem] lg:[--title:5rem] [@media(max-height:30rem)]:[--foot:2.375rem]' : 'lg:[--title:2rem]'}` : '[--title:1.5rem]'}`
                 : stacked ? `grid grid-cols-1 w-full max-w-[min(100%,124vh)] mx-auto mt-auto ${searching ? 'mb-auto' : ''}`
                     : `grid grid-cols-1 lg:grid-cols-2 my-auto ${bare ? 'gap-3 w-full max-w-[max(56rem,(100dvh-20.5rem)*32/9)] mx-auto' : 'gap-6'}`}>
-                <Side {...sides} overlay={overlayOf(0)} title={left.title} versions={left.versions} selected={leftClip} playable={isPlayable(leftClip)} onSelect={pick(setLeftClip)} playerRef={leftRef} src={leftSrc} film={filmA ?? undefined} fps={fps?.[0]} startTime={openA} clip={stacked && leftOnTop ? LEFT_OF_CUT : undefined} />
-                <Side {...sides} overlay={overlayOf(1)} title={right.title} versions={right.versions} selected={rightClip} playable={isPlayable(rightClip)} onSelect={pick(setRightClip)} playerRef={rightRef} src={rightSrc} film={filmB ?? undefined} fps={fps?.[1]} startTime={openB} clip={stacked && !leftOnTop ? RIGHT_OF_CUT : undefined} isEmpty={isEmpty} note={pieces && <NoMatchNote left={leftRef} placeAt={placeAt} silent={stacked} gray={gray} />} />
+                <Side {...sides} foot={footOf(0)} title={left.title} versions={left.versions} selected={leftClip} playable={isPlayable(leftClip)} onSelect={pick(setLeftClip)} playerRef={leftRef} src={leftSrc} film={filmA ?? undefined} fps={fps?.[0]} startTime={openA} clip={stacked && leftOnTop ? LEFT_OF_CUT : undefined} />
+                <Side {...sides} foot={footOf(1)} title={right.title} versions={right.versions} selected={rightClip} playable={isPlayable(rightClip)} onSelect={pick(setRightClip)} playerRef={rightRef} src={rightSrc} film={filmB ?? undefined} fps={fps?.[1]} startTime={openB} clip={stacked && !leftOnTop ? RIGHT_OF_CUT : undefined} isEmpty={isEmpty} note={pieces && <NoMatchNote left={leftRef} placeAt={placeAt} silent={stacked} gray={gray} />} />
                 {stacked && !searching && (
                     <div className="relative z-[2] self-start [grid-area:1/1] aspect-video">
                         <Reveal box={stageRef} input={cutRef} left={left.title} right={right.title} />
