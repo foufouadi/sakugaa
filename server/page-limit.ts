@@ -4,7 +4,7 @@
  */
 import { rateLimitKey } from '../lib/rate-limit';
 import { isRealBrowser, realBrowserCookie } from '../lib/real-browser';
-import { isInternal, isSearchEngine, isVerifiedPreview } from './analytics';
+import { isInternal, isKnownRobot, isSearchEngine, isVerifiedPreview } from './analytics';
 import { allowed, type Database, type Limiter } from './env';
 
 export interface PageLimits {
@@ -54,43 +54,51 @@ const tooFastPage = () => smallPage('Slow down a little', 'You opened a lot of p
  * Pages pas encore prêtes que tout le site peut fabriquer par minute, tous visiteurs confondus : chacune fait jusqu'à
  * huit demandes à Sakugabooru. Comptées dans la base, donc ensemble pour toutes les villes.
  */
-const NEW_PAGES = 30;
-/** Le compte ne monte pas plus haut : tout redevient normal une minute après la fin d'un afflux. */
-const MOST = NEW_PAGES * 2;
+const NEW_PAGES = { visitors: { id: 1, limit: 30 }, robots: { id: 2, limit: 20 } } as const;
 /** Base lente ou en panne : la page n'attend pas plus longtemps, et passe. */
 const PATIENCE_MS = 1_000;
 const WAIT_SECONDS = 5;
 /** Sans cookie possible, la page se recharge moins souvent, jusqu'à ce que l'afflux soit passé. */
 const LONG_WAIT_SECONDS = 20;
 
-/** Créée au premier besoin. Une seule ligne : un compte qui redescend avec le temps. */
+/** Pour les statistiques : worker.ts la lit, puis la retire. */
+const note = (text: string) => ({ 'X-Sakugaa-Note': text });
+
+/** Créée au premier besoin. Une ligne pour les visiteurs, une pour les robots connus : un compte qui redescend avec le temps. */
 let ready = false;
-async function countNewPage(db: Database): Promise<number> {
+/** Compte cette page. True si la limite est dépassée, false aussi quand la base ne répond pas. */
+async function isRush(db: Database, { id, limit }: typeof NEW_PAGES[keyof typeof NEW_PAGES]): Promise<boolean> {
     if (!ready) await db.prepare('CREATE TABLE IF NOT EXISTS new_pages (id INTEGER PRIMARY KEY, level REAL NOT NULL, at INTEGER NOT NULL)').run();
     ready = true;
-    const row = await db.prepare(`INSERT INTO new_pages (id, level, at) VALUES (1, 1, ?1)
+    const row = await db.prepare(`INSERT INTO new_pages (id, level, at) VALUES (?4, 1, ?1)
         ON CONFLICT (id) DO UPDATE SET level = min(?2, max(0, level - max(0, ?1 - at) * ?3) + 1), at = max(at, ?1) RETURNING level`)
-        .bind(Date.now(), MOST, NEW_PAGES / 60_000).first<{ level: number }>();
-    return row?.level ?? 0;
+        // Le compte ne monte pas au-delà du double : tout redevient normal une minute après la fin d'un afflux.
+        .bind(Date.now(), limit * 2, limit / 60_000, id).first<{ level: number }>();
+    return (row?.level ?? 0) > limit;
 }
 
 /**
  * À appeler avant de fabriquer une page. Pendant un afflux, un visiteur sans le cookie d'un vrai navigateur reçoit
  * une page qui le pose et s'ouvre toute seule ; sinon null. Les moteurs de recherche passent et ne sont pas comptés.
+ * Les autres robots connus ont leur propre compte : ils ne prennent jamais la place des visiteurs.
  */
 export async function mustWait(request: Request, db: Database | undefined, ctx: { waitUntil(task: Promise<unknown>): void }): Promise<Response | null> {
     // Une page préparée d'avance par le navigateur ne demande rien à Sakugabooru.
     if (!db || isInternal(request) || isSearchEngine(request) || isPrefetch(request)) return null;
-    const counting = countNewPage(db).catch(() => 0);
-    if (isRealBrowser(request.headers.get('cookie')) || isVerifiedPreview(request)) {
+    const robot = isKnownRobot(request);
+    const counting = isRush(db, robot ? NEW_PAGES.robots : NEW_PAGES.visitors).catch(() => false);
+    if (!robot && (isRealBrowser(request.headers.get('cookie')) || isVerifiedPreview(request))) {
         ctx.waitUntil(counting);
         return null;
     }
-    const level = await Promise.race([counting, new Promise<number>(resolve => setTimeout(resolve, PATIENCE_MS, 0))]);
-    return level > NEW_PAGES ? waitPage(new URL(request.url).protocol === 'https:') : null;
+    const rush = await Promise.race([counting, new Promise<boolean>(resolve => setTimeout(resolve, PATIENCE_MS, false))]);
+    if (!rush) return null;
+    // Un robot connu sait ce que veut dire cette réponse : il revient plus tard.
+    if (robot) return new Response(null, { status: 429, headers: { ...REFUSED, ...note('known robots: too many new pages') } });
+    return waitPage(new URL(request.url).protocol === 'https:');
 }
 
-const waitPage = (secure: boolean) => smallPage('One moment', 'Lots of pages are being opened right now. This one will open by itself in a few seconds.', { 'Cache-Control': 'no-store', 'Retry-After': '60' }, `
+const waitPage = (secure: boolean) => smallPage('One moment', 'Lots of pages are being opened right now. This one will open by itself in a few seconds.', { ...REFUSED, ...note('waiting page: too many new pages') }, `
 <noscript><meta http-equiv="refresh" content="${LONG_WAIT_SECONDS}"></noscript>
 <script>
 setTimeout(function () {

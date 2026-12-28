@@ -133,10 +133,7 @@ async function servePage(request: Request, url: URL, version: string, env: Env, 
         return new Response(hit.body, { headers });
     }
     const wait = refreshing ? null : await mustWait(request, env.DB, ctx);
-    if (wait) {
-        wait.headers.set(NOTE, 'waiting page: too many new pages');
-        return wait;
-    }
+    if (wait) return wait;
     const response: Response = await next.fetch(request, env, ctx);
     if (response.status === 200 && !response.headers.has('set-cookie')) {
         ctx.waitUntil(storePage(key, response.clone(), refreshing, ctx).catch(() => {}));

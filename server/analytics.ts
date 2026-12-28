@@ -89,6 +89,9 @@ const LINK_PREVIEW = /discord|twitter|facebookexternalhit|whatsapp|telegram|slac
 const NOT_PREVIEW = /meta-webindexer|meta-externalagent/i;
 /** Le même, vérifié par Cloudflare comme les moteurs de recherche. */
 export const isVerifiedPreview = (request: Request) => (request as Request & { cf?: CfProperties }).cf?.verifiedBotCategory === 'Page Preview' && !NOT_PREVIEW.test(request.headers.get('user-agent') ?? '');
+/** Robot d'IA, de statistiques… vérifié par Cloudflare, ou qui dit être celui de Meta : ni un moteur de recherche, ni un aperçu de lien. */
+export const isKnownRobot = (request: Request) => !isSearchEngine(request) && !isVerifiedPreview(request)
+    && (Boolean((request as Request & { cf?: CfProperties }).cf?.verifiedBotCategory) || NOT_PREVIEW.test(request.headers.get('user-agent') ?? ''));
 
 /** Robot pour qui on ne fabrique pas d'image. Le site lui-même en demande pour ses visiteurs. */
 export function isPlainRobot(request: Request): boolean {
