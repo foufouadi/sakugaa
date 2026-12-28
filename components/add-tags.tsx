@@ -30,10 +30,12 @@ const problems: Record<string, string> = {
     slow: 'You are going a bit fast. Please try again in a minute.',
 };
 
+const rootOf = (tag: string) => tag.replace(/_series$/, '');
+
 /** Personnages connus de ces anime, écrits en entier : « Sasuke Uchiha », pas « sasuke ». */
 function charactersOf(lists: Record<string, string[]>, series: string[]): string[] {
-    const roots = new Set(series.map(tag => tag.replace(/_series$/, '')));
-    const names = Object.entries(lists).filter(([tag]) => roots.has(tag.replace(/_series$/, ''))).flatMap(([, list]) => list).filter(name => /^\p{Lu}/u.test(name)).flatMap(name => parseTag(name) ?? []);
+    const roots = new Set(series.map(rootOf));
+    const names = Object.entries(lists).filter(([tag]) => roots.has(rootOf(tag))).flatMap(([, list]) => list).filter(name => /^\p{Lu}/u.test(name)).flatMap(name => parseTag(name) ?? []);
     const unique = [...new Set(names)];
     return unique.filter(name => !unique.some(other => other !== name && other.split('_').includes(name))).sort();
 }
@@ -48,7 +50,10 @@ export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
     const [people, setPeople] = useState<string[]>([]);
     const [waiting, setWaiting] = useState<string[]>([]);
     const [text, setText] = useState('');
-    const [group, setGroup] = useState<TagGroup>('character');
+    /** null : toutes les catégories. */
+    const [group, setGroup] = useState<TagGroup | null>(null);
+    /** Catégorie choisie pour l'étiquette qu'on crée ; sans choix, celle de l'onglet. */
+    const [newKind, setNewKind] = useState<TagGroup | null>(null);
     const [chosen, setChosen] = useState<Choice[]>([]);
     const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
     const [problem, setProblem] = useState('');
@@ -60,7 +65,9 @@ export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
         let here = true;
         const keep = <T,>(set: (value: T) => void) => (value: T) => { if (here) set(value); };
         void loadTagIndex().then(keep(setIndex));
-        void loadAddedTags().then(keep(setAdded));
+        // Un personnage n'est proposé que sur les clips de son anime.
+        const roots = new Set(series.map(rootOf));
+        void loadAddedTags().then(keep(list => setAdded(list.filter(([, kind, , from]) => kind !== 'character' || from.some(tag => roots.has(rootOf(tag)))))));
         readList<Record<string, string[]>>('/characters.json').then(keep(lists => setPeople(charactersOf(lists, series))), () => {});
         if (signedIn) api<{ waiting: { tag: string }[] }>(`tags?clip=${clipId}`).then(keep(data => setWaiting(data.waiting.map(({ tag }) => tag))), () => {});
         inputRef.current?.focus({ preventScroll: true });
@@ -86,8 +93,14 @@ export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
         ];
         return found.filter(({ name }, i) => found.findIndex(other => other.name === name) === i);
     })();
-    const list: Choice[] = text.trim() ? matches
-        : [...new Set([...(group === 'character' ? people : []), ...groups[group], ...KNOWN_TAGS[group] ?? []])].map(name => ({ name, kind: group }));
+    const inGroup = (kind: TagGroup): Choice[] => [...new Set([...(kind === 'character' ? people : []), ...groups[kind], ...KNOWN_TAGS[kind] ?? []])].map(name => ({ name, kind }));
+    /** Toutes : une de chaque catégorie à tour de rôle, pour en voir de chacune. */
+    const everything = () => {
+        const lists = GROUP_IDS.map(inGroup);
+        return Array.from({ length: Math.max(...lists.map(items => items.length)) }, (_, i) => lists.flatMap(items => items[i] ?? [])).flat();
+    };
+    const list: Choice[] = text.trim() ? matches : group ? inGroup(group) : everything();
+    const kind = newKind ?? group ?? 'other';
     const free = list.filter(({ name }) => isFree(name));
     const shown = free.slice(0, SHOWN);
     /** Trouvées, mais déjà sur ce clip ou déjà choisies : à dire, sinon elles semblent manquer. */
@@ -99,6 +112,7 @@ export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
         if (chosen.length >= MAX_SENT) return;
         setChosen([...chosen, choice]);
         setText('');
+        setNewKind(null);
         setState('idle');
         setProblem('');
         inputRef.current?.focus({ preventScroll: true });
@@ -106,14 +120,14 @@ export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
     const submit = (event: SubmitEvent) => {
         event.preventDefault();
         // Entrée choisit l'étiquette tapée, sinon la première proposée, sinon la crée ; elle n'envoie jamais rien.
-        const exact = matches.find(({ name }) => name === typed && isFree(name)) ?? shown[0] ?? (isNew && index ? { name: typed, kind: group } : undefined);
+        const exact = matches.find(({ name }) => name === typed && isFree(name)) ?? shown[0] ?? (isNew && index ? { name: typed, kind } : undefined);
         if (text.trim() && exact) pick(exact);
     };
     const send = async () => {
         setState('sending');
         setProblem('');
         try {
-            await api('tags', 'POST', { clip: clipId, title, image, tags: chosen });
+            await api('tags', 'POST', { clip: clipId, title, image, series, tags: chosen });
             setWaiting([...waiting, ...chosen.map(({ name }) => name)]);
             setChosen([]);
             setState('sent');
@@ -159,10 +173,10 @@ export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
 
             {!text.trim() && (
                 <div role="group" aria-label="Categories" className="mt-4 flex flex-wrap gap-2">
-                    {GROUP_IDS.filter(key => key !== 'other' || groups.other.length > 0).map(key => (
-                        <button key={key} type="button" aria-pressed={key === group} title={TAG_GROUPS[key].hint} onClick={() => setGroup(key)}
+                    {([null, ...GROUP_IDS.filter(key => key !== 'other')] as const).map(key => (
+                        <button key={key ?? 'all'} type="button" aria-pressed={key === group} title={key ? TAG_GROUPS[key].hint : undefined} onClick={() => setGroup(key)}
                             className={`${chip} ${key === group ? 'border-white bg-white text-black' : 'border-border text-muted-foreground hover:border-white/35 hover:text-foreground'}`}>
-                            {TAG_GROUPS[key].many}
+                            {key ? TAG_GROUPS[key].many : 'All'}
                         </button>
                     ))}
                 </div>
@@ -186,16 +200,16 @@ export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
                     : isNew && index && (
                         <div className="mt-4 rounded-xl border border-dashed border-white/20 p-4">
                             <p className="text-sm text-foreground">{there.length + shown.length > 0 ? 'Not in the list? Create it.' : 'This tag doesn\'t exist yet. You can create it.'}</p>
-                            <p id={`${id}-kind`} className="mt-3 text-sm text-muted-foreground">What is it?</p>
+                            <p id={`${id}-kind`} className="mt-3 text-sm text-muted-foreground">What is it? (optional)</p>
                             <div role="group" aria-labelledby={`${id}-kind`} className="mt-2 flex flex-wrap gap-2">
-                                {GROUP_IDS.map(key => (
-                                    <button key={key} type="button" aria-pressed={key === group} title={TAG_GROUPS[key].hint} onClick={() => setGroup(key)}
-                                        className={`${chip} ${key === group ? 'border-white/60 bg-white/15 text-foreground' : 'border-border text-muted-foreground hover:border-white/35 hover:text-foreground'}`}>
-                                        {key === group && <Check size={14} aria-hidden="true" />}{TAG_GROUPS[key].label}
+                                {GROUP_IDS.filter(key => key !== 'other').map(key => (
+                                    <button key={key} type="button" aria-pressed={key === kind} title={TAG_GROUPS[key].hint} onClick={() => setNewKind(key === kind ? 'other' : key)}
+                                        className={`${chip} ${key === kind ? 'border-white/60 bg-white/15 text-foreground' : 'border-border text-muted-foreground hover:border-white/35 hover:text-foreground'}`}>
+                                        {key === kind && <Check size={14} aria-hidden="true" />}{TAG_GROUPS[key].label}
                                     </button>
                                 ))}
                             </div>
-                            <button type="button" onClick={() => pick({ name: typed, kind: group })} disabled={chosen.length >= MAX_SENT}
+                            <button type="button" onClick={() => pick({ name: typed, kind })} disabled={chosen.length >= MAX_SENT}
                                 className="btn-smooth mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-foreground px-6 py-2 text-sm font-semibold text-background hover:bg-white disabled:opacity-40 sm:w-auto touch-manipulation [overflow-wrap:anywhere]">
                                 <Plus size={16} className="shrink-0" aria-hidden="true" /> Add “{pretty(typed)}”
                             </button>
@@ -210,7 +224,7 @@ export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
                             <li key={name}>
                                 <button type="button" onClick={() => setChosen(chosen.filter(other => other.name !== name))} aria-label={`Remove ${pretty(name)}`}
                                     className={`${chip} border-white/30 bg-[#262630] text-foreground hover:border-white/50`}>
-                                    {pretty(name)} <span className="text-xs text-muted-foreground">{TAG_GROUPS[kind].label}</span> <X size={14} aria-hidden="true" />
+                                    {pretty(name)} <span className="text-xs text-muted-foreground">{kind !== 'other' && TAG_GROUPS[kind].label}</span> <X size={14} aria-hidden="true" />
                                 </button>
                             </li>
                         ))}

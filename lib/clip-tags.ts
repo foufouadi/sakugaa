@@ -10,7 +10,8 @@ export const TAG_GROUPS = {
     effect: { label: 'Effect', many: 'Effects', hint: 'Fire, smoke, water…' },
     technique: { label: 'Technique', many: 'Techniques', hint: 'How it was animated' },
     format: { label: 'Type of drawing', many: 'Types of drawing', hint: 'Key animation, layout, character design…' },
-    other: { label: 'Something else', many: 'Something else', hint: '' },
+    /** Proposée sans choisir : l'administrateur la range. */
+    other: { label: 'Tag', many: 'Tags', hint: '' },
 } as const;
 export type TagGroup = keyof typeof TAG_GROUPS;
 export const GROUP_IDS = Object.keys(TAG_GROUPS) as TagGroup[];
@@ -40,8 +41,9 @@ export function parseTag(value: unknown): string | null {
     return tag.length >= 2 && tag.length <= TAG_MAX && /^[a-z0-9][a-z0-9_.!+&()/-]*$/.test(tag) && /[a-z]/.test(tag) ? tag : null;
 }
 
-export interface AddedRow { clip: number; tag: string; kind: TagGroup; at: number }
-interface TagClips { kind: TagGroup; clips: ReadonlySet<number>; version: string }
+export interface AddedRow { clip: number; tag: string; kind: TagGroup; at: number; series: string }
+/** « series » : les anime de ces clips. */
+interface TagClips { kind: TagGroup; clips: ReadonlySet<number>; series: ReadonlySet<string>; version: string }
 export interface AddedTags {
     byTag: ReadonlyMap<string, TagClips>;
     byClip: ReadonlyMap<number, readonly AddedRow[]>;
@@ -51,7 +53,7 @@ const versionOf = (rows: readonly AddedRow[]) => `${rows.length}.${Math.max(...r
 
 export function toAddedTags(rows: AddedRow[]): AddedTags {
     return {
-        byTag: new Map([...Map.groupBy(rows, row => row.tag)].map(([tag, list]) => [tag, { kind: list[0]!.kind, clips: new Set(list.map(row => row.clip)), version: versionOf(list) }])),
+        byTag: new Map([...Map.groupBy(rows, row => row.tag)].map(([tag, list]) => [tag, { kind: list[0]!.kind, clips: new Set(list.map(row => row.clip)), series: new Set(list.flatMap(row => row.series.split(' ').filter(Boolean))), version: versionOf(list) }])),
         byClip: Map.groupBy(rows, row => row.clip),
     };
 }
@@ -71,9 +73,9 @@ const requests = () => shared.sakugaaTags ??= new WeakMap();
 export const keepAddedTags = (context: object, tags: AddedTags) => { requests().set(context, tags); };
 export const addedTagsOf = (context: object): AddedTags => requests().get(context) ?? NONE;
 
-/** Pour les barres de recherche : nom, genre et nombre de clips, les plus utilisées d'abord. */
-export type AddedList = [tag: string, kind: TagGroup, count: number][];
-export const toAddedList = ({ byTag }: AddedTags): AddedList => [...byTag].map(([tag, { kind, clips }]): AddedList[number] => [tag, kind, clips.size]).sort((a, b) => b[2] - a[2]);
+/** Pour les barres de recherche : nom, genre, nombre de clips, et anime pour un personnage. Les plus utilisées d'abord. */
+export type AddedList = [tag: string, kind: TagGroup, count: number, series: string[]][];
+export const toAddedList = ({ byTag }: AddedTags): AddedList => [...byTag].map(([tag, { kind, clips, series }]): AddedList[number] => [tag, kind, clips.size, kind === 'character' ? [...series] : []]).sort((a, b) => b[2] - a[2]);
 
 /** Les mêmes, par genre. Celles que Sakugabooru connaît déjà sont dans KNOWN_TAGS. */
 export function loadedGroups(added: AddedList): Record<TagGroup, string[]> {

@@ -28,7 +28,7 @@ async function prepare(db: Database): Promise<void> {
     if (ready) return;
     await db.batch([
         db.prepare(`CREATE TABLE IF NOT EXISTS clip_tags (clip INTEGER NOT NULL, tag TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL,
-            user_id TEXT REFERENCES users(id) ON DELETE SET NULL, title TEXT NOT NULL, image TEXT NOT NULL, created_at INTEGER NOT NULL, decided_at INTEGER,
+            user_id TEXT REFERENCES users(id) ON DELETE SET NULL, series TEXT NOT NULL DEFAULT '', title TEXT NOT NULL, image TEXT NOT NULL, created_at INTEGER NOT NULL, decided_at INTEGER,
             PRIMARY KEY (clip, tag)) WITHOUT ROWID`),
         db.prepare('CREATE INDEX IF NOT EXISTS clip_tags_status ON clip_tags (status, decided_at)'),
         db.prepare('CREATE INDEX IF NOT EXISTS clip_tags_user ON clip_tags (user_id)'),
@@ -39,7 +39,7 @@ async function prepare(db: Database): Promise<void> {
 const kept = keptList<AddedRow, AddedTags>({
     key: 'https://sakugaa.com/__tags',
     name: 'Étiquettes des visiteurs',
-    read: db => orNone(db.prepare("SELECT clip, tag, kind, decided_at AS at FROM clip_tags WHERE status = 'accepted'").all<AddedRow>().then(({ results }) => results)),
+    read: db => orNone(db.prepare("SELECT clip, tag, kind, series, decided_at AS at FROM clip_tags WHERE status = 'accepted'").all<AddedRow>().then(({ results }) => results)),
     toList: toAddedTags,
 });
 export const currentTags = kept.current;
@@ -64,6 +64,8 @@ export async function tagsResponse(request: Request, url: URL, env: AccountEnv &
 
     const body = await readJson(request, MAX_BODY);
     const [clip, title, image] = [parseClip(body?.clip), parseLine(body?.title, 200), typeof body?.image === 'string' && IMAGE.test(body.image) ? body.image : ''];
+    // Anime du clip : ses personnages ne sont proposés que là.
+    const series = Array.isArray(body?.series) ? body.series.slice(0, 5).filter(name => typeof name === 'string' && /^\S{1,100}$/.test(name)).join(' ') : '';
     const sent: unknown[] = Array.isArray(body?.tags) ? body.tags : [];
     const tags = sent.slice(0, MAX_SENT).flatMap(item => {
         const { name, kind } = (item ?? {}) as { name?: unknown; kind?: unknown };
@@ -77,8 +79,8 @@ export async function tagsResponse(request: Request, url: URL, env: AccountEnv &
     if (used && used.waiting + tags.length > MAX_QUEUE) return fail(503, 'full');
     if (!await withinBudget(request, env, user ? 'tag' : 'openTag', tags.length)) return fail(429, 'day');
     // Déjà proposée par quelqu'un d'autre, ou refusée : elle ne change pas.
-    await env.DB.batch(tags.map(({ tag, kind }) => env.DB.prepare(`INSERT OR IGNORE INTO clip_tags (clip, tag, kind, status, user_id, title, image, created_at)
-        VALUES (?, ?, ?, 'waiting', ?, ?, ?, ?)`).bind(clip, tag, kind, user?.id ?? null, title, image, now())));
+    await env.DB.batch(tags.map(({ tag, kind }) => env.DB.prepare(`INSERT OR IGNORE INTO clip_tags (clip, tag, kind, status, user_id, series, title, image, created_at)
+        VALUES (?, ?, ?, 'waiting', ?, ?, ?, ?, ?)`).bind(clip, tag, kind, user?.id ?? null, series, title, image, now())));
     return json({ ok: true });
 }
 
