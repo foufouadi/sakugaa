@@ -1,0 +1,83 @@
+/**
+ * Étiquettes ajoutées aux clips par les visiteurs, une fois acceptées dans /admin. worker.ts les lit (server/clip-tags.ts)
+ * et les range ici pour les pages, comme lib/removed.ts. Sakugabooru n'en sait rien : lib/sakuga.ts les ajoute à ses réponses.
+ */
+export const TAG_GROUPS = {
+    character: { label: 'Character', many: 'Characters', hint: 'Who is on screen' },
+    animator: { label: 'Animator', many: 'Animators', hint: 'Who drew it' },
+    action: { label: 'Action', many: 'Actions', hint: 'What happens' },
+    thing: { label: 'Subject', many: 'Subjects', hint: 'What we see' },
+    effect: { label: 'Effect', many: 'Effects', hint: 'Fire, smoke, water…' },
+    technique: { label: 'Technique', many: 'Techniques', hint: 'How it was animated' },
+    format: { label: 'Type of drawing', many: 'Types of drawing', hint: 'Key animation, layout, character design…' },
+    other: { label: 'Something else', many: 'Something else', hint: '' },
+} as const;
+export type TagGroup = keyof typeof TAG_GROUPS;
+export const GROUP_IDS = Object.keys(TAG_GROUPS) as TagGroup[];
+export const isGroup = (value: unknown): value is TagGroup => typeof value === 'string' && Object.hasOwn(TAG_GROUPS, value);
+
+/** Étiquettes de Sakugabooru qu'on propose, rangées. Les plus courantes d'abord. */
+export const KNOWN_TAGS: Partial<Record<TagGroup, string[]>> = {
+    action: ['fighting', 'running', 'character_acting', 'walk_cycle', 'flying', 'falling', 'dancing', 'crying', 'performance', 'sports', 'henshin', 'gattai', 'henkei'],
+    thing: ['creatures', 'mecha', 'animals', 'vehicle', 'food', 'crowd', 'instruments', 'missiles'],
+    effect: ['smoke', 'fire', 'explosions', 'debris', 'sparks', 'lightning', 'liquid', 'wind', 'ice', 'beams', 'hair', 'fabric', 'kanada_light_flare', 'kutsuna_lightning'],
+    technique: ['smears', 'impact_frames', 'background_animation', '3d_background', 'morphing', 'rotation', 'cgi', 'rotoscope', 'black_and_white', 'stop_motion', 'itano_circus', 'yutapon_cubes', 'obari_punch', 'wakame_shadows', 'kanada_dragon', 'umakoshi_eye', 'ebata_walk', 'live_action'],
+    format: ['genga', 'layout', 'storyboard', 'settei', 'correction', 'character_design', 'mechanical_design', 'background_design', 'concept_art', 'illustration', 'douga', 'rough', 'title_animation', 'color_script', 'timesheet'],
+};
+const groupOf = new Map(Object.entries(KNOWN_TAGS).flatMap(([group, tags]) => tags.map(tag => [tag, group as TagGroup] as const)));
+export const knownGroup = (tag: string): TagGroup | undefined => groupOf.get(tag);
+
+/** Étiquettes envoyées en une fois, et en attente pour un même compte. */
+export const MAX_SENT = 10;
+export const MAX_WAITING_TAGS = 50;
+export const TAG_MAX = 40;
+
+/** « Sasuke Uchiha » → sasuke_uchiha. Lettres sans accent, pour que tout le monde écrive la même ; null si ce n'en est pas une. */
+export function parseTag(value: unknown): string | null {
+    if (typeof value !== 'string' || value.length > TAG_MAX * 2) return null;
+    const tag = value.normalize('NFKD').replace(/[\u0300-\u036f'’`]/g, '').toLowerCase().trim().replace(/[\s_]+/g, '_').replace(/^_|_$/g, '');
+    // Ni « : », ni « * », ni « - » au début : ce sont des commandes de recherche.
+    return tag.length >= 2 && tag.length <= TAG_MAX && /^[a-z0-9][a-z0-9_.!+&()/-]*$/.test(tag) && /[a-z]/.test(tag) ? tag : null;
+}
+
+export interface AddedRow { clip: number; tag: string; kind: TagGroup; at: number }
+interface TagClips { kind: TagGroup; clips: ReadonlySet<number>; version: string }
+export interface AddedTags {
+    byTag: ReadonlyMap<string, TagClips>;
+    byClip: ReadonlyMap<number, readonly AddedRow[]>;
+}
+
+const versionOf = (rows: readonly AddedRow[]) => `${rows.length}.${Math.max(...rows.map(row => row.at))}`;
+
+export function toAddedTags(rows: AddedRow[]): AddedTags {
+    return {
+        byTag: new Map([...Map.groupBy(rows, row => row.tag)].map(([tag, list]) => [tag, { kind: list[0]!.kind, clips: new Set(list.map(row => row.clip)), version: versionOf(list) }])),
+        byClip: Map.groupBy(rows, row => row.clip),
+    };
+}
+
+/** Change avec les étiquettes que cette page montre : elle seule est refaite, pas tout le site. */
+export function addedVersion({ byTag, byClip }: AddedTags, url: URL): string {
+    if (!byTag.size) return '';
+    const rows = byClip.get(Number(/^\/clips\/(\d+)$/.exec(url.pathname)?.[1]));
+    const asked = `${url.searchParams.get('search') ?? ''} ${url.searchParams.get('tags') ?? ''}`.split(/[\s,]+/);
+    const parts = [rows && versionOf(rows), ...asked.map(tag => byTag.get(tag.replace(/^-/, ''))?.version)].filter(Boolean);
+    return parts.length ? `-t${parts.join('-')}` : '';
+}
+
+const NONE = toAddedTags([]);
+const shared = globalThis as { sakugaaTags?: WeakMap<object, AddedTags> };
+const requests = () => shared.sakugaaTags ??= new WeakMap();
+export const keepAddedTags = (context: object, tags: AddedTags) => { requests().set(context, tags); };
+export const addedTagsOf = (context: object): AddedTags => requests().get(context) ?? NONE;
+
+/** Pour les barres de recherche : nom, genre et nombre de clips, les plus utilisées d'abord. */
+export type AddedList = [tag: string, kind: TagGroup, count: number][];
+export const toAddedList = ({ byTag }: AddedTags): AddedList => [...byTag].map(([tag, { kind, clips }]): AddedList[number] => [tag, kind, clips.size]).sort((a, b) => b[2] - a[2]);
+
+/** Les mêmes, par genre. Celles que Sakugabooru connaît déjà sont dans KNOWN_TAGS. */
+export function loadedGroups(added: AddedList): Record<TagGroup, string[]> {
+    const groups = Object.fromEntries(GROUP_IDS.map(id => [id, [] as string[]])) as Record<TagGroup, string[]>;
+    for (const [name, kind] of added) if (!groupOf.has(name)) groups[kind].push(name);
+    return groups;
+}

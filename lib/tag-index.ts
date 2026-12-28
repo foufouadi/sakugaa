@@ -5,6 +5,7 @@
  * noms des anime (« Attack on Titan », « AoT » pour shingeki_no_kyojin).
  */
 import { familyOf, seasonNumber, type AnimeParts } from '@/lib/anime-parts';
+import { TAG_GROUPS, type AddedList } from '@/lib/clip-tags';
 import SHORT from '@/data/short-titles.json';
 import { nameKey } from '@/lib/name-key';
 import { shortTitle, toTag } from '@/lib/pretty-tag';
@@ -23,6 +24,8 @@ export interface Suggestion {
     via?: string;
     /** Nom affiché, pour une saison ou un film. */
     title?: string;
+    /** Genre plus précis que « Tag » : « Character ». */
+    group?: string;
 }
 
 type Entry = [name: string, kind: TagKind, count: number];
@@ -33,6 +36,7 @@ interface IndexFile {
     names: Record<string, string[]>;
     parts?: AnimeParts;
     characters?: Record<string, string[]>;
+    added?: AddedList;
 }
 
 interface Character { text: string; entry: Entry }
@@ -48,6 +52,8 @@ export interface TagIndex {
     characters: Map<string, Character>;
     /** Saisons et films de chaque anime. */
     parts: AnimeParts;
+    /** Genre des étiquettes ajoutées par les visiteurs. */
+    groups: Map<string, string>;
     /** Pour retrouver un nom mal écrit ; préparé à la première faute. */
     typos?: TypoIndex<Entry>;
     characterTypos?: TypoIndex<Character>;
@@ -112,7 +118,7 @@ export const taken = (byKey: TagIndex['byKey'], key: string) => {
     return !!entry && entry[2] >= (entry[1] === 't' ? 20 : 5);
 };
 
-export function buildIndex({ tags, aliases, names, parts = {}, characters = {} }: IndexFile): TagIndex {
+export function buildIndex({ tags, aliases, names, parts = {}, characters = {}, added = [] }: IndexFile): TagIndex {
     const byName = new Map(tags.map(entry => [entry[0], entry]));
     const keyed = tags.map(entry => ({ entry, key: nameKey(entry[0]) }));
     const byKey = new Map<string, Entry>();
@@ -142,7 +148,20 @@ export function buildIndex({ tags, aliases, names, parts = {}, characters = {} }
         const entry = byName.get(tag);
         if (entry) for (const text of list) if (!taken(byKey, nameKey(text))) people.set(nameKey(text), { text, entry: wholeSeries(byName, entry) });
     }
-    return { tags: keyed, byName, byKey, others, characters: people, parts };
+    // Ajoutées par les visiteurs, et inconnues de Sakugabooru. En tête : sinon les noms plus courants les cachent.
+    const own = added.filter(([name]) => !byName.has(name)).map(([name, , count]) => ({ entry: [name, 't', count] satisfies Entry as Entry, key: nameKey(name) }));
+    const groups = new Map(added.map(([name, group]) => [name, TAG_GROUPS[group].label]));
+    for (const { entry, key } of own) {
+        byName.set(entry[0], entry);
+        const [first] = key.split(' ');
+        // « sasuke » menait à tout Naruto : il mène maintenant à ses propres clips.
+        for (const name of new Set([key, ...(groups.get(entry[0]) === TAG_GROUPS.character.label && people.has(first!) ? [first!] : [])])) {
+            if (taken(byKey, name) || own.some(other => other.entry !== entry && byKey.get(name) === other.entry)) continue;
+            byKey.set(name, entry);
+            people.delete(name);
+        }
+    }
+    return { tags: [...own, ...keyed], byName, byKey, others, characters: people, parts, groups };
 }
 
 const files = new Map<string, Promise<unknown>>();
@@ -167,6 +186,9 @@ export const isOtherScript = (text: string) => /\p{L}/u.test(text.replace(/\p{Sc
 export const loadAnimeNames = (text = ''): Promise<Record<string, string[]>> => readList<Record<string, string[]>>(isOtherScript(text) ? '/anime-names.json' : '/anime-names-latin.json').catch(() => ({}));
 export const loadAnimeParts = (): Promise<AnimeParts> => readList<AnimeParts>('/anime-parts.json').catch(() => ({}));
 
+/** Étiquettes ajoutées par les visiteurs. Sans elles, la recherche marche comme avant. */
+export const loadAddedTags = (): Promise<AddedList> => readList<AddedList>('/api/added-tags').catch(() => []);
+
 const indexes = new Map<boolean, Promise<TagIndex>>();
 /** Index qui comprend ce texte. Il pèse 370 Ko une fois compressé : téléchargé seulement si le visiteur utilise une recherche. */
 export function loadTagIndex(text = ''): Promise<TagIndex> {
@@ -178,8 +200,9 @@ export function loadTagIndex(text = ''): Promise<TagIndex> {
             loadAnimeNames(text),
             loadAnimeParts(),
             readList<Record<string, string[]>>('/characters.json').catch(() => ({})),
+            loadAddedTags(),
         ])
-            .then(([lists, names, parts, characters]) => buildIndex({ ...lists, names, parts, characters }))
+            .then(([lists, names, parts, characters, added]) => buildIndex({ ...lists, names, parts, characters, added }))
             .catch(() => { indexes.delete(other); return buildIndex({ tags: [], aliases: {}, names: {} }); });
         indexes.set(other, index);
     }
@@ -227,7 +250,8 @@ export function suggest(index: TagIndex, text: string, allowed: (name: string, k
     const famous = byCount.filter(entry => nameKey(via.get(entry) ?? '').startsWith(query) && entry[2] >= (starts[0]?.[2] ?? Infinity) * OBSCURE);
     return [...new Set([...(exact && ok(exact) ? [exact] : []), ...famous, ...starts, ...byCount, ...contains])].slice(0, limit).map(entry => {
         const other = via.get(entry) ?? people.get(entry);
-        return { name: entry[0], kind: entry[1], count: entry[2], ...(other && !nameKey(entry[0]).startsWith(query) ? { via: other } : {}) };
+        const group = index.groups.get(entry[0]);
+        return { name: entry[0], kind: entry[1], count: entry[2], ...(group && { group }), ...(other && !nameKey(entry[0]).startsWith(query) ? { via: other } : {}) };
     });
 }
 

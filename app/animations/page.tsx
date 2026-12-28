@@ -14,7 +14,7 @@ import { EmptySearch } from '@/components/empty-search';
 import { animeHref, artistHref } from '@/lib/featured-artists';
 import { isSeasonTag, seasonOf } from '@/lib/season';
 import { COMPARABLE, isComparableSearch, NEWEST } from '@/lib/comparable';
-import { getClipCount, getClips, getRelated, hasComparable, isFull, PAGE_SIZE, prettyTag, resolveAnime, resolveArtist } from '@/lib/sakuga';
+import { getAddedSeries, getAddedTags, getClipCount, getClips, getRelated, hasComparable, isFull, PAGE_SIZE, prettyTag, resolveAnime, resolveArtist } from '@/lib/sakuga';
 import { getPosting } from '@/lib/visitor-clips';
 
 export const dynamic = 'force-dynamic';
@@ -136,8 +136,17 @@ async function Results({ tags, page, anime, top }: { tags: string[]; page: numbe
         );
     }
 
+    // Un personnage vient des visiteurs : tous ses clips n'ont pas encore son nom.
+    const character = page === 1 && !anime.length ? tags.find(tag => getAddedTags().byTag.get(tag)?.kind === 'character') : undefined;
+    const series = character ? await getAddedSeries(character).catch(() => null) : null;
+
     return (
         <>
+            {character && series && (
+                <p className="mb-6 text-sm text-muted-foreground">
+                    Clips tagged <span className="text-foreground">{prettyTag(character)}</span> by visitors. Not all of them are tagged yet: <Link href={animeHref(series)} prefetch={false} className="text-foreground underline underline-offset-4">see all of {prettyTag(series.replace(/_series$/, ''))}</Link>.
+                </p>
+            )}
             <ReadyFrames clips={clips} />
             <ClipGrid clips={clips} first />
             <Pagination page={page} hasNext={(isComparableSearch(tags) || isFull(clips)) && page < (last ?? 5000)} href={next => listHref(tags, next, top)} last={last} />

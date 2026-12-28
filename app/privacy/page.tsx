@@ -76,7 +76,7 @@ export default function PrivacyPage() {
                     the site receives from them is an identifier, so it can recognize you next time.
                 </p>
                 <p>
-                    Your account then holds the name and picture you chose, your favorites, your comments, the clips you posted, the replies you
+                    Your account then holds the name and picture you chose, your favorites, your comments, the clips you posted, the tags you suggested, the replies you
                     got and any comment you reported. Other visitors can see your name, your picture and your comments, but not the
                     rest.
                 </p>
@@ -84,6 +84,10 @@ export default function PrivacyPage() {
                     If you post a clip, your browser first removes its sound and the details hidden in the file, such as the place, the
                     date or the name of your phone. Only you and I can see it until it is published, then everyone can, with your name next to it.
                     A refused video is deleted right away, and the answer stays on your account page for 30 days.
+                </p>
+                <p>
+                    When you suggest a tag for a clip, I can see your name next to it, and nobody else can. If it is accepted, the tag stays on
+                    the clip even if you delete your account, but without any link to you.
                 </p>
                 <p>
                     You can delete a comment or a clip whenever you like, or delete your whole account from

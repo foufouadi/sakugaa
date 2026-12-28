@@ -1,0 +1,102 @@
+"use client";
+
+import { useState } from "react";
+import { button, Card, moment, Nothing, plural, Section, words } from "@/components/admin-ui";
+import { api, errorCode } from "@/lib/account";
+import { GROUP_IDS, TAG_MAX, type TagGroup } from "@/lib/clip-tags";
+import type { TagList } from "@/server/clip-tags";
+
+const GROUP_NAMES: Record<TagGroup, string> = {
+    character: 'Personnage', animator: 'Animateur', action: 'Action', thing: 'Sujet', effect: 'Effet', technique: 'Technique', format: 'Type de dessin', other: 'Autre',
+};
+const field = "min-h-11 min-w-0 rounded-xl border border-border bg-background px-3 text-base text-foreground focus:border-white/40 focus:outline-none md:min-h-9 md:text-sm";
+
+type Waiting = TagList['waiting'][number];
+
+/** Les propositions faites sur un même clip, à corriger si besoin, puis à accepter ou refuser. */
+function ClipTagsToCheck({ rows, onDone }: { rows: Waiting[]; onDone: () => Promise<void> }) {
+    const [changes, setChanges] = useState<Record<string, { name?: string; kind?: TagGroup }>>({});
+    const [busy, setBusy] = useState(false);
+    const [problem, setProblem] = useState('');
+    const { clip, title, image } = rows[0]!;
+    const change = (tag: string, next: { name?: string; kind?: TagGroup }) => setChanges({ ...changes, [tag]: { ...changes[tag], ...next } });
+    const act = async (action: 'accept' | 'refuse', list: Waiting[]) => {
+        setBusy(true);
+        setProblem('');
+        try {
+            await api(`admin/tags/${action}`, 'POST', { clip, tags: list.map(({ tag, kind }) => ({ tag, name: changes[tag]?.name ?? tag, kind: changes[tag]?.kind ?? kind })) });
+            await onDone();
+        } catch (error) {
+            const code = errorCode(error);
+            setProblem(code === 'name' ? 'Ce nom n\'est pas possible : lettres sans accent et chiffres seulement.' : code === 'recent' ? 'Reconnecte-toi d\'abord.' : `Ça n'a pas marché (${code}).`);
+        }
+        setBusy(false);
+    };
+
+    return (
+        <li className="grid gap-4 py-5 first:pt-0 last:pb-0 sm:grid-cols-[11rem_1fr]">
+            <a href={`/clips/${clip}`} target="_blank" className="group min-w-0 text-sm font-medium text-foreground">
+                {image && <img src={image} alt="" width={352} height={198} loading="lazy" className="mb-2 aspect-video w-full rounded-xl bg-white/5 object-cover" />}
+                <span className="group-hover:underline [overflow-wrap:anywhere]">{title || `Clip ${clip}`}</span>
+            </a>
+            <div className="min-w-0">
+                <ul className="space-y-4 md:space-y-2.5">
+                    {rows.map(row => (
+                        <li key={row.tag}>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <input aria-label="Nom" defaultValue={words(row.tag)} onChange={event => change(row.tag, { name: event.target.value })} maxLength={TAG_MAX} autoComplete="off" autoCapitalize="none" spellCheck={false} className={`${field} w-full sm:w-48`} />
+                                <select aria-label="Catégorie" defaultValue={row.kind} onChange={event => change(row.tag, { kind: event.target.value as TagGroup })} className={`${field} w-full sm:w-40`}>
+                                    {GROUP_IDS.map(id => <option key={id} value={id}>{GROUP_NAMES[id]}</option>)}
+                                </select>
+                                <button type="button" disabled={busy} onClick={() => void act('accept', [row])} className={`${button} !border-white !bg-white !text-black disabled:opacity-50`}>Accepter</button>
+                                <button type="button" disabled={busy} onClick={() => void act('refuse', [row])} className={`${button} disabled:opacity-50`}>Refuser</button>
+                            </div>
+                            <p className="mt-1 text-xs text-muted-foreground">De {row.name ?? 'un compte sans pseudo'}, le {moment.format(new Date(row.at * 1000))} · {row.uses ? `déjà sur ${plural(row.uses, 'clip')}` : 'encore sur aucun clip'}</p>
+                        </li>
+                    ))}
+                </ul>
+                {rows.length > 1 && (
+                    <div className="mt-4 flex flex-wrap gap-2">
+                        <button type="button" disabled={busy} onClick={() => void act('accept', rows)} className={`${button} disabled:opacity-50`}>Tout accepter</button>
+                        <button type="button" disabled={busy} onClick={() => void act('refuse', rows)} className={`${button} disabled:opacity-50`}>Tout refuser</button>
+                    </div>
+                )}
+                {problem && <p role="alert" className="mt-3 text-sm text-rose-400">{problem}</p>}
+            </div>
+        </li>
+    );
+}
+
+/** Étiquettes proposées par les visiteurs, et les dernières acceptées. */
+export function AdminTags({ list, onDone }: { list: TagList | null; onDone: () => Promise<void> }) {
+    const [problem, setProblem] = useState('');
+    if (!list) return null;
+    const clips = [...Map.groupBy(list.waiting, row => row.clip).values()];
+    const remove = (clip: number, tag: string) => {
+        setProblem('');
+        api('admin/tags/refuse', 'POST', { clip, tags: [{ tag }] }).then(onDone, (error: unknown) => setProblem(errorCode(error)));
+    };
+    return (
+        <Section title="Tags proposés par les visiteurs" hint="Personne ne les voit avant « Accepter ». Tu peux corriger le nom ou la catégorie avant.">
+            <Card>
+                {clips.length ? <ul className="divide-y divide-border">{clips.map(rows => <ClipTagsToCheck key={rows[0]!.clip} rows={rows} onDone={onDone} />)}</ul>
+                    : <p className="text-sm text-muted-foreground">Aucun tag n&apos;attend ta réponse.</p>}
+                <details className="mt-6 border-t border-border pt-2">
+                    <summary className="min-h-11 cursor-pointer content-center text-sm text-muted-foreground hover:text-foreground">{plural(list.count, 'tag accepté', 'tags acceptés')}{list.count > list.accepted.length && `, les ${list.accepted.length} derniers`}</summary>
+                    {problem && <p role="alert" className="mt-2 text-sm text-rose-400">Ça n&apos;a pas marché ({problem}).</p>}
+                    {!list.accepted.length && <Nothing>Aucun pour l&apos;instant.</Nothing>}
+                    <ul className="divide-y divide-border text-sm">
+                        {list.accepted.map(({ clip, tag, kind, title }) => (
+                            <li key={`${clip}-${tag}`} className="flex items-center justify-between gap-3 py-2.5">
+                                <span className="min-w-0 [overflow-wrap:anywhere]">
+                                    <strong className="font-medium text-foreground">{words(tag)}</strong> <span className="text-muted-foreground">({GROUP_NAMES[kind]}) sur <a href={`/clips/${clip}`} target="_blank" className="underline underline-offset-4 hover:text-foreground">{title || clip}</a></span>
+                                </span>
+                                <button type="button" onClick={() => remove(clip, tag)} className={`${button} shrink-0`}>Retirer</button>
+                            </li>
+                        ))}
+                    </ul>
+                </details>
+            </Card>
+        </Section>
+    );
+}

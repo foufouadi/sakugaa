@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Calendar, Clapperboard, ExternalLink, Star, User, type LucideIcon } from 'lucide-react';
+import { AddTags } from '@/components/add-tags';
 import { CONTAINER } from '@/components/card-grid';
 import { BackLink } from '@/components/back-link';
 import { clipLabel } from '@/components/clip-card';
@@ -22,7 +23,7 @@ import { playerLink, readPlayerStart } from '@/lib/player-link';
 import { isPostId } from '@/lib/posts';
 import { toTag } from '@/lib/pretty-tag';
 import { bothStages } from '@/lib/stage';
-import { getCredits, getMoreFrom, prettyTag } from '@/lib/sakuga';
+import { getAddedTags, getCredits, getMoreFrom, prettyTag } from '@/lib/sakuga';
 import { getAnyClip } from '@/lib/visitor-clips';
 import type { ClipCardData, ClipDetail } from '@/app/type/sakugabooru';
 
@@ -102,11 +103,20 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
 
     /** Proposé par un visiteur : le site l'héberge lui-même, et Sakugabooru ne le connaît pas. */
     const posted = isPostId(clip.id);
+    const added = getAddedTags().byClip.get(clip.id) ?? [];
     const artists = clip.tags.filter(t => t.type === 'artist' && t.name !== 'artist_unknown');
     // Les noms écrits par un visiteur n'ont pas tous leur page.
-    const people = posted
-        ? clip.animators.split(', ').filter(Boolean).map(name => ({ name, tag: artists.find(artist => artist.name === toTag(name))?.name }))
-        : artists.map(artist => ({ name: prettyTag(artist.name), tag: artist.name }));
+    const people: { name: string; href?: string | undefined }[] = posted
+        ? clip.animators.split(', ').filter(Boolean).map(name => {
+            const tag = artists.find(artist => artist.name === toTag(name))?.name;
+            return { name, href: tag && artistHref(tag) };
+        })
+        : [
+            ...artists.map(({ name }) => ({ name: prettyTag(name), href: artistHref(name) })),
+            // Ajoutés par les visiteurs : Sakugabooru ne les connaît pas forcément, ils mènent donc à la recherche.
+            ...added.filter(({ tag, kind }) => kind === 'animator' && !artists.some(artist => artist.name === tag))
+                .map(({ tag }) => ({ name: prettyTag(tag), href: `/animations?${new URLSearchParams({ search: tag })}` })),
+        ];
     const series = clip.tags.filter(t => t.type === 'copyright');
     const mainSeries = series.find(t => !t.name.endsWith('_series')) ?? series[0];
     // Chaque animateur crédité a ses suggestions ; sans aucun, ce sont celles de la série.
@@ -195,7 +205,8 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                         {clip.versions.length > 0 && <ClipVersions versions={clip.versions} currentId={clip.id} />}
 
                         <section aria-label="Tags">
-                            <ClipTags tags={clip.tags} />
+                            <ClipTags tags={clip.tags} added={added} />
+                            {!posted && <AddTags key={clip.id} clipId={clip.id} title={clipLabel(clip)} image={clip.frame || clip.poster} has={[...clip.tags.map(tag => tag.name), ...added.map(({ tag }) => tag)]} series={series.map(tag => tag.name)} />}
                         </section>
 
                         <Comments key={clip.id} clipId={clip.id} />
@@ -207,10 +218,10 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                             <Detail icon={User} label={`${people.length > 1 ? 'Animators' : 'Animator'}${clip.presumed ? ' (presumed)' : ''}`}>
                                 <dd className="font-semibold text-foreground">
                                     {people.length === 0 && 'Unknown'}
-                                    {people.map(({ name, tag }, i) => (
+                                    {people.map(({ name, href }, i) => (
                                         <span key={name}>
                                             {i > 0 && ', '}
-                                            {tag ? <Link href={artistHref(tag)} prefetch={false} className="underline decoration-white/30 underline-offset-4 hover:text-white">{name}</Link> : name}
+                                            {href ? <Link href={href} prefetch={false} className="underline decoration-white/30 underline-offset-4 hover:text-white">{name}</Link> : name}
                                         </span>
                                     ))}
                                 </dd>

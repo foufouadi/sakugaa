@@ -6,6 +6,7 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { cache } from 'react';
 import hiddenAnime from '@/data/hidden-anime.json';
+import { addedTagsOf, type AddedTags } from '@/lib/clip-tags';
 import { readCredits, unknownNames, type Credit, type Nicknames } from '@/lib/credits';
 import { cachedFetch, fetchWithRetry, PAUSED, remembered } from '@/lib/edge-cache';
 import { keepIncomplete } from '@/lib/incomplete';
@@ -80,6 +81,86 @@ async function getPosts(tags: string, limit: number, page: number, revalidate: n
         revalidate
     );
     return { posts: (data.posts ?? []).filter(post => post.file_url && !isGone(post.id)), types: data.tags ?? {} };
+}
+
+/** Étiquettes ajoutées par les visiteurs. Vide hors de Cloudflare. */
+export function getAddedTags(): AddedTags {
+    try {
+        return addedTagsOf(getCloudflareContext().ctx);
+    } catch {
+        return addedTagsOf({});
+    }
+}
+
+/** Filtres de recherche, que seul Sakugabooru sait lire (« order:score »). */
+const FILTER = /^-?(order|date|rating|source|id|vote|parent|season|sort):/;
+/** Clips lus au plus pour les étiquettes des visiteurs, les plus récents d'abord. */
+const MAX_ADDED = 1_000;
+interface Found { posts: SakugabooruPost[]; types: TagTypes }
+
+/**
+ * Clips qu'une recherche trouve seulement grâce aux étiquettes des visiteurs. Sakugabooru ne les connaît pas : on lui demande
+ * ces clips par leur numéro, puis on compare leurs étiquettes ici.
+ */
+const getAddedPosts = cache(async (search: string): Promise<Found> => {
+    const { byTag } = getAddedTags();
+    const list = search.split(' ').filter(Boolean);
+    const plain = list.filter(tag => !FILTER.test(tag));
+    const wanted = plain.filter(tag => !tag.startsWith('-'));
+    const refused = plain.filter(tag => tag.startsWith('-')).map(tag => tag.slice(1));
+    const ids = [...new Set(wanted.flatMap(tag => [...byTag.get(tag)?.clips ?? []]))].sort((a, b) => b - a).slice(0, MAX_ADDED);
+    if (!ids.length) return { posts: [], types: {} };
+    const filters = list.filter(tag => FILTER.test(tag) && !tag.startsWith('order:')).join(' ');
+    const chunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, (i + 1) * 100));
+    const results = await Promise.all(chunks.map(chunk => getPosts(`id:${chunk.join(',')} ${filters}`.trim(), 100, 1, 21_600)));
+    return {
+        types: Object.assign({}, ...results.map(result => result.types)) as TagTypes,
+        posts: results.flatMap(result => result.posts).filter(post => {
+            const own = new Set(post.tags.split(' '));
+            const has = (tag: string) => own.has(tag) || Boolean(byTag.get(tag)?.clips.has(post.id));
+            // S'il les a toutes chez Sakugabooru, sa recherche le donne déjà.
+            return wanted.every(has) && !refused.some(has) && !wanted.every(tag => own.has(tag));
+        }),
+    };
+});
+
+/** « -sasuke » écarte aussi les clips que les visiteurs ont étiquetés ainsi. */
+function withoutRefused(posts: SakugabooruPost[], search: string): SakugabooruPost[] {
+    const { byTag } = getAddedTags();
+    const refused = byTag.size ? search.split(' ').flatMap(tag => (tag.startsWith('-') ? byTag.get(tag.slice(1)) ?? [] : [])) : [];
+    return refused.length ? posts.filter(post => !refused.some(({ clips }) => clips.has(post.id))) : posts;
+}
+
+/** Une page de recherche, avec à leur place les clips trouvés grâce aux visiteurs. Elle peut en avoir un peu plus que les autres. */
+async function getMixed(search: string, page: number, limit: number, revalidate: number): Promise<Found> {
+    const [found, added] = await Promise.all([getPosts(search, limit, page, revalidate), getAddedPosts(search)]);
+    const posts = withoutRefused(found.posts, search);
+    if (!added.posts.length) return { posts, types: found.types };
+    const best = search.split(' ').includes('order:score');
+    const rank = (post: SakugabooruPost) => (best ? post.score : post.id);
+    const sorted = (list: SakugabooruPost[]) => list.toSorted((a, b) => rank(b) - rank(a) || b.id - a.id);
+    const types = { ...added.types, ...found.types };
+    const before = page > 1 ? (await getPosts(search, limit, page - 1, revalidate)).posts.at(-1) : undefined;
+    if (!found.posts.length && !before) {
+        // Sakugabooru n'a rien : tout vient des visiteurs, et se découpe ici.
+        const none = page === 1 || !(await getPosts(search, limit, 1, revalidate)).posts.length;
+        return { posts: none ? sorted(added.posts).slice((page - 1) * limit, page * limit) : [], types };
+    }
+    // Entre la fin de la page d'avant et la fin de celle-ci. La dernière page prend tout le reste.
+    const last = found.posts.length > limit * 0.8 ? found.posts.at(-1) : undefined;
+    const here = added.posts.filter(post => (!before || rank(post) < rank(before)) && (!last || rank(post) >= rank(last)));
+    return { posts: sorted([...posts, ...here]), types };
+}
+
+/** Anime le plus présent parmi les clips que les visiteurs ont étiquetés ainsi. */
+export async function getAddedSeries(search: string): Promise<string | null> {
+    const { posts, types } = await getAddedPosts(search);
+    const counts = new Map<string, number>();
+    for (const post of posts) {
+        const { seriesTag } = describe(post, types);
+        if (seriesTag) counts.set(seriesTag, (counts.get(seriesTag) ?? 0) + 1);
+    }
+    return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
 function describe(post: SakugabooruPost, types: TagTypes) {
@@ -216,7 +297,7 @@ export async function getClips(tags = '', page = 1, limit = PAGE_SIZE, revalidat
         return getClips(others, page, limit, revalidate);
     }
     if (season) return getClips(withSource(others, season), page, limit, revalidate);
-    const { posts, types } = await getPosts(tags, limit, page, revalidate);
+    const { posts, types } = await getMixed(tags, page, limit, revalidate);
     return posts.map(p => toCard(p, types));
 }
 
@@ -241,7 +322,7 @@ export const getRelated = cache(async (search: string, hasAnime: boolean): Promi
     const wanted = !others && !season ? `order:score date:>=${daysAgo(PERIODS.week)} ${SAFE_TAGS}`
         : `${season && season > 1 ? withSource(withoutOrder(others), season) : withoutOrder(others)} order:score`;
     const first = season === 1 ? await getFirstSeason(withoutOrder(others)) : null;
-    const { posts, types } = first ?? await getPosts(wanted, 100, 1, 21_600);
+    const { posts, types } = first ?? await getMixed(wanted, 1, 100, 21_600);
     const used = new Set(tags.map(tag => tag.replace(/^-/, '')));
     const counts = new Map<string, { clips: number; score: number }>();
     for (const post of posts) {
@@ -483,7 +564,7 @@ export async function getClipCount(tags: string): Promise<number | null> {
         const res = await cachedFetch(`${API}/post.xml?${query}`, 3600, { headers: SOURCE_HEADERS });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const match = /<posts count="(\d+)"/.exec(await res.text());
-        return match ? Number(match[1]) : null;
+        return match ? Number(match[1]) + (await getAddedPosts(tags)).posts.length : null;
     } catch {
         markIncomplete();
         return null;

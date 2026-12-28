@@ -1,0 +1,125 @@
+/**
+ * Étiquettes proposées par les visiteurs (règles : lib/clip-tags.ts). Rien n'est visible avant que l'administrateur ne l'accepte.
+ */
+import { parseLine } from '../lib/account-rules';
+import { isGroup, MAX_SENT, MAX_WAITING_TAGS, parseTag, toAddedTags, type AddedRow, type AddedTags, type TagGroup } from '../lib/clip-tags';
+import { isPostId } from '../lib/posts';
+import { withinBudget } from './day-budget';
+import type { Database, ReadyEnv } from './env';
+import { fail, json, readJson } from './http';
+import { keptList, orNone } from './kept';
+import { now, type SessionUser } from './session';
+
+const MAX_BODY = 10_000;
+/** Propositions en attente au plus, tous visiteurs réunis. */
+const MAX_QUEUE = 1_000;
+const LISTED = 60;
+/** Un refus empêche de reproposer la même chose pendant ce temps. */
+const REFUSED_SECONDS = 30 * 86_400;
+/** Image d'une carte du site, pour la montrer dans /admin. */
+const IMAGE = /^\/api\/(?:frame|small|proxy)\/[a-z0-9/._-]{1,120}$/i;
+
+/** Créée au premier besoin. L'étiquette acceptée reste quand le compte de son auteur est supprimé. */
+let ready = false;
+async function prepare(db: Database): Promise<void> {
+    if (ready) return;
+    await db.batch([
+        db.prepare(`CREATE TABLE IF NOT EXISTS clip_tags (clip INTEGER NOT NULL, tag TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL,
+            user_id TEXT REFERENCES users(id) ON DELETE SET NULL, title TEXT NOT NULL, image TEXT NOT NULL, created_at INTEGER NOT NULL, decided_at INTEGER,
+            PRIMARY KEY (clip, tag)) WITHOUT ROWID`),
+        db.prepare('CREATE INDEX IF NOT EXISTS clip_tags_status ON clip_tags (status, decided_at)'),
+        db.prepare('CREATE INDEX IF NOT EXISTS clip_tags_user ON clip_tags (user_id)'),
+    ]);
+    ready = true;
+}
+
+const kept = keptList<AddedRow, AddedTags>({
+    key: 'https://sakugaa.com/__tags',
+    name: 'Étiquettes des visiteurs',
+    read: db => orNone(db.prepare("SELECT clip, tag, kind, decided_at AS at FROM clip_tags WHERE status = 'accepted'").all<AddedRow>().then(({ results }) => results)),
+    toList: toAddedTags,
+});
+export const currentTags = kept.current;
+
+const parseClip = (value: unknown) => (Number.isInteger(value) && Number(value) > 0 && Number(value) < 1e9 && !isPostId(Number(value)) ? Number(value) : null);
+
+/** Visiteur connecté : ses propositions en attente pour un clip, ou de nouvelles. */
+export async function tagsResponse(request: Request, env: ReadyEnv, user: SessionUser): Promise<Response> {
+    await prepare(env.DB);
+    if (request.method === 'GET') {
+        const clip = parseClip(Number(new URL(request.url).searchParams.get('clip')));
+        if (!clip) return fail(400, 'invalid');
+        const { results } = await env.DB.prepare("SELECT tag, kind FROM clip_tags WHERE clip = ? AND user_id = ? AND status = 'waiting' ORDER BY tag").bind(clip, user.id).all<{ tag: string; kind: TagGroup }>();
+        return json({ waiting: results });
+    }
+    if (request.method !== 'POST') return fail(405, 'method');
+
+    const body = await readJson(request, MAX_BODY);
+    const [clip, title, image] = [parseClip(body?.clip), parseLine(body?.title, 200), typeof body?.image === 'string' && IMAGE.test(body.image) ? body.image : ''];
+    const sent: unknown[] = Array.isArray(body?.tags) ? body.tags : [];
+    const tags = sent.slice(0, MAX_SENT).flatMap(item => {
+        const { name, kind } = (item ?? {}) as { name?: unknown; kind?: unknown };
+        const tag = parseTag(name);
+        return tag && isGroup(kind) ? [{ tag, kind }] : [];
+    });
+    if (!clip || title === null || !tags.length || tags.length !== sent.length) return fail(400, 'invalid');
+
+    const used = await env.DB.prepare("SELECT COUNT(*) AS waiting, COALESCE(SUM(user_id = ?), 0) AS mine FROM clip_tags WHERE status = 'waiting'").bind(user.id).first<{ waiting: number; mine: number }>();
+    if (used && used.mine + tags.length > MAX_WAITING_TAGS) return fail(409, 'waiting');
+    if (used && used.waiting + tags.length > MAX_QUEUE) return fail(503, 'full');
+    if (!await withinBudget(request, env, 'tag', tags.length)) return fail(429, 'day');
+    // Déjà proposée par quelqu'un d'autre, ou refusée : elle ne change pas.
+    await env.DB.batch(tags.map(({ tag, kind }) => env.DB.prepare(`INSERT OR IGNORE INTO clip_tags (clip, tag, kind, status, user_id, title, image, created_at)
+        VALUES (?, ?, ?, 'waiting', ?, ?, ?, ?)`).bind(clip, tag, kind, user.id, title, image, now())));
+    return json({ ok: true });
+}
+
+export interface TagRow { clip: number; tag: string; kind: TagGroup; title: string; image: string; at: number; name: string | null }
+/** « uses » : clips qui portent déjà cette étiquette. */
+export interface TagList { waiting: (TagRow & { uses: number })[]; accepted: TagRow[]; count: number }
+
+async function listAll(db: Database): Promise<TagList> {
+    const columns = 't.clip, t.tag, t.kind, t.title, t.image, u.name';
+    const from = 'FROM clip_tags t LEFT JOIN users u ON u.id = t.user_id WHERE';
+    const [waiting, accepted, total] = await Promise.all([
+        db.prepare(`SELECT ${columns}, t.created_at AS at, (SELECT COUNT(*) FROM clip_tags o WHERE o.tag = t.tag AND o.status = 'accepted') AS uses
+            ${from} t.status = 'waiting' AND COALESCE(u.banned, 0) = 0 ORDER BY t.created_at, t.clip, t.tag LIMIT ?`).bind(MAX_QUEUE).all<TagRow & { uses: number }>(),
+        db.prepare(`SELECT ${columns}, t.decided_at AS at ${from} t.status = 'accepted' ORDER BY t.decided_at DESC, t.clip, t.tag LIMIT ?`).bind(LISTED).all<TagRow>(),
+        db.prepare("SELECT COUNT(*) AS count FROM clip_tags WHERE status = 'accepted'").first<{ count: number }>(),
+    ]);
+    return { waiting: waiting.results, accepted: accepted.results, count: total?.count ?? 0 };
+}
+
+/** L'administrateur accepte (en corrigeant le nom ou la catégorie s'il veut), refuse, ou retire une étiquette acceptée. */
+export async function moderateTags(request: Request, action: string | undefined, env: ReadyEnv): Promise<Response> {
+    const db = env.DB;
+    await prepare(db);
+    if (request.method === 'GET') return json(await listAll(db));
+    if (request.method !== 'POST') return fail(405, 'method');
+    const body = await readJson(request, 100_000);
+    const clip = parseClip(body?.clip);
+    const items = Array.isArray(body?.tags) ? body.tags as { tag?: unknown; name?: unknown; kind?: unknown }[] : [];
+    if (!clip || !items.length || items.length > 100 || !items.every(item => item && typeof item.tag === 'string')) return fail(400, 'invalid');
+    if (action === 'accept') {
+        const fixed = items.map(item => ({ tag: String(item.tag), name: parseTag(item.name), kind: item.kind }));
+        if (!fixed.every(({ name, kind }) => name && isGroup(kind))) return fail(400, 'name');
+        await db.batch(fixed.flatMap(({ tag, name, kind }) => [
+            // Corrigée vers un nom que ce clip a déjà : les deux n'en font plus qu'une.
+            ...(name === tag ? [] : [db.prepare("DELETE FROM clip_tags WHERE clip = ?1 AND tag = ?2 AND EXISTS (SELECT 1 FROM clip_tags WHERE clip = ?1 AND tag = ?3 AND status = 'waiting')").bind(clip, name, tag)]),
+            db.prepare("UPDATE clip_tags SET tag = ?1, kind = ?2, status = 'accepted', decided_at = ?3 WHERE clip = ?4 AND tag = ?5 AND status = 'waiting'").bind(name, kind, now(), clip, tag),
+        ]));
+    } else if (action === 'refuse') {
+        await db.batch(items.map(({ tag }) => db.prepare("UPDATE clip_tags SET status = 'refused', decided_at = ? WHERE clip = ? AND tag = ?").bind(now(), clip, tag)));
+    } else {
+        return fail(404, 'missing');
+    }
+    await kept.refresh(db);
+    return json({ ok: true });
+}
+
+/** Toutes les 15 minutes (voir worker.ts). */
+export async function cleanTags({ DB: db }: { DB?: Database }): Promise<void> {
+    if (!db) return;
+    await prepare(db);
+    await db.prepare("DELETE FROM clip_tags WHERE status = 'refused' AND decided_at < ?").bind(now() - REFUSED_SECONDS).run();
+}

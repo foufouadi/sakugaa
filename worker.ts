@@ -5,6 +5,7 @@
  */
 // @ts-expect-error : fichier créé par « opennextjs-cloudflare build », sans types.
 import next from './.open-next/worker.js';
+import { addedVersion, keepAddedTags, toAddedList, type AddedTags } from './lib/clip-tags';
 import { errorNote } from './lib/error-note';
 import { askedExcerpt, excerptResponse, partOf } from './lib/excerpt';
 import { frameKey, frameResponse, frameStoreKey, frameTime } from './lib/frame-key';
@@ -15,6 +16,7 @@ import { damagedState, ROUTER_STATE } from './lib/router-state';
 import { smallKey, smallResponse, smallStoreKey, stillId } from './lib/small-image';
 import { accountResponse } from './server/accounts';
 import { checkAlerts, isInternal, isPlainRobot, logRequest, recordHit, saveSnapshot, type AnalyticsEnv } from './server/analytics';
+import { cleanTags, currentTags } from './server/clip-tags';
 import { cleanBudgets } from './server/day-budget';
 import { isReady } from './server/env';
 import { cleanMatches, matchResponse } from './server/matches';
@@ -147,16 +149,19 @@ async function servePage(request: Request, url: URL, version: string, env: Env, 
 }
 
 /** Ce qui change les pages sans nouvelle mise en ligne. Les autres n'ont qu'un lien de plus quand il y a des clips de visiteurs. */
-function changes(url: URL, removed: Removed, { open, count, version }: Posting): string {
-    return removed.version + (POSTS.test(url.pathname) ? version : open || count ? '-posts' : '');
+function changes(url: URL, removed: Removed, { open, count, version }: Posting, tags: AddedTags): string {
+    return removed.version + addedVersion(tags, url) + (POSTS.test(url.pathname) ? version : open || count ? '-posts' : '');
 }
 
 async function handle(request: Request, url: URL, env: Env, ctx: Context): Promise<Response> {
     if (SCANNER.test(url.pathname)) return new Response('Not found', { status: 404 });
-    const [removed, posting] = await Promise.all([removedClips(env.DB, ctx), currentPosting(env.DB, ctx)]);
+    const [removed, posting, tags] = await Promise.all([removedClips(env.DB, ctx), currentPosting(env.DB, ctx), currentTags(env.DB, ctx)]);
     if (url.pathname.startsWith('/api/') && isRemovedFile(removed, url.href)) return new Response('Not found', { status: 404 });
     keepRemoved(ctx, removed);
     keepPosting(ctx, posting);
+    keepAddedTags(ctx, tags);
+    // Pour les barres de recherche : la même liste pour tout le monde, sans compte.
+    if (url.pathname === '/api/added-tags' && request.method === 'GET') return Response.json(toAddedList(tags), { headers: { 'Cache-Control': 'public, max-age=60' } });
     const match = await matchResponse(request, url, env);
     if (match) return match;
     const account = await accountResponse(request, url, env, ctx);
@@ -190,7 +195,7 @@ async function handle(request: Request, url: URL, env: Env, ctx: Context): Promi
         return isPlainRobot(request) ? new Response(null, { status: 204 }) : next.fetch(request, env, ctx);
     }
 
-    return isPage(url) && env.VERSION?.id ? servePage(request, url, env.VERSION.id + changes(url, removed, posting), env, ctx) : next.fetch(request, env, ctx);
+    return isPage(url) && env.VERSION?.id ? servePage(request, url, env.VERSION.id + changes(url, removed, posting, tags), env, ctx) : next.fetch(request, env, ctx);
 }
 
 const worker = {
@@ -256,6 +261,7 @@ const worker = {
         ctx.waitUntil(checkAlerts(env).catch(error => console.error('Alertes', error instanceof Error ? error.message : error)));
         ctx.waitUntil(cleanMatches(env).catch(error => console.error('Calages', error instanceof Error ? error.message : error)));
         ctx.waitUntil(cleanPosts(env).catch(error => console.error('Clips des visiteurs', error instanceof Error ? error.message : error)));
+        ctx.waitUntil(cleanTags(env).catch(error => console.error('Étiquettes des visiteurs', error instanceof Error ? error.message : error)));
         ctx.waitUntil(cleanBudgets(env).catch(error => console.error('Parts du jour', error instanceof Error ? error.message : error)));
         ctx.waitUntil(saveSnapshot(env).catch(error => console.error('Résumé', error instanceof Error ? error.message : error)));
     },

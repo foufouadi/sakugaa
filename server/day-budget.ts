@@ -23,6 +23,8 @@ const LIMITS = {
     excerpt: { each: 60, all: 400 },
     /** Clips proposés par les visiteurs (voir posts.ts). */
     post: { each: 6, all: 60 },
+    /** Étiquettes proposées par les visiteurs (voir clip-tags.ts). */
+    tag: { each: 100, all: 2_000 },
     /** Messages de la page de contact : chacun est un e-mail. */
     contact: { each: 10, all: 100 },
 };

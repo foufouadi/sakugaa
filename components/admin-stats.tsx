@@ -7,6 +7,7 @@ import { AdminDaily } from "@/components/admin-daily";
 import { AdminEmpty, useEmptySearches } from "@/components/admin-empty";
 import { AdminMatches } from "@/components/admin-matches";
 import { AdminPosts } from "@/components/admin-posts";
+import { AdminTags } from "@/components/admin-tags";
 import { AdminRemoved } from "@/components/admin-removed";
 import { AdminHealth, AdminTech, problemsOf } from "@/components/admin-tech";
 import { button, Card, Chart, duration, Facts, fmt, HUMAN, moment, Nothing, plural, Ranking, Rankings, Section, Segments, share, Tile, Tiles, TwoColumns, words, type RankRow, type Versus } from "@/components/admin-ui";
@@ -15,6 +16,7 @@ import { GoogleButton } from "@/components/google-button";
 import { api, errorCode, useAccount } from "@/lib/account";
 import type { Share, Stats } from "@/server/analytics";
 import type { MatchRow } from "@/server/matches";
+import type { TagList } from "@/server/clip-tags";
 import type { PostList } from "@/server/posts";
 import type { PageCount } from "@/server/visits";
 
@@ -109,21 +111,24 @@ function useToCheck() {
     const [failed, setFailed] = useState('');
     const [reports, setReports] = useState(0);
     const [posts, setPosts] = useState<PostList | null>(null);
+    const [tags, setTags] = useState<TagList | null>(null);
+    const loadTags = () => api<TagList>('admin/tags').then(setTags, () => {});
     const loadPosts = () => api<PostList>('admin/posts').then(setPosts, () => {});
     const loadMatches = () => api<{ rows: MatchRow[] }>('admin/matches').then(({ rows }) => setMatches(rows), error => setFailed(errorCode(error)));
     useEffect(() => {
         void loadMatches();
         void loadPosts();
+        void loadTags();
         api<{ reports: unknown[] }>('admin/reports').then(data => setReports(data.reports.length), () => {});
     }, []);
-    return { matches, failed, reports, posts, loadMatches, loadPosts };
+    return { matches, failed, reports, posts, tags, loadMatches, loadPosts, loadTags };
 }
 
 function Dashboard() {
     // La rubrique est dans l'adresse : recharger la page y revient.
     const [tab, setTab] = useState<Tab>(() => TABS.find(({ id }) => `#${id}` === window.location.hash)?.id ?? 'apercu');
     const { days, stats, at, loading, problem, show, refresh } = useStats();
-    const { matches, failed, reports, posts, loadMatches, loadPosts } = useToCheck();
+    const { matches, failed, reports, posts, tags, loadMatches, loadPosts, loadTags } = useToCheck();
     const searches = useEmptySearches(stats);
 
     const open = (next: Tab) => {
@@ -142,8 +147,9 @@ function Dashboard() {
 
     const toMatch = matches?.filter(({ state }) => state === 'flagged').length ?? 0;
     const toPublish = posts?.waiting.length ?? 0;
+    const toTag = tags?.waiting.length ?? 0;
     const toRead = searches?.open.length ?? 0;
-    const badges: Partial<Record<Tab, number>> = { clips: toPublish + toMatch, recherche: toRead, technique: stats ? problemsOf(stats).length : 0 };
+    const badges: Partial<Record<Tab, number>> = { clips: toPublish + toTag + toMatch, recherche: toRead, technique: stats ? problemsOf(stats).length : 0 };
 
     return (
         <>
@@ -191,6 +197,7 @@ function Dashboard() {
                     )}
                     {tab === 'apercu' && <Overview stats={stats} days={days} open={open} todo={[
                         { key: 'posts', text: plural(toPublish, 'clip à valider', 'clips à valider'), count: toPublish, go: () => open('clips') },
+                        { key: 'tags', text: plural(toTag, 'tag à valider', 'tags à valider'), count: toTag, go: () => open('clips') },
                         { key: 'matches', text: plural(toMatch, 'clip signalé', 'clips signalés'), count: toMatch, go: () => open('clips') },
                         { key: 'empty', text: plural(toRead, 'recherche sans résultat', 'recherches sans résultat'), count: toRead, go: () => open('recherche') },
                         { key: 'reports', text: plural(reports, 'commentaire signalé', 'commentaires signalés'), count: reports, href: '/account' },
@@ -199,6 +206,7 @@ function Dashboard() {
                     {tab === 'contenu' && <Content stats={stats} />}
                     {tab === 'clips' && (
                         <>
+                            <AdminTags list={tags} onDone={loadTags} />
                             <AdminPosts list={posts} onDone={loadPosts} />
                             <Section title="Comparaisons" hint="Celles déjà analysées. Les personnes et les réponses sont comptées sur 30 jours au plus, sans tes ouvertures.">
                                 <AdminMatches rows={matches} failed={failed} onDone={loadMatches} />

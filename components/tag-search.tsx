@@ -228,7 +228,7 @@ export function TagSearch({ tags, basePath = '/animations', param = 'search', ke
 export function SuggestionList({ id, suggestions, selected, onPick }: { id: string; suggestions: Suggestion[]; selected: number; onPick: (name: string) => void }) {
     return (
         <ul id={id} role="listbox" className="rise absolute top-[calc(100%+8px)] left-0 right-0 bg-card/95 backdrop-blur-md border border-border rounded-2xl overflow-hidden z-50 p-1.5 shadow-2xl text-left">
-            {suggestions.map(({ name, kind, count, via, title }, i) => (
+            {suggestions.map(({ name, kind, count, via, title, group }, i) => (
                 <li
                     key={name}
                     id={`${id}-${i}`}
@@ -241,7 +241,7 @@ export function SuggestionList({ id, suggestions, selected, onPick }: { id: stri
                         {title ?? label(name)}
                         {via && !(title ?? label(name)).includes(label(via).toLowerCase()) && <span className="ml-1.5 text-xs text-muted-foreground">({label(via)})</span>}
                     </span>
-                    <span className="shrink-0 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{KIND_LABEL[kind]}</span>
+                    <span className="shrink-0 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{group ?? KIND_LABEL[kind]}</span>
                     <span className="shrink-0 w-16 text-right text-xs tabular-nums text-muted-foreground">{count.toLocaleString('en-US')}</span>
                 </li>
             ))}

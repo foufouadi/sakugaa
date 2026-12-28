@@ -11,6 +11,7 @@ import { isPostId } from '../lib/posts';
 import { isRemoved } from '../lib/removed';
 import { rateLimitKey } from '../lib/rate-limit';
 import { collectStats, tidyEmpty, type AnalyticsEnv } from './analytics';
+import { moderateTags, tagsResponse } from './clip-tags';
 import { dailyReport } from './daily';
 import { saveAvatar, serveAvatar } from './avatar';
 import { allowed, isReady, siteOrigin, type AccountEnv, type ReadyEnv } from './env';
@@ -22,7 +23,7 @@ import { isPublished, moderatePosts, postsResponse, removePostsOf, servePostFile
 import { listRemoved, removeClip, restoreClip } from './removed';
 import { clearedCookies, currentUser, now, type SessionUser } from './session';
 
-const ROUTES = /^\/api\/(auth|me|avatar|favorites|comments|notifications|posts|admin)(\/|$)/;
+const ROUTES = /^\/api\/(auth|me|avatar|favorites|comments|notifications|posts|tags|admin)(\/|$)/;
 const MAX_BODY = 1_000_000;
 const PAGE = 20;
 /** Réponses envoyées au plus pour une page de discussions : les dernières écrites. */
@@ -269,6 +270,7 @@ async function moderate(request: Request, [kind, id = '', action]: string[], env
         return json({ ok: true });
     }
     if (kind === 'posts') return moderatePosts(request, id, action, env);
+    if (kind === 'tags') return moderateTags(request, id, env);
     if (kind === 'removed') {
         if (request.method === 'GET') return json({ clips: await listRemoved(env.DB) });
         const clip = parseId(id);
@@ -398,6 +400,7 @@ async function route(request: Request, url: URL, env: ReadyEnv, ctx: Context): P
     if (area === 'favorites') return favorites(request, parts[0], env, user, ctx);
     if (area === 'notifications') return notifications(request, parts[0], env, user);
     if (area === 'posts') return postsResponse(request, parts, env, user, postingOf(ctx).open, ctx);
+    if (area === 'tags') return tagsResponse(request, env, user);
     return moderate(request, parts, env, user);
 }
 
