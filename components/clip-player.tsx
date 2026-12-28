@@ -142,6 +142,8 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
     const shown = useRef(0);
     /** Milieu de l'image visée en pause : viser le milieu évite de tomber sur la voisine. */
     const target = useRef<number | null>(null);
+    /** Visée demandée par un geste ; sinon, elle suit l'image affichée. */
+    const aimed = useRef(false);
     const queued = useRef<number | null>(null);
     const resume = useRef(false);
 
@@ -186,16 +188,19 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
     const seek = useCallback((time: number) => {
         const video = videoRef.current;
         if (!video) return;
-        target.current = time;
-        paint(time - duration.current / 2);
+        const aim = () => {
+            target.current = time;
+            aimed.current = true;
+            paint(time - duration.current / 2);
+        };
+        aim();
         // Safari sur iPhone n'affiche aucune image d'une vidéo jamais lancée : on la lance un
         // instant, pendant le toucher qui a demandé le déplacement.
         if (!video.played.length && video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA && video.paused) {
             void video.play().then(() => {
                 video.pause();
                 // Le lancement a effacé la visée : on la remet, puis on y va.
-                target.current = time;
-                paint(time - duration.current / 2);
+                aim();
                 video.currentTime = time;
             }, () => undefined);
             return;
@@ -338,8 +343,12 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
                 followLoop(mediaTime);
             } else if (!video.seeking && queued.current === null && presented.current === null) {
                 // Recale la visée sur l'image réellement affichée, sauf si elle est tenue plus longtemps.
+                // Elle est parfois annoncée après la pause : sans geste depuis, la dernière annoncée compte.
                 const middle = mediaTime + duration.current / 2;
-                if (target.current === null || Math.abs(target.current - middle) < duration.current * 0.6) target.current = middle;
+                if (target.current === null || !aimed.current || Math.abs(target.current - middle) < duration.current * 0.6) {
+                    target.current = middle;
+                    paint(mediaTime);
+                }
             }
             frameRequest = video.requestVideoFrameCallback(onFrame);
         };
@@ -353,6 +362,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
         };
         const onPlay = () => {
             target.current = null;
+            aimed.current = false;
             queued.current = null;
             previous = null;
             wanted.current = true;
