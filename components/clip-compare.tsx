@@ -10,6 +10,7 @@ import { HoldButton } from "@/components/hold-button";
 import { caption, Thumbnail, thumbnailClass } from "@/components/clip-thumbnail";
 import { NoMatchNote } from "@/components/no-match-note";
 import { CompareVideo } from "@/components/compare-video";
+import { FilmBar } from "@/components/film-bar";
 import { FixSync } from "@/components/fix-sync";
 import { FrameCount } from "@/components/frame-count";
 import { FullImage } from "@/components/full-image";
@@ -33,6 +34,8 @@ const DRIFT = 0.006;
 const JUMP = 0.25;
 /** Images prêtes avant de lancer, ou de reprendre après une attente. */
 const READY = 6;
+/** Sur un long plan, le résultat se revoit à partir de là, en secondes avant l'image choisie. */
+const BEFORE = 1.5;
 /** Plus d'une image d'écart avec le calage trouvé : quelqu'un a déplacé un côté à la main. */
 const BY_HAND = 0.06;
 
@@ -70,8 +73,9 @@ interface SideProps {
     fit?: CSSProperties | undefined;
     /** Petit mot posé sur la vidéo. */
     note?: ReactNode;
-    /** Pendant une correction, on ne change pas de version. */
+    /** Pendant une correction : on ne change pas de version, et ce côté a ses commandes sous son image. */
     fixing: boolean;
+    controls?: ReactNode;
     isEmpty?: () => boolean;
     together?: Together | undefined;
     onMove: () => void;
@@ -105,7 +109,7 @@ function ready(video: HTMLVideoElement): Promise<void> {
     });
 }
 
-function Side({ title, versions, selected, playable, onSelect, playerRef, searching, src, film, startTime, fps, stacked, bare, clip, fit, note, fixing, isEmpty, together, onMove }: SideProps) {
+function Side({ title, versions, selected, playable, onSelect, playerRef, searching, src, film, startTime, fps, stacked, bare, clip, fit, note, fixing, controls, isEmpty, together, onMove }: SideProps) {
     return (
         <section className={`min-w-0 ${stacked ? '[grid-area:1/1]' : ''}`} style={clip ? { clipPath: clip, zIndex: 1 } : undefined}>
             <h3 className={stacked ? 'sr-only' : `flex items-baseline gap-2 mb-2 font-bold text-foreground ${!bare ? '' : fixing ? 'max-lg:sr-only' : 'max-lg:mb-1 max-lg:text-sm'}`}>
@@ -142,6 +146,7 @@ function Side({ title, versions, selected, playable, onSelect, playerRef, search
                 )}
                 {note}
             </div>
+            {controls}
             {!stacked && !fixing && <VersionList versions={versions} selected={selected} onSelect={onSelect} className={bare ? 'hidden lg:flex' : 'flex'} />}
         </section>
     );
@@ -184,7 +189,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     const rightRef = useRef<ClipPlayerHandle>(null);
     const [leftClip, setLeftClip] = useState(left.initial);
     const [rightClip, setRightClip] = useState(right.initial);
-    const [stacked, setStacked] = useState(false);
+    const [overlaid, setStacked] = useState(false);
     const stageRef = useRef<HTMLDivElement>(null);
     const cutRef = useRef<HTMLInputElement>(null);
     const [playing, setPlaying] = useState(false);
@@ -234,6 +239,8 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         fps,
         read: async (signal, onRead) => (filmA && filmB ? openScene([filmA, filmB], [leftSrc, rightSrc], signal, onRead) : null),
     });
+    /** Pour corriger, il faut voir les deux images entières. */
+    const stacked = overlaid && !fixing;
     const fit = still ? fitStill(still) : undefined;
     /** Pendant une correction, on parcourt toute l'animation, même là où il n'y a pas de dessin. */
     const whole = useRef(false);
@@ -414,7 +421,12 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
                 await new Promise(resolve => setTimeout(resolve, 15));
                 if (current !== attempt.current) return;
             }
-            await a.video.play();
+            try {
+                await a.video.play();
+            } catch {
+                // Lecture refusée sans un nouveau toucher : le bouton la relance.
+                return current === attempt.current ? setPlaying(false) : undefined;
+            }
             paired.current = true;
             let rate = a.video.playbackRate || speed;
             let waiting = false;
@@ -672,6 +684,8 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         const [time, other] = [images.middle(image), drawings.middle(drawing)];
         if (!none) offset.current = other - time;
         setSides(false);
+        // Le bouton touché va devenir « Send it » : la barre d'espace doit revoir le résultat, pas l'envoyer.
+        areaRef.current?.focus({ preventScroll: true });
         toolRef.current?.choose({ time, other, frame: image + 1, drawing: drawing + 1 }, { from: images.start(image), to: images.start(image + 1) }, none ? (none === 'drawings' ? 'dropped' : 'none') : null);
     };
     /** Dès qu'on touche aux dessins, chaque côté bouge seul, jusqu'à « These match ». */
@@ -705,14 +719,24 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     };
     /** Choix déjà revu : le suivant se vérifie depuis le début de son plan. */
     const replayed = useRef<SentFix | undefined>(undefined);
+    /** Passage à revoir ; à sa fin, la lecture s'arrête et revient sur l'image choisie (« back »). */
+    const replay = useRef<{ from: number; to: number; back: number } | null>(null);
     const togglePlay = () => {
         if (playing) return pause();
-        const last = toolRef.current?.state.fixed.fixes.at(-1);
-        if (fixing && !free && last && last !== replayed.current) {
-            replayed.current = last;
-            const start = toolRef.current?.start ?? null;
-            if (start !== null) moveBoth(start + MIDDLE_OF_FIRST_FRAME);
-        }
+        const [tool, a] = [toolRef.current, leftRef.current];
+        const last = tool?.state.fixed.fixes.at(-1);
+        if (fixing && !free && tool && a) {
+            const isNew = last && last !== replayed.current;
+            if (isNew) {
+                const shot = tool.shot;
+                replayed.current = last;
+                replay.current = shot && { from: Math.max(shot.from, last.time - BEFORE), to: shot.to, back: last.time };
+            }
+            const { from = 0, to = 0, back = 0 } = replay.current ?? {};
+            // Revenu sur l'image choisie, on revoit le passage ; parti d'ailleurs, on ne s'y arrête plus.
+            if (replay.current && (isNew || Math.abs(a.time() - back) < FRAME)) moveBoth(from + MIDDLE_OF_FIRST_FRAME);
+            else if (a.time() < from || a.time() >= to) replay.current = null;
+        } else replay.current = null;
         void play();
     };
 
@@ -727,6 +751,22 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         }, 250);
         return () => clearInterval(timer);
     }, [watching, toolRef]);
+
+    // Le plan corrigé est fini : on revient sur les deux images choisies.
+    useEffect(() => {
+        if (!fixing || !playing) return;
+        // Au départ, la vidéo peut encore annoncer l'endroit d'où elle vient.
+        let began = false;
+        const timer = setInterval(() => {
+            const [a, part] = [leftRef.current, replay.current];
+            if (!a || !loopRequest.current || !part) return;
+            began ||= a.time() < part.to - FRAME;
+            if (!began || a.time() < part.to - FRAME) return;
+            toolRef.current?.watched();
+            moveBoth(part.back);
+        }, 30);
+        return () => clearInterval(timer);
+    }, [fixing, playing, moveBoth, toolRef]);
 
     // Le calage a changé, ou la correction est finie : le dessin affiché suit, et on revient dans le passage à comparer.
     const shownPieces = useRef(pieces);
@@ -839,6 +879,13 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         return () => window.removeEventListener('keydown', onKey, { capture: true });
     }, [linked, fixing]);
 
+    // Le résultat est prêt : il se joue tout seul, une fois.
+    const isResult = fixing && !free && (state?.step === 'done' || state?.step === 'around') && state.unsent && !state.seen;
+    const choice = state?.fixed.fixes.at(-1);
+    useEffect(() => {
+        if (isResult && choice && choice !== replayed.current && !loopRequest.current) keys.current.togglePlay();
+    }, [isResult, choice]);
+
     // Le bouton qui ouvre l'outil disparaît avec sa question : au clavier, on continue depuis ce qui les remplace.
     const areaRef = useRef<HTMLDivElement>(null);
     const wasFixing = useRef(fixing);
@@ -870,12 +917,25 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         { label: 'One screen', icon: Layers2, value: true },
     ];
     const timeline = <SharedTimeline player={leftRef} range={passage} onMove={moveBoth} />;
+    const isDrawn = Boolean(rightClip.stage && !leftClip.stage);
+    const noneOf = (label: string, title: string) => (pieces ? { label: isDrawn ? label : 'No match for this', title } : null);
+    /** Les commandes de chaque côté pendant une correction. */
+    const controls = fixing && linked && state ? [
+        <FilmBar key="left" player={leftRef} frames={() => framesOf(0)} images={state.images?.[0]} label={free ? 'animation only' : 'both sides'}
+            onMove={order => { const images = framesOf(0); if (images) moveBoth(images.middle(order)); }} onStep={step}
+            count={<FrameCount player={leftRef} film={filmA ?? undefined} fps={fps?.[0]} />}
+            onNone={() => choose('animation')} none={noneOf('No drawing for this', 'This shot has nothing to go with it on the other side')} />,
+        <FilmBar key="right" second player={rightRef} frames={() => framesOf(1)} images={state.images?.[1]} label={isDrawn ? 'drawings only' : 'other version only'}
+            onMove={moveDrawing} onStep={stepDrawing}
+            count={<FrameCount player={rightRef} film={filmB ?? undefined} fps={fps?.[1]} isEmpty={isEmpty} />}
+            onNone={() => choose('drawings')} none={noneOf('Not in the animation', 'This part is nowhere in the animation')} />,
+    ] : [];
     const sides = { searching, stacked, bare, fixing, together, fit, onMove: cancelStart };
     const settings = (
         <div className={`min-w-0 flex flex-wrap items-center gap-2 lg:justify-center lg:gap-x-5 ${fixing && linked ? 'hidden' : ''}`}>
             <div role="group" aria-label="View" className="flex h-10 p-1 rounded-full bg-surface-muted border border-border">
                 {views.map(({ label, icon: Icon, value }) => (
-                    <button key={label} type="button" aria-pressed={stacked === value} onClick={() => { moveCut(stageRef.current, 50); setStacked(value); }} className={`flex items-center gap-2 px-2.5 min-[24.25rem]:px-3 sm:px-4 rounded-full text-sm font-semibold whitespace-nowrap touch-manipulation transition-colors duration-200 ${stacked === value ? 'bg-white/15 text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+                    <button key={label} type="button" aria-pressed={overlaid === value} onClick={() => { moveCut(stageRef.current, 50); setStacked(value); }} className={`flex items-center gap-2 px-2.5 min-[24.25rem]:px-3 sm:px-4 rounded-full text-sm font-semibold whitespace-nowrap touch-manipulation transition-colors duration-200 ${overlaid === value ? 'bg-white/15 text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
                         <Icon size={16} aria-hidden="true" className="max-[24rem]:hidden" />
                         {label}
                     </button>
@@ -917,11 +977,11 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     return (<>
         <div ref={rootRef} className="flex-1 min-h-0 flex flex-col">
             {bar && createPortal(settings, bar)}
-            <div ref={stageRef} className={(fixing && linked) || compact ? `fit-stage ${stacked ? 'fit-one' : ''} ${fixing ? 'fix-stage lg:[--title:2rem]' : '[--title:1.5rem]'}`
+            <div ref={stageRef} className={(fixing && linked) || compact ? `fit-stage ${stacked ? 'fit-one' : ''} ${fixing ? 'fix-stage [--title:4.875rem] lg:[--title:7rem]' : '[--title:1.5rem]'}`
                 : stacked ? `grid grid-cols-1 w-full max-w-[min(100%,124vh)] mx-auto mt-auto ${searching ? 'mb-auto' : ''}`
                     : `grid grid-cols-1 lg:grid-cols-2 my-auto ${bare ? 'gap-3 w-full max-w-[max(56rem,(100dvh-20.5rem)*32/9)] mx-auto' : 'gap-6'}`}>
-                <Side {...sides} title={left.title} versions={left.versions} selected={leftClip} playable={isPlayable(leftClip)} onSelect={pick(setLeftClip)} playerRef={leftRef} src={leftSrc} film={filmA ?? undefined} fps={fps?.[0]} startTime={openA} clip={stacked && leftOnTop ? LEFT_OF_CUT : undefined} />
-                <Side {...sides} title={right.title} versions={right.versions} selected={rightClip} playable={isPlayable(rightClip)} onSelect={pick(setRightClip)} playerRef={rightRef} src={rightSrc} film={filmB ?? undefined} fps={fps?.[1]} startTime={openB} clip={stacked && !leftOnTop ? RIGHT_OF_CUT : undefined} isEmpty={isEmpty} note={pieces && <NoMatchNote left={leftRef} placeAt={placeAt} silent={stacked} gray={gray} />} />
+                <Side {...sides} controls={controls[0]} title={left.title} versions={left.versions} selected={leftClip} playable={isPlayable(leftClip)} onSelect={pick(setLeftClip)} playerRef={leftRef} src={leftSrc} film={filmA ?? undefined} fps={fps?.[0]} startTime={openA} clip={stacked && leftOnTop ? LEFT_OF_CUT : undefined} />
+                <Side {...sides} controls={controls[1]} title={right.title} versions={right.versions} selected={rightClip} playable={isPlayable(rightClip)} onSelect={pick(setRightClip)} playerRef={rightRef} src={rightSrc} film={filmB ?? undefined} fps={fps?.[1]} startTime={openB} clip={stacked && !leftOnTop ? RIGHT_OF_CUT : undefined} isEmpty={isEmpty} note={pieces && <NoMatchNote left={leftRef} placeAt={placeAt} silent={stacked} gray={gray} />} />
                 {stacked && !searching && (
                     <div className="relative z-[2] self-start [grid-area:1/1] aspect-video">
                         <Reveal box={stageRef} input={cutRef} left={left.title} right={right.title} />
@@ -992,18 +1052,10 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
                         free={free}
                         unused={unused}
                         emptied={emptied}
-                        drawings={Boolean(rightClip.stage && !leftClip.stage)}
+                        drawings={isDrawn}
                         playing={playing}
                         onPlay={togglePlay}
-                        bothBar={timeline}
-                        counts={[<FrameCount key="both" player={leftRef} film={filmA ?? undefined} fps={fps?.[0]} />, <FrameCount key="drawings" player={rightRef} film={filmB ?? undefined} fps={fps?.[1]} isEmpty={isEmpty} />]}
-                        onStepBoth={step}
-                        player={rightRef}
-                        frames={() => framesOf(1)}
-                        onMove={moveDrawing}
-                        onStepDrawings={stepDrawing}
                         onMatch={() => choose()}
-                        onNone={choose}
                         onUndo={undo}
                         onCancel={match.cancel}
                         onSend={match.send}

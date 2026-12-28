@@ -6,7 +6,7 @@ import { readFilm } from '@/lib/align';
 import { createPool } from '@/lib/edges-pool';
 import { lookAt } from '@/lib/exact-poses';
 import type { FrameReader } from '@/lib/frame-reader';
-import { ratioOf } from '@/lib/framing';
+import { ratioOf, type Gray } from '@/lib/framing';
 import { MAX_FIXES, type SentFix } from '@/lib/match-record';
 import { applyFixes, pieceAt, placeFor, replacePart, type Piece } from '@/lib/pieces';
 import { cutsIn, linksOf, wholeFraming } from '@/lib/poses';
@@ -69,6 +69,8 @@ export interface FixState {
     unsent: boolean;
     /** Le visiteur l'a revu en lecture. */
     seen: boolean;
+    /** Toutes les images de chaque vidéo, une fois lues. */
+    images: [Gray[], Gray[]] | null;
 }
 /** Le résultat complet n'est pas encore là. */
 export const isPending = ({ step }: FixState) => step === 'reading' || step === 'working';
@@ -100,6 +102,7 @@ export class SyncFix {
     /** undefined tant que les vidéos ne sont pas lues. */
     #scene: Drawn | null | undefined;
     #reading: Promise<Drawn | null>;
+    #images: [Gray[], Gray[]] | null = null;
     #read = 0;
     #life = new AbortController();
     #work = new AbortController();
@@ -108,12 +111,18 @@ export class SyncFix {
     constructor(read: ReadScene, start: Fixed, before: Fixed | null, private onChange: (state: FixState) => void) {
         this.#earlier = before ? [before] : [];
         this.#sent = this.#base = start;
-        this.state = { fixed: start, step: 'start', more: false, share: 0, canUndo: this.#earlier.length > 0, unsent: false, seen: false };
+        this.state = { fixed: start, step: 'start', more: false, share: 0, canUndo: this.#earlier.length > 0, unsent: false, seen: false, images: null };
         this.#reading = read(this.#life.signal, share => {
             if (share < this.#read + READ_STEP) return;
             this.#read = share;
             if (this.state.step === 'reading') this.#tell('reading', { share });
-        }).catch(() => null).then(scene => (this.#scene = scene));
+        }).catch(() => null).then(scene => {
+            this.#scene = scene;
+            this.#images = scene && [scene.a.images, scene.b.images];
+            // L'écran montre les images dès qu'elles sont lues.
+            if (scene) this.#tell(this.state.step, this.state);
+            return scene;
+        });
     }
 
     /** L'image et son dessin sont justes : le reste du plan est cherché tout de suite ; « none » : l'image n'a pas de dessin. « dropped » : ce sont ses dessins qui ne vont nulle part. « image » : du début à la fin de cette image. */
@@ -161,10 +170,12 @@ export class SyncFix {
         this.#tell('undone', { fixed: before });
     }
 
-    /** Début du plan corrigé en dernier, pour le revoir en entier ; null si on ne connaît pas les plans. */
-    get start(): number | null {
+    /** Du début à la fin du plan corrigé en dernier, pour le revoir en entier ; null si on ne connaît pas les plans. */
+    get shot(): Span | null {
         const last = this.state.fixed.fixes.at(-1);
-        return this.#scene && last ? this.#scene.a.starts[shotOf(this.#scene, last.frame - 1)[0]] ?? null : null;
+        if (!this.#scene || !last) return null;
+        const [{ starts }, [first, end]] = [this.#scene.a, shotOf(this.#scene, last.frame - 1)];
+        return { from: starts[first]!, to: starts[end + 1]! };
     }
 
     close() {
@@ -179,7 +190,7 @@ export class SyncFix {
     }
 
     #tell(step: FixStep, { fixed = this.state.fixed, more = false, share = 0 }: Partial<Pick<FixState, 'fixed' | 'more' | 'share'>> = {}) {
-        this.state = { fixed, step, more, share, canUndo: this.#earlier.length > 0, unsent: fixed !== this.#sent, seen: this.#seen.has(fixed) };
+        this.state = { fixed, step, more, share, canUndo: this.#earlier.length > 0, unsent: fixed !== this.#sent, seen: this.#seen.has(fixed), images: this.#images };
         this.onChange(this.state);
     }
 
