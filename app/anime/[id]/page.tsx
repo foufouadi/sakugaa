@@ -4,9 +4,9 @@ import { BackLink } from '@/components/back-link';
 import { CONTAINER } from '@/components/card-grid';
 import { isPlainList, parseListState, TagClips } from '@/components/tag-clips';
 import { FullTitle } from '@/components/full-title';
+import { Trail } from '@/components/json-ld';
 import { animeHref } from '@/lib/featured-artists';
-import { prettyTag } from '@/lib/pretty-tag';
-import { fullTitle } from '@/lib/pretty-tag';
+import { fullTitle, prettyTag } from '@/lib/pretty-tag';
 import { getClips, resolveAnime } from '@/lib/sakuga';
 
 export const dynamic = 'force-dynamic';
@@ -41,6 +41,7 @@ export default async function AnimeSeriesPage({ params, searchParams }: PageProp
 
     return (
         <main className="min-h-screen bg-background text-foreground">
+            <Trail steps={[['Anime', '/anime'], [prettyTag(tag)]]} />
             <div className={`${CONTAINER} pt-32 pb-20`}>
                 <BackLink href="/anime">All anime</BackLink>
                 <div className="mt-8">

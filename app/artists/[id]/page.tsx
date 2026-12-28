@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { BackLink } from '@/components/back-link';
 import { CONTAINER } from '@/components/card-grid';
+import { Trail } from '@/components/json-ld';
 import { isPlainList, parseListState, TagClips } from '@/components/tag-clips';
 import { artistHref, FEATURED_ARTISTS } from '@/lib/featured-artists';
 import { getClips, prettyTag, resolveArtist } from '@/lib/sakuga';
@@ -46,6 +47,7 @@ export default async function ArtistPage({ params, searchParams }: PageProps) {
 
     return (
         <main className="min-h-screen bg-background text-foreground">
+            <Trail steps={[['Animators', '/artists'], [name]]} />
             <div className={`${CONTAINER} pt-32 pb-20`}>
                 <BackLink href="/artists">All animators</BackLink>
                 <div className="mt-8">

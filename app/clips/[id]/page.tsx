@@ -12,6 +12,7 @@ import { ClipTags } from '@/components/clip-tags';
 import { ClipVersions, CompareButton, CompareInvite } from '@/components/clip-versions';
 import { Comments } from '@/components/comments';
 import { FavoriteButton } from '@/components/favorite-button';
+import { JsonLd, Trail } from '@/components/json-ld';
 import { ShareButton } from '@/components/share-button';
 import { DownloadButton } from '@/components/download-button';
 import { PrepareFrames } from '@/components/prepare-frames';
@@ -119,15 +120,9 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
     // Celle du lecteur est demandée tout de suite par le navigateur.
     const laterFrames = [...new Set([...clip.versions.map(v => v.frame), ...related.map(c => c.frame)])].filter(frame => frame && frame !== clip.frame);
 
-    const jsonLd = clip.isVideo && {
-        '@context': 'https://schema.org',
-        '@type': 'VideoObject',
-        name: clipLabel(clip),
-        description: describe(clip),
-        thumbnailUrl: new URL(clip.frame || clip.poster, 'https://sakugaa.com').href,
-        uploadDate: new Date(clip.createdAt * 1000).toISOString(),
-        contentUrl: new URL(clip.videoSrc, 'https://sakugaa.com').href,
-    };
+    /** Rangé dans son anime, sinon chez son animateur. */
+    const shelf: [string, string][] = mainSeries ? [['Anime', '/anime'], [prettyTag(mainSeries.name), animeHref(mainSeries.name)]]
+        : artists[0] ? [['Animators', '/artists'], [prettyTag(artists[0].name), artistHref(artists[0].name)]] : [];
 
     // Seulement ce qu'il faut pour réafficher la carte.
     const card: ClipCardData = {
@@ -138,9 +133,19 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
     return (
         <main className="min-h-screen bg-background text-foreground">
             <PrepareFrames frames={laterFrames} />
-            {jsonLd && (
-                <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+            {clip.isVideo && (
+                <JsonLd
+                    data={{
+                        '@type': 'VideoObject',
+                        name: clipLabel(clip),
+                        description: describe(clip),
+                        thumbnailUrl: new URL(clip.frame || clip.poster, 'https://sakugaa.com').href,
+                        uploadDate: new Date(clip.createdAt * 1000).toISOString(),
+                        contentUrl: new URL(clip.videoSrc, 'https://sakugaa.com').href,
+                    }}
+                />
             )}
+            {shelf.length > 0 && <Trail steps={[...shelf, [clipLabel(clip)]]} />}
 
             <div className={`${CONTAINER} pt-28 pb-16`}>
                 <BackLink href={posted ? '/posts' : '/animations'}>Back to collection</BackLink>
