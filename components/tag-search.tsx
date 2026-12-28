@@ -8,8 +8,9 @@ import { TrackEmpty } from "@/components/page-views";
 import { familyOf, partHref } from "@/lib/anime-parts";
 import { nameKey } from "@/lib/name-key";
 import { askedSeason, isSeasonTag } from "@/lib/season";
+import { toTag } from "@/lib/pretty-tag";
 import { trackSearch } from "@/lib/track";
-import { KIND_LABEL, label, loadTagIndex, searchQuery, suggestAll, toTag, understand, type Suggestion } from "@/lib/tag-index";
+import { KIND_LABEL, label, loadTagIndex, searchQuery, suggestAll, understand, type Suggestion } from "@/lib/tag-index";
 
 interface TagSearchProps {
     /** Étiquettes choisies ; « -cgi » exclut une étiquette. */

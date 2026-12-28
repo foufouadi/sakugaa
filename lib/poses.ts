@@ -3,16 +3,15 @@
  * trois images d'un côté et une seule de l'autre, et la caméra des dessins ne bouge pas toujours
  * comme celle de l'animation : on cherche ensemble la bonne image et le glissement du cadrage.
  */
+import { ANGLES, CELL, contoursFor } from '@/lib/contours';
+import { products } from '@/lib/dot';
 import { frameImage, type Framing, type Gray } from '@/lib/framing';
 
 /** Assez fin pour distinguer deux poses voisines. */
 export const FINE = { width: 192, height: 108 };
-const CELL = 4;
 const COLS = FINE.width / CELL;
 const ROWS = FINE.height / CELL;
-const ANGLES = 4;
-const CELLS = COLS * ROWS;
-const LENGTH = CELLS * ANGLES;
+const LENGTH = COLS * ROWS * ANGLES;
 
 /** Images essayées de chaque côté de celle que la première recherche a trouvée. */
 export const REACH = 8;
@@ -24,71 +23,15 @@ const WIDE = 2 * SLIDE_X + 1;
 const TALL = 2 * SLIDE_Y + 1;
 const SLIDES = WIDE * TALL;
 
-const SIZE = FINE.width * FINE.height;
-const strength = new Float32Array(SIZE);
-const angle = new Float32Array(SIZE);
-const around = new Float32Array(SIZE);
-const channel = new Float32Array(SIZE);
-const soft = new Float32Array(SIZE);
-const halfway = new Float32Array(SIZE);
-
-/** Moyenne glissante sur les lignes, puis sur les colonnes ; les bords sont prolongés. */
-function blur(source: Float32Array, output: Float32Array, radius: number) {
-    const { width, height } = FINE;
-    const pass = (from: Float32Array, to: Float32Array, lines: number, count: number, line: number, next: number) => {
-        for (let l = 0; l < lines; l++) {
-            const start = l * line;
-            let sum = 0;
-            for (let i = -radius; i <= radius; i++) sum += from[start + Math.min(count - 1, Math.max(0, i)) * next]!;
-            for (let i = 0; i < count; i++) {
-                to[start + i * next] = sum / (2 * radius + 1);
-                sum += from[start + Math.min(count - 1, i + radius + 1) * next]! - from[start + Math.max(0, i - radius) * next]!;
-            }
-        }
-    };
-    pass(source, halfway, height, width, width, 1);
-    pass(halfway, output, width, height, 1, width);
-}
-
 /** Le décor des dessins est souvent à peine tracé : le renforcer autant que les personnages tromperait la recherche. */
 const FINISHED = 0.03;
 const DRAWN = 0.2;
 
-/** Contours par case et par direction : les quatre directions d'une case se suivent. */
-function describe(image: Float32Array, floor: number): Float32Array {
-    const { width, height } = FINE;
-    for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-            const i = y * width + x;
-            const dx = x > 0 && x < width - 1 ? image[i + 1]! - image[i - 1]! : 0;
-            const dy = y > 0 && y < height - 1 ? image[i + width]! - image[i - width]! : 0;
-            strength[i] = Math.sqrt(dx * dx + dy * dy);
-            let turn = Math.atan2(dy, dx) + Math.PI;
-            while (turn >= Math.PI) turn -= Math.PI;
-            angle[i] = (turn / Math.PI) * ANGLES;
-        }
-    }
-    blur(strength, around, 12);
-    const result = new Float32Array(LENGTH);
-    for (let direction = 0; direction < ANGLES; direction++) {
-        for (let i = 0; i < SIZE; i++) {
-            const gap = Math.abs(angle[i]! - direction);
-            const near = 1 - Math.min(gap, ANGLES - gap);
-            channel[i] = near > 0 ? (strength[i]! / (around[i]! + floor)) * near : 0;
-        }
-        blur(channel, soft, 4);
-        for (let row = 0; row < ROWS; row++) {
-            for (let col = 0; col < COLS; col++) {
-                result[(row * COLS + col) * ANGLES + direction] = Math.sqrt(Math.max(0, soft[(row * CELL + 2) * width + col * CELL + 2]!));
-            }
-        }
-    }
-    return result;
-}
+const contours = contoursFor({ ...FINE, first: CELL / 2, reach: 4, around: 12 });
 
 export interface DescribeJob { kind: 'describe'; images: Gray[]; framing: Framing; ratio: number; drawn: boolean }
 export const describePoses = ({ images, framing, ratio, drawn }: DescribeJob): Float32Array[] =>
-    images.map(image => describe(frameImage(image, framing, ratio, FINE), drawn ? DRAWN : FINISHED));
+    images.map(image => contours(frameImage(image, framing, ratio, FINE), drawn ? DRAWN : FINISHED));
 
 /** Sommes et sommes des carrés depuis le coin, pour connaître celles de n'importe quel rectangle. */
 interface Sums { plain: Float64Array; square: Float64Array }
@@ -111,26 +54,22 @@ const within = (sums: Float64Array, x: number, y: number, width: number, height:
     return sums[bottom + width]! - sums[bottom]! - sums[top + width]! + sums[top]!;
 };
 
-/** Ressemblance de -1 à 1 sur la zone commune, quand « b » a glissé de (dx, dy) cases. */
-function alike(a: Float32Array, sumsA: Sums, b: Float32Array, sumsB: Sums, dx: number, dy: number): number {
-    const [width, height] = [COLS - Math.abs(dx), ROWS - Math.abs(dy)];
-    const [ax, ay, bx, by] = [Math.max(0, -dx), Math.max(0, -dy), Math.max(0, dx), Math.max(0, dy)];
-    let [s0, s1, s2, s3] = [0, 0, 0, 0];
-    for (let row = 0; row < height; row++) {
-        let i = ((row + ay) * COLS + ax) * ANGLES;
-        let j = ((row + by) * COLS + bx) * ANGLES;
-        for (const end = i + width * ANGLES; i < end; i += 4, j += 4) {
-            s0 += a[i]! * b[j]!;
-            s1 += a[i + 1]! * b[j + 1]!;
-            s2 += a[i + 2]! * b[j + 2]!;
-            s3 += a[i + 3]! * b[j + 3]!;
-        }
-    }
-    const count = width * height * ANGLES;
-    const [sumA, sumB] = [within(sumsA.plain, ax, ay, width, height), within(sumsB.plain, bx, by, width, height)];
-    const spreadA = within(sumsA.square, ax, ay, width, height) - sumA * sumA / count;
-    const spreadB = within(sumsB.square, bx, by, width, height) - sumB * sumB / count;
-    return (s0 + s1 + s2 + s3 - sumA * sumB / count) / (Math.sqrt(Math.max(0, spreadA * spreadB)) + 1e-3);
+/** Zone commune quand « b » a glissé de quelques cases : son coin dans chaque image, et sa taille. */
+interface Zone { ax: number; ay: number; bx: number; by: number; width: number; height: number }
+const zoneOf = (dx: number, dy: number): Zone => ({ ax: Math.max(0, -dx), ay: Math.max(0, -dy), bx: Math.max(0, dx), by: Math.max(0, dy), width: COLS - Math.abs(dx), height: ROWS - Math.abs(dy) });
+const ZONES = Array.from({ length: SLIDES }, (_, s) => zoneOf(s % WIDE - SLIDE_X, Math.floor(s / WIDE) - SLIDE_Y));
+
+/** Ressemblance de -1 à 1 de deux zones de même taille, d'après la somme de leurs produits, leurs sommes et celles de leurs carrés. */
+function cosine(product: number, count: number, sumA: number, squareA: number, sumB: number, squareB: number): number {
+    return (product - sumA * sumB / count) / (Math.sqrt(Math.max(0, (squareA - sumA * sumA / count) * (squareB - sumB * sumB / count))) + 1e-3);
+}
+
+/** Ressemblance de deux images rangées à ces places (voir lib/dot.ts), sur leur zone commune. */
+function alike(a: number, sumsA: Sums, b: number, sumsB: Sums, { ax, ay, bx, by, width, height }: Zone): number {
+    const product = products().dot(a + (ay * COLS + ax) * ANGLES, b + (by * COLS + bx) * ANGLES, width * ANGLES, height, (COLS - width) * ANGLES);
+    return cosine(product, width * height * ANGLES,
+        within(sumsA.plain, ax, ay, width, height), within(sumsA.square, ax, ay, width, height),
+        within(sumsB.plain, bx, by, width, height), within(sumsB.square, bx, by, width, height));
 }
 
 export interface ScoreJob {
@@ -148,19 +87,31 @@ export interface ScoreJob {
 export function scorePoses({ a, b, middle, slides }: ScoreJob): Float32Array {
     const scores = new Float32Array(middle.length * SPAN * SLIDES).fill(NaN);
     const [sumsA, sumsB] = [a.map(list => list.map(sumsOf)), b.map(list => list.map(sumsOf))];
+    const places = products().load([...a, ...b].flat());
+    const [n, m] = [a[0].length, b[0].length];
     middle.forEach((center, i) => {
         const known = slides?.[i];
         for (let d = 0; d < SPAN; d += known === undefined ? 2 : 1) {
             const j = center + d - REACH;
-            if (j < 0 || j >= b[0].length) continue;
+            if (j < 0 || j >= m) continue;
             for (let s = 0; s < SLIDES; s++) {
-                const [dx, dy] = [s % WIDE, Math.floor(s / WIDE)];
-                if (known !== undefined && (Math.abs(dx - known % WIDE) > 1 || Math.abs(dy - Math.floor(known / WIDE)) > 1)) continue;
-                scores[(i * SPAN + d) * SLIDES + s] = [0, 1].reduce((sum, k) => sum + alike(a[k]![i]!, sumsA[k]![i]!, b[k]![j]!, sumsB[k]![j]!, dx - SLIDE_X, dy - SLIDE_Y), 0);
+                if (known !== undefined && (Math.abs(s % WIDE - known % WIDE) > 1 || Math.abs(Math.floor(s / WIDE) - Math.floor(known / WIDE)) > 1)) continue;
+                let score = 0;
+                for (let k = 0; k < 2; k++) score += alike(places[k * n + i]!, sumsA[k]![i]!, places[2 * n + k * m + j]!, sumsB[k]![j]!, ZONES[s]!);
+                scores[(i * SPAN + d) * SLIDES + s] = score;
             }
         }
     });
     return scores;
+}
+
+/** Note d'une image avec le dessin à « step » images de celui du milieu ; null s'il n'a pas été noté. */
+export function noteIn(scores: Float32Array, index: number, step: number): number | null {
+    if (Math.abs(step) > REACH) return null;
+    const start = (index * SPAN + step + REACH) * SLIDES;
+    let best = -Infinity;
+    for (let at = start; at < start + SLIDES; at++) if (scores[at]! > best) best = scores[at]!;
+    return best === -Infinity ? null : best;
 }
 
 /** Meilleure note d'un même cadrage pour chaque groupe de « size » images notées. */
@@ -182,13 +133,44 @@ export function bestOf(scores: Float32Array, size: number): number[] {
 
 const CUT = 0.35;
 const still = SLIDE_Y * WIDE + SLIDE_X;
-export const resemblance = (a: Float32Array, b: Float32Array) => alike(a, sumsOf(a), b, sumsOf(b), 0, 0);
-
-/** Premières images de chaque plan. */
-export function cutsOf(features: Float32Array[]): number[] {
-    const same = features.map((feature, index) => (index ? resemblance(features[index - 1]!, feature) : 1));
-    return same.flatMap((value, index) => (value < CUT && value === Math.min(...same.slice(Math.max(0, index - 3), index + 4)) ? [index] : []));
+/** Une image se compare à plusieurs voisines : ses deux sommes ne sont faites qu'une fois. */
+const knownTotals = new WeakMap<Float32Array, [number, number]>();
+function totalsOf(feature: Float32Array): [number, number] {
+    const known = knownTotals.get(feature);
+    if (known) return known;
+    let [plain, square] = [0, 0];
+    // Ligne par ligne, comme dans « sumsOf » : l'arrondi est le même.
+    for (let start = 0; start < LENGTH; start += COLS * ANGLES) {
+        let [line, lineSquare] = [0, 0];
+        for (let k = start; k < start + COLS * ANGLES; k++) { line += feature[k]!; lineSquare += feature[k]! ** 2; }
+        plain += line;
+        square += lineSquare;
+    }
+    knownTotals.set(feature, [plain, square]);
+    return [plain, square];
 }
+export function resemblance(a: Float32Array, b: Float32Array): number {
+    const [placeA, placeB] = products().load([a, b]) as [number, number];
+    return cosine(products().dot(placeA, placeB, COLS * ANGLES, ROWS, 0), LENGTH, ...totalsOf(a), ...totalsOf(b));
+}
+
+/** Ressemblance de chaque image avec celle d'avant. */
+export const linksOf = (features: Float32Array[]): number[] => features.map((feature, index) => (index ? resemblance(features[index - 1]!, feature) : 1));
+
+/** Premières images de chaque plan. « shy » : trouve aussi un changement moins net, quand rien n'y ressemble à côté (des dessins ont souvent un même cadre). « below » : ressemblance au-dessous de laquelle il compte. */
+export const cutsOf = (features: Float32Array[], shy = false): number[] => cutsIn(linksOf(features), shy);
+export function cutsIn(same: number[], shy = false, below = SHY_CUT): number[] {
+    const alone = (value: number, index: number) => shy && value < below && value < Math.min(...same.slice(Math.max(0, index - 12), index), ...same.slice(index + 1, index + 13)) - APART;
+    return same.flatMap((value, index) => ((value < CUT && value === Math.min(...same.slice(Math.max(0, index - 3), index + 4))) || alone(value, index) ? [index] : []));
+}
+
+const FLASH = 3;
+const SAME_SHOT = 0.7;
+/** Vrai si le plan reprend juste après : une à trois images de flash ne sont pas un changement de plan. */
+export const isFlash = (features: Float32Array[], cut: number): boolean => cut > 0
+    && features.slice(cut + 1, cut + 1 + FLASH).some(feature => resemblance(features[cut - 1]!, feature) >= SAME_SHOT);
+const SHY_CUT = 0.7;
+const APART = 0.1;
 
 /** Ce qui bouge : l'image moins la moyenne de ses voisines du même plan. */
 export function motionOf(features: Float32Array[], cuts: number[]): Float32Array[] {
@@ -273,13 +255,16 @@ interface Pace {
 const changeOf = (before: Float32Array | undefined, after: Float32Array) => (before ? Math.min(1, Math.max(0, 1 - resemblance(before, after) - STILL_NOISE) / NEW_POSE) : 1);
 const STILL_NOISE = 0.01;
 const NEW_POSE = 0.3;
-export const changesOf = (features: Float32Array[], skip: number): number[] => features.map((feature, index) => (skip ? changeOf(features[index - skip], feature) : 0));
+const changesOf = (features: Float32Array[], skip: number): number[] => features.map((feature, index) => (skip ? changeOf(features[index - skip], feature) : 0));
 export const paceOf = (a: Float32Array[], b: Float32Array[]): Pick<Pace, 'a' | 'b'> => ({ a: changesOf(a, 1), b: Array.from({ length: MAX_SKIP + 1 }, (_, skip) => changesOf(b, skip)) });
 
 export interface Pose { /** Image de « b ». */ index: number; score: number }
 
+/** Dessins permis pour une image, bornes comprises, quand le visiteur a montré le bon. */
+export type Fixed = ([number, number] | undefined)[];
+
 /** Meilleure suite : les dessins avancent toujours, mais chacun dure le temps qu'il veut. */
-export function followPoses(scores: Float32Array, middle: number[], fresh: boolean[], min: number, max: number, pace: Pace): Pose[] {
+export function followPoses(scores: Float32Array, middle: number[], fresh: boolean[], min: number, max: number, pace: Pace, fixed: Fixed = []): Pose[] {
     const count = middle.length;
     const near = neighbours(1);
     const back: Int32Array[] = [];
@@ -288,6 +273,7 @@ export function followPoses(scores: Float32Array, middle: number[], fresh: boole
         const next = new Float64Array(SPAN * SLIDES).fill(-Infinity);
         const from = new Int32Array(SPAN * SLIDES).fill(-1);
         const moved = i ? middle[i]! - middle[i - 1]! : 0;
+        const only = fixed[i];
         /** Meilleur état d'avant pour chaque image de « b », quel que soit son cadrage. */
         const free = fresh[i] && i ? Array.from({ length: SPAN }, (_, d) => {
             let top = d * SLIDES;
@@ -296,7 +282,7 @@ export function followPoses(scores: Float32Array, middle: number[], fresh: boole
         }) : null;
         for (let d = 0; d < SPAN; d++) {
             const j = middle[i]! + d - REACH;
-            if (j < min || j > max) continue;
+            if (j < (only?.[0] ?? min) || j > (only?.[1] ?? max)) continue;
             for (let s = 0; s < SLIDES; s++) {
                 const state = d * SLIDES + s;
                 const score = scores[i * SPAN * SLIDES + state]!;

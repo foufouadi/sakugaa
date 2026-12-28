@@ -1,11 +1,14 @@
 /**
- * Comptes, favoris et commentaires. Servi directement par le Worker, sans démarrer
- * Next, pour tenir dans les 10 ms de calcul de l'offre gratuite.
+ * Comptes, favoris, commentaires et clips proposés (posts.ts). Servi directement par le Worker, sans démarrer
+ * Next : plus rapide.
  * Règle : hors modération, chaque requête SQL qui modifie quelque chose porte
  * l'identifiant du compte connecté, jamais un identifiant envoyé par le navigateur.
  */
 import { FAVORITES_BATCH, MAX_FAVORITES, mentions, parseComment, parseName, REPORT_REASONS } from '../lib/account-rules';
 import { PAIR } from '../lib/match-record';
+import { postingOf } from '../lib/posting';
+import { isPostId } from '../lib/posts';
+import { isRemoved } from '../lib/removed';
 import { rateLimitKey } from '../lib/rate-limit';
 import { collectStats, tidyEmpty, type AnalyticsEnv } from './analytics';
 import { dailyReport } from './daily';
@@ -15,12 +18,14 @@ import { finishLogin, startLogin } from './google';
 import { fail, json, readJson as readBody } from './http';
 import { acceptFix, keepMatch, listMatches, parseClips, redoMatch, refuseMatch } from './matches';
 import { PERIODS } from './period';
+import { isPublished, moderatePosts, postsResponse, removePostsOf, servePostFile, unseenAnswers } from './posts';
+import { listRemoved, removeClip, restoreClip } from './removed';
 import { clearedCookies, currentUser, now, type SessionUser } from './session';
 
-const ROUTES = /^\/api\/(auth|me|avatar|favorites|comments|notifications|admin)(\/|$)/;
+const ROUTES = /^\/api\/(auth|me|avatar|favorites|comments|notifications|posts|admin)(\/|$)/;
 const MAX_BODY = 1_000_000;
 const PAGE = 20;
-/** Réponses envoyées au plus pour une page de discussions. */
+/** Réponses envoyées au plus pour une page de discussions : les dernières écrites. */
 const MAX_REPLIES = 300;
 const COMMENTS_PER_DAY = 50;
 /** Supprimer un compte : la connexion doit dater de moins de dix minutes. */
@@ -66,14 +71,14 @@ function parseClip(value: unknown) {
     };
 }
 
-async function listFavorites(env: ReadyEnv, userId: string): Promise<unknown[]> {
-    const { results } = await env.DB.prepare('SELECT clip FROM favorites WHERE user_id = ? ORDER BY added_at DESC LIMIT ?')
-        .bind(userId, MAX_FAVORITES).all<{ clip: string }>();
-    return results.map(row => JSON.parse(row.clip) as unknown);
+async function listFavorites(env: ReadyEnv, userId: string, ctx: Context): Promise<unknown[]> {
+    const { results } = await env.DB.prepare('SELECT clip_id AS id, clip FROM favorites WHERE user_id = ? ORDER BY added_at DESC LIMIT ?')
+        .bind(userId, MAX_FAVORITES).all<{ id: number; clip: string }>();
+    return results.filter(row => !isRemoved(ctx, row.id)).map(row => JSON.parse(row.clip) as unknown);
 }
 
-async function favorites(request: Request, id: string | undefined, env: ReadyEnv, user: SessionUser): Promise<Response> {
-    if (request.method === 'GET') return json({ clips: await listFavorites(env, user.id) });
+async function favorites(request: Request, id: string | undefined, env: ReadyEnv, user: SessionUser, ctx: Context): Promise<Response> {
+    if (request.method === 'GET') return json({ clips: await listFavorites(env, user.id, ctx) });
     if (request.method === 'DELETE') {
         // Sans numéro dans l'adresse : plusieurs clips d'un coup.
         const wanted = id === undefined ? (await readJson(request))?.ids : [id];
@@ -100,7 +105,7 @@ async function favorites(request: Request, id: string | undefined, env: ReadyEnv
         ON CONFLICT (user_id, clip_id) DO NOTHING`).bind(user.id, rows, MAX_FAVORITES).run();
     // Toute la liste est lourde : seulement si le navigateur en a besoin.
     if (body.quiet === true) return json({ ok: true });
-    return json({ clips: await listFavorites(env, user.id) });
+    return json({ clips: await listFavorites(env, user.id, ctx) });
 }
 
 async function listComments(url: URL, env: ReadyEnv, user: SessionUser | null): Promise<Response> {
@@ -117,8 +122,8 @@ async function listComments(url: URL, env: ReadyEnv, user: SessionUser | null): 
     const threads = results.slice(0, PAGE);
     const replies = threads.length
         ? (await env.DB.prepare(`${select}
-            WHERE c.root_id IN (SELECT value FROM json_each(?2)) AND u.banned = 0 ORDER BY c.id LIMIT ?3`)
-            .bind(viewer, JSON.stringify(threads.map(thread => thread.id)), MAX_REPLIES).all<Row>()).results
+            WHERE c.root_id IN (SELECT value FROM json_each(?2)) AND u.banned = 0 ORDER BY c.id DESC LIMIT ?3`)
+            .bind(viewer, JSON.stringify(threads.map(thread => thread.id)), MAX_REPLIES).all<Row>()).results.reverse()
         : [];
     const clean = ({ root: _, ...row }: Row) => ({ ...row, mine: row.mine === 1 });
     return json({
@@ -149,6 +154,7 @@ async function writeComment(request: Request, env: ReadyEnv, user: SessionUser, 
     const text = parseComment(body?.body);
     if (!clip || !text) return fail(400, 'invalid');
     if (!await allowed(env.COMMENT_LIMIT, user.id)) return fail(429, 'slow');
+    if (isPostId(clip) && !await isPublished(env.DB, clip)) return fail(404, 'missing');
 
     const replied = body?.replyTo === undefined ? null : await env.DB.prepare(
         'SELECT c.user_id AS author, COALESCE(c.root_id, c.id) AS root FROM comments c JOIN users u ON u.id = c.user_id WHERE c.id = ? AND c.clip_id = ? AND u.banned = 0'
@@ -262,6 +268,20 @@ async function moderate(request: Request, [kind, id = '', action]: string[], env
         else return fail(400, 'invalid');
         return json({ ok: true });
     }
+    if (kind === 'posts') return moderatePosts(request, id, action, env);
+    if (kind === 'removed') {
+        if (request.method === 'GET') return json({ clips: await listRemoved(env.DB) });
+        const clip = parseId(id);
+        if (!clip) return fail(400, 'invalid');
+        if (request.method === 'DELETE') await restoreClip(env.DB, clip);
+        else {
+            const body = await readJson(request);
+            const file = /\/([a-f0-9]{32})\.\w+$/i.exec(String(body?.file))?.[1]?.toLowerCase();
+            if (request.method !== 'PUT' || !file) return fail(400, 'invalid');
+            await removeClip(env.DB, env.FRAMES, { id: clip, file, title: String(body?.title).slice(0, 200) });
+        }
+        return json({ ok: true });
+    }
     if (request.method === 'GET' && kind === 'comments') {
         const before = parseId(new URL(request.url).searchParams.get('before')) ?? 1e12;
         const { results } = await env.DB.prepare(`
@@ -310,13 +330,16 @@ async function rename(request: Request, env: ReadyEnv, user: SessionUser): Promi
     return json({ name });
 }
 
-async function me(request: Request, action: string | undefined, env: ReadyEnv, user: SessionUser | null): Promise<Response> {
+async function me(request: Request, action: string | undefined, env: ReadyEnv, user: SessionUser | null, ctx: Context): Promise<Response> {
     if (request.method === 'GET') {
         if (!user) return json({ user: null }, 200, clearedCookies());
-        const row = await env.DB.prepare(`
-            SELECT COUNT(*) AS unread FROM notifications n JOIN comments c ON c.id = n.comment_id JOIN users u ON u.id = c.user_id
-            WHERE n.user_id = ? AND n.seen = 0 AND u.banned = 0`).bind(user.id).first<{ unread: number }>();
-        return json({ user: { id: user.id, name: user.name, avatar: user.avatar, admin: user.admin, unread: row?.unread ?? 0 } });
+        const [row, answers] = await Promise.all([
+            env.DB.prepare(`
+                SELECT COUNT(*) AS unread FROM notifications n JOIN comments c ON c.id = n.comment_id JOIN users u ON u.id = c.user_id
+                WHERE n.user_id = ? AND n.seen = 0 AND u.banned = 0`).bind(user.id).first<{ unread: number }>(),
+            unseenAnswers(env.DB, user.id),
+        ]);
+        return json({ user: { id: user.id, name: user.name, avatar: user.avatar, admin: user.admin, unread: (row?.unread ?? 0) + answers, posting: user.admin || postingOf(ctx).open } });
     }
     if (!user) return fail(401, 'signin');
     if (request.method === 'PUT' && action === 'name') return rename(request, env, user);
@@ -331,6 +354,7 @@ async function me(request: Request, action: string | undefined, env: ReadyEnv, u
     }
     if (request.method === 'DELETE' && !action) {
         if (now() - user.since > RECENT) return fail(403, 'recent');
+        await removePostsOf(env, user.id);
         // Sessions, photo, favoris, commentaires et signalements partent avec le compte.
         await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id).run();
         return json({ ok: true }, 200, clearedCookies());
@@ -350,6 +374,8 @@ async function signOut(everywhere: boolean, env: ReadyEnv, user: SessionUser | n
 async function route(request: Request, url: URL, env: ReadyEnv, ctx: Context): Promise<Response> {
     const [area, ...parts] = url.pathname.slice('/api/'.length).split('/').filter(Boolean);
     const reading = request.method === 'GET';
+    // Pour un aperçu de lien, certains sites demandent d'abord l'en-tête seul.
+    if (area === 'posts' && parts[0]?.includes('.') && (reading || request.method === 'HEAD')) return servePostFile(request, parts[0], env);
     // Une autre page web ne peut rien faire au nom d'un visiteur connecté.
     if (!reading && request.headers.get('origin') !== siteOrigin(env)) return fail(403, 'origin');
 
@@ -366,11 +392,12 @@ async function route(request: Request, url: URL, env: ReadyEnv, ctx: Context): P
     if (!reading && user && !await allowed(env.ACCOUNT_LIMIT, user.id)) return fail(429, 'slow');
 
     if (area === 'auth') return parts[0] === 'signout' && request.method === 'POST' ? signOut(parts[1] === 'everywhere', env, user) : fail(404, 'missing');
-    if (area === 'me') return me(request, parts[0], env, user);
+    if (area === 'me') return me(request, parts[0], env, user, ctx);
     if (area === 'comments') return comments(request, url, parts, env, user, ctx);
     if (!user) return area === 'admin' ? fail(404, 'missing') : fail(401, 'signin');
-    if (area === 'favorites') return favorites(request, parts[0], env, user);
+    if (area === 'favorites') return favorites(request, parts[0], env, user, ctx);
     if (area === 'notifications') return notifications(request, parts[0], env, user);
+    if (area === 'posts') return postsResponse(request, parts, env, user, postingOf(ctx).open, ctx);
     return moderate(request, parts, env, user);
 }
 

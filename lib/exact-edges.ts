@@ -2,8 +2,7 @@
  * Début et fin de chaque passage, à l'image près : on cherche tout près le changement de plan
  * commun aux deux vidéos. Les numéros d'image commencent à zéro.
  */
-
-export const FRAME = 1001 / 24000;
+import { FRAME } from '@/lib/frame-rate';
 
 /** Images « first » à « last » de « a » ; « shift » les mène à celles de « b ». */
 export interface Passage {

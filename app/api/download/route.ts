@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { rateLimitKey } from '@/lib/rate-limit';
+import { SOURCE_HEADERS } from '@/lib/source-headers';
 
 // Seuls les fichiers de Sakugabooru sont autorisés : sans ce contrôle, n'importe
 // qui pouvait faire passer n'importe quel site par sakugaa.com.
@@ -9,7 +10,8 @@ const MAX_DOWNLOAD_BYTES = 150 * 1024 * 1024;
 const CONNECT_TIMEOUT_MS = 15_000;
 const LIMIT_PER_MIN = 10;
 const WINDOW_MS = 60_000;
-const RETRY_AFTER_S = 15;
+/** La limite porte sur une minute : revenir plus tôt serait encore refusé. */
+const RETRY_AFTER_S = WINDOW_MS / 1000;
 /** Un morceau de fichier (« part=début-fin », fin comprise), pour en télécharger plusieurs à la fois. */
 const PART = /^(\d{1,10})-(\d{1,10})$/;
 const MAX_PART_BYTES = 8 * 1024 * 1024;
@@ -41,6 +43,8 @@ function checkLocalLimit(key: string, max: number): boolean {
 }
 
 export async function GET(request: Request) {
+    // Réservé aux pages du site.
+    if (request.headers.get('sec-fetch-site') === 'cross-site') return NextResponse.json({ error: 'Not allowed' }, { status: 403 });
     const { searchParams } = new URL(request.url);
     const match = (searchParams.get('url') || '').match(ALLOWED);
     if (!match || !match[1]) return NextResponse.json({ error: 'Invalid URL' }, { status: 400 });
@@ -72,7 +76,7 @@ export async function GET(request: Request) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), CONNECT_TIMEOUT_MS);
         const response = await fetch(match[0], {
-            headers: { 'User-Agent': 'Sakugaa/1.0 (https://sakugaa.com)', ...(bounds && { Range: `bytes=${from}-${to}` }) },
+            headers: { ...SOURCE_HEADERS, ...(bounds && { Range: `bytes=${from}-${to}` }) },
             signal: controller.signal,
         }).finally(() => clearTimeout(timer));
 

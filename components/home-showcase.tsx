@@ -12,7 +12,7 @@ import { CompareBadge, MediaCard, ScoreBadge } from "@/components/media-card";
 import { ReadyFrames } from "@/components/ready-frames";
 import { animeHref } from "@/lib/featured-artists";
 import type { ClipCardData } from "@/app/type/sakugabooru";
-import type { TrendingSeries } from "@/lib/sakuga";
+import { isGone, type TrendingSeries } from "@/lib/sakuga";
 
 interface HomeShowcaseProps {
     clips: ClipCardData[];
@@ -75,6 +75,8 @@ export const COMPARISON = {
     left: { label: 'Finished animation', src: `${DATA}/2ec70cc6dd531a73126b65038ddd19e7.mp4`, poster: '/api/frame/2ec70cc6dd531a73126b65038ddd19e7.mp4?t=2.774' },
     right: { label: 'Drawings', src: `${DATA}/b95f266b0d1f863e43f967653b51ff0c.mp4`, poster: '/api/frame/b95f266b0d1f863e43f967653b51ff0c.mp4?t=0.021' },
 };
+/** Faux si l'un des deux clips a été retiré du site. */
+export const hasComparison = () => !isGone(COMPARISON.left.src) && !isGone(COMPARISON.right.src);
 
 function CompareShowcase() {
     return (
@@ -135,7 +137,7 @@ export function HomeShowcase({ clips, period, series }: HomeShowcaseProps) {
                 </section>
             )}
 
-            <CompareShowcase />
+            {hasComparison() && <CompareShowcase />}
 
             {series.length > 0 && (
                 <Section title="Popular anime right now" link={{ label: "More anime", href: "/anime" }}>

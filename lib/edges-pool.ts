@@ -42,7 +42,14 @@ export function createPool(signal: AbortSignal) {
         signal.addEventListener('abort', stopped, { once: true });
         worker.onmessage = ({ data }: MessageEvent<Answer>) => { signal.removeEventListener('abort', stopped); resolve(data); };
         worker.onerror = () => { signal.removeEventListener('abort', stopped); broken = true; resolve(null); };
-        worker.postMessage(job);
+        try {
+            // Une image de vidéo part sans être recopiée ; la page garde la sienne, au cas où ce calcul échouerait.
+            const sent = 'frame' in job ? { ...job, frame: job.frame.clone() } : job;
+            worker.postMessage(sent, 'frame' in sent ? [sent.frame] : []);
+        } catch {
+            broken = true;
+            resolve(null);
+        }
     });
 
     const run = async <J extends Job>(job: J): Promise<Answer<J>> => {

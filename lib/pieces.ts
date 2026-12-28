@@ -104,10 +104,9 @@ export interface Place {
 
 /** Moment de la deuxième vidéo qui va avec ce moment de la première. */
 export function placeFor(pieces: Piece[], time: number): Place {
-    const index = Math.max(0, pieces.findLastIndex(piece => piece.from <= time));
-    const piece = pieces[index]!;
+    const piece = pieceAt(pieces, time);
     const { from, to, rate = 1, earliest = -Infinity, latest = Infinity } = piece;
-    const next = pieces[index + 1];
+    const next = pieces[pieces.indexOf(piece) + 1];
     const held = time >= to;
     const other = Math.min(latest, Math.max(earliest, momentIn(piece, held ? Math.max(from, to - HALF_FRAME) : time)));
     return {
@@ -123,24 +122,26 @@ export function commonRange(pieces: Piece[], duration: number, otherDuration: nu
     return { from: Math.max(0, first.from, -first.offset), to: Math.min(duration, last.to, otherEnd) };
 }
 
+/** Pareil que « placeFor », mais n'importe où dans la première vidéo : avant le premier dessin et après le dernier, il n'y a rien à montrer. */
+export function placeAnywhere(pieces: Piece[], time: number, otherDuration: number): Place {
+    // Un dessin choisi au-delà de la fin du reste se voit quand même.
+    const [piece, place] = [pieceAt(pieces, time), placeFor(pieces, time)];
+    if (time >= piece.from && time < piece.to && place.time >= 0 && place.time < otherDuration) return place;
+    const { from, to } = commonRange(pieces, Infinity, otherDuration);
+    if (time >= from && time < to) return place;
+    const nearest = placeFor(pieces, time < from ? from : Math.max(from, to - HALF_FRAME)).time;
+    return { time: nearest, offset: nearest - time, rate: 0, held: true, gap: time < from ? from - time : Infinity };
+}
+
 /** Y a-t-il des images qui n'existent que dans la première vidéo ? */
 export const hasExtra = (pieces: Piece[]): boolean => pieces.some((piece, index) => (pieces[index + 1]?.from ?? piece.to) - piece.to > HALF_FRAME);
 
-/** Correction faite à la main : à ce moment de la première vidéo, la deuxième doit en être là. */
-export interface Fix { time: number; other: number; /** Passage sans dessin, au lieu d'un calage. */ none?: { from: number; to: number } | undefined; /** Cette pose seulement : le reste du passage ne bouge pas. */ pose?: { from: number; to: number } | undefined }
-const NO_END = 36_000;
+/** Passage qui décide de ce que montre la deuxième vidéo à ce moment. */
+export const pieceAt = (pieces: Piece[], time: number): Piece => pieces[Math.max(0, pieces.findLastIndex(piece => piece.from <= time))]!;
 
-/**
- * Applique des corrections au calage trouvé. Chacune vaut pour son passage, et deux dans le même passage
- * se le partagent à mi-chemin. La fenêtre suit : le passage montre les mêmes dessins qu'avant.
- */
-export function applyFixes(pieces: Piece[] | null, fixes: Fix[]): Piece[] | null {
-    const moved = applyMoves(pieces, fixes.filter(fix => !fix.none && !fix.pose));
-    const kept = fixes.reduce((rest, { none }) => (none && rest ? withoutPart(rest, none) : rest), moved);
-    return fixes.reduce((rest, { pose, other }) => (pose && rest
-        ? [...withoutPart(rest, pose), { ...pose, offset: other - pose.from, rate: 0 }].sort((a, b) => a.from - b.from)
-        : rest), kept);
-}
+/** Remplace un passage par un autre calage. */
+export const replacePart = (pieces: Piece[], part: { from: number; to: number }, own: Piece[]): Piece[] =>
+    [...withoutPart(pieces, part), ...own].sort((a, b) => a.from - b.from);
 
 /** Retire un passage : la deuxième vidéo n'a rien à y montrer. */
 function withoutPart(pieces: Piece[], none: { from: number; to: number }): Piece[] {
@@ -155,7 +156,15 @@ function withoutPart(pieces: Piece[], none: { from: number; to: number }): Piece
     });
 }
 
-function applyMoves(pieces: Piece[] | null, fixes: Fix[]): Piece[] | null {
+/** Correction faite à la main : à ce moment de la première vidéo, la deuxième doit en être là. */
+export interface Fix { time: number; other: number }
+const NO_END = 36_000;
+
+/**
+ * Applique des corrections au calage trouvé, quand on ne peut pas lire les images. Chacune vaut pour son passage, et deux
+ * dans le même passage se le partagent à mi-chemin. La fenêtre suit : le passage montre les mêmes dessins qu'avant.
+ */
+export function applyFixes(pieces: Piece[] | null, fixes: Fix[]): Piece[] | null {
     if (!fixes.length) return pieces;
     const sorted = [...fixes].sort((a, b) => a.time - b.time);
     const gap = sorted[0]!.other - sorted[0]!.time;

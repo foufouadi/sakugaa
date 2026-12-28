@@ -1,14 +1,14 @@
 import type { Incoming } from '@/lib/incoming';
 import { videoSamples } from '@/lib/mp4-window';
 
-/** Images envoyées d'avance au décodeur : assez pour l'occuper, sans remplir la mémoire. */
-const QUEUE = 24;
+/** Images envoyées d'avance au décodeur, ou pas encore rendues : assez pour l'occuper, sans remplir la mémoire. */
+const QUEUE = 12;
 const STALL_MS = 8000;
 
 type Source = Pick<Incoming, 'file' | 'ready' | 'index'>;
 type Track = NonNullable<ReturnType<typeof videoSamples>>;
-/** « indexes » : les moments demandés que cette image couvre ; « order » : son rang dans la vidéo. */
-type OnFrame = (frame: VideoFrame, indexes: number[], order: number) => void;
+/** « indexes » : les moments demandés que cette image couvre ; « order » : son rang dans la vidéo. Celui qui reçoit l'image la ferme. */
+type OnFrame = (frame: VideoFrame, indexes: number[], order: number) => Promise<void>;
 /** Moments demandés, d'après la durée et le début de chaque image. */
 type Plan = (duration: number, starts: number[]) => number[];
 
@@ -48,38 +48,39 @@ async function decodeTrack({ file, ready }: Source, track: Track, config: VideoD
 
     let done = 0;
     let failure: unknown;
+    let wake = () => {};
+    /** Images rendues par le décodeur, pas encore lues. */
+    const reading = new Set<Promise<void>>();
     const decoder = new VideoDecoder({
         output: frame => {
-            try {
-                const order = orders.get(frame.timestamp);
-                if (signal.aborted || order === undefined) return;
-                const indexes = wanted.get(frame.timestamp) ?? [];
-                onFrame(frame, indexes, order);
-                done += indexes.length;
-                // Certains fichiers ont deux images au même moment.
-                orders.delete(frame.timestamp);
-            } catch (error) {
-                failure ??= error;
-            } finally {
-                frame.close();
-            }
+            const order = orders.get(frame.timestamp);
+            if (signal.aborted || order === undefined) return frame.close();
+            const indexes = wanted.get(frame.timestamp) ?? [];
+            // Certains fichiers ont deux images au même moment.
+            orders.delete(frame.timestamp);
+            const read = onFrame(frame, indexes, order)
+                .then(() => { done += indexes.length; }, (error: unknown) => { failure ??= error; })
+                .finally(() => { reading.delete(read); wake(); });
+            reading.add(read);
         },
-        error: error => { failure ??= error; },
+        error: error => { failure ??= error; wake(); },
     });
+    decoder.addEventListener('dequeue', () => wake());
     const room = () => new Promise<void>(resolve => {
         const timer = setTimeout(() => { failure ??= new Error('Décodeur bloqué'); resolve(); }, STALL_MS);
-        decoder.addEventListener('dequeue', () => { clearTimeout(timer); resolve(); }, { once: true });
+        wake = () => { clearTimeout(timer); resolve(); };
     });
     try {
         decoder.configure(config);
         for (const { offset, size, key, time } of track.samples) {
             await ready(offset, offset + size);
-            while (decoder.decodeQueueSize > QUEUE && !failure) await room();
+            while (decoder.decodeQueueSize + reading.size > QUEUE && !failure) await room();
             signal.throwIfAborted();
             if (failure) return false;
             decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: stamp(time), data: file.subarray(offset, offset + size) }));
         }
         await decoder.flush();
+        await Promise.all(reading);
     } catch {
         signal.throwIfAborted();
         return false;

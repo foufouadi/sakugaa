@@ -7,7 +7,7 @@ import { Pagination } from '@/components/pagination';
 import { ReadyFrames } from '@/components/ready-frames';
 import { SortToggle } from '@/components/sort-toggle';
 import { COMPARABLE } from '@/lib/comparable';
-import { daysAgo, getClipCount, getClips, hasComparable, PAGE_SIZE, SAFE_TAGS } from '@/lib/sakuga';
+import { daysAgo, getClipCount, getClips, hasComparable, isFull, PAGE_SIZE, SAFE_TAGS } from '@/lib/sakuga';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,7 +59,7 @@ async function Results({ period, page, comparing }: { period: Period; page: numb
             {clips.length > 0
                 ? <ClipGrid clips={clips} first />
                 : <p className="py-24 text-center text-muted-foreground">No more clips for this {period}.</p>}
-            <Pagination page={page} hasNext={(comparing || clips.length >= PAGE_SIZE) && page < (last ?? MAX_PAGE)} href={next => trendingHref(period, next, comparing)} last={last} />
+            <Pagination page={page} hasNext={(comparing || isFull(clips)) && page < (last ?? MAX_PAGE)} href={next => trendingHref(period, next, comparing)} last={last} />
         </>
     );
 }
@@ -78,7 +78,7 @@ export default async function TrendingPage({ searchParams }: PageProps) {
                     </div>
                     <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
                         {canCompare && (
-                            <Link href={trendingHref(period, 1, !comparing)} prefetch={false} scroll={false} rel="nofollow" aria-pressed={comparing} className={`btn-smooth text-sm px-5 py-2.5 rounded-full font-medium border ${comparing ? 'bg-white text-black border-white' : 'bg-card text-muted-foreground border-border hover:border-white/30 hover:text-foreground'}`}>
+                            <Link href={trendingHref(period, 1, !comparing)} prefetch={false} scroll={false} rel="nofollow" aria-current={comparing ? 'true' : undefined} className={`btn-smooth text-sm px-5 py-2.5 rounded-full font-medium border ${comparing ? 'bg-white text-black border-white' : 'bg-card text-muted-foreground border-border hover:border-white/30 hover:text-foreground'}`}>
                                 <PendingLabel>Compare with drawings</PendingLabel>
                             </Link>
                         )}

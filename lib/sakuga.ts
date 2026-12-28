@@ -11,13 +11,14 @@ import { cachedFetch, fetchWithRetry, PAUSED, remembered } from '@/lib/edge-cach
 import { keepIncomplete } from '@/lib/incomplete';
 import { prettyTag } from '@/lib/pretty-tag';
 import { frameUrl, imageUrl, smallUrl, videoUrl } from '@/lib/proxy';
+import { isRemoved } from '@/lib/removed';
 import { isFirstSeason, isSeasonTag, seasonOf } from '@/lib/season';
 import { COMPARABLE, isComparableSearch, NEWEST } from '@/lib/comparable';
+import { SOURCE_HEADERS } from '@/lib/source-headers';
 import { drawingStage } from '@/lib/stage';
 import type { ArtistTag, ClipCardData, ClipDetail, ClipVersion, SakugabooruPost, TagType } from '@/app/type/sakugabooru';
 
 const API = 'https://www.sakugabooru.com';
-const HEADERS = { 'User-Agent': 'Sakugaa/1.0 (https://sakugaa.com)' };
 const VIDEO_EXTS = new Set(['mp4', 'webm', 'mov']);
 
 /** Image nette et légère pour un dessin fixe ; sinon la miniature de Sakugabooru. */
@@ -29,6 +30,8 @@ function posterUrl(post: SakugabooruPost): string {
 export { prettyTag };
 
 export const PAGE_SIZE = 18;
+/** Y a-t-il sans doute une page suivante ? Une page pleine a parfois quelques trous : clips sans fichier, ou retirés du site. */
+export const isFull = (clips: unknown[]) => clips.length > PAGE_SIZE * 0.8;
 /** Clips tout public, sans les documents de production. */
 export const SAFE_TAGS = 'rating:s -production_materials';
 
@@ -50,12 +53,22 @@ function markIncomplete() {
 async function api<T>(path: string, params: Record<string, string | number>, revalidate: number): Promise<T> {
     const query = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
     const url = `${API}/${path}?${query}`;
-    const res = await (revalidate ? cachedFetch(url, revalidate, { headers: HEADERS }) : fetchWithRetry(url, { headers: HEADERS })).catch((error: unknown) => { markIncomplete(); throw error; });
+    const res = await (revalidate ? cachedFetch(url, revalidate, { headers: SOURCE_HEADERS }) : fetchWithRetry(url, { headers: SOURCE_HEADERS })).catch((error: unknown) => { markIncomplete(); throw error; });
     if (!res.ok) {
         markIncomplete();
         throw new Error(`Sakugabooru ${path}: HTTP ${res.status}${res.statusText === PAUSED ? ` (${PAUSED})` : ''}`);
     }
     return res.json() as Promise<T>;
+}
+
+/** Clip retiré du site ? « clip » : son numéro, ou l'adresse d'un de ses fichiers. */
+export function isGone(clip: number | string): boolean {
+    try {
+        return isRemoved(getCloudflareContext().ctx, clip);
+    } catch {
+        // Hors de Cloudflare, la liste n'est pas lue.
+        return false;
+    }
 }
 
 async function getPosts(tags: string, limit: number, page: number, revalidate: number) {
@@ -66,7 +79,7 @@ async function getPosts(tags: string, limit: number, page: number, revalidate: n
         { limit, page, tags, api_version: 2, include_tags: 1 },
         revalidate
     );
-    return { posts: (data.posts ?? []).filter(p => p.file_url), types: data.tags ?? {} };
+    return { posts: (data.posts ?? []).filter(post => post.file_url && !isGone(post.id)), types: data.tags ?? {} };
 }
 
 function describe(post: SakugabooruPost, types: TagTypes) {
@@ -129,15 +142,19 @@ const DRAWING_PAGES = 10;
 /** Le résultat est gardé : sinon chaque page de recherche, même vue par un robot, relit des centaines de clips. */
 const COMPARABLE_SECONDS = 21_600;
 
-/** Ce que le filtre cherche : les dessins d'une recherche, et ce qu'on demande aux clips qu'ils accompagnent. */
+/**
+ * Ce que le filtre cherche : les dessins d'une recherche, et ce qu'on demande aux clips qu'ils accompagnent. On n'en lit que
+ * les premiers : ils arrivent donc déjà dans l'ordre voulu, sinon un clip récent, encore peu noté, n'y serait jamais.
+ */
 function comparableQuery(search: string) {
     const list = search.split(' ').filter(Boolean);
     const { season, others } = splitSeason(list.filter(tag => tag !== COMPARABLE && tag !== NEWEST && !/^-?production_materials$/.test(tag)).join(' '));
     const wanted = withoutOrder(others);
+    const newest = list.includes(NEWEST);
     return {
-        newest: list.includes(NEWEST),
+        newest,
         since: /date:>=(\S+)/.exec(wanted)?.[1],
-        drawings: `${season && season > 1 ? withSource(wanted, season) : wanted} production_materials order:score`,
+        drawings: `${season && season > 1 ? withSource(wanted, season) : wanted} production_materials${newest ? '' : ' order:score'}`,
     };
 }
 
@@ -155,7 +172,7 @@ async function getFinished(drawings: SakugabooruPost[]) {
  * Clips qu'on peut comparer à leurs dessins, les mieux notés ou les plus récents d'abord. On part
  * des dessins, puisque Sakugabooru ne sait pas chercher ça.
  */
-const getComparableIds = cache((search: string) => remembered(`comparable-ids ${search}`, COMPARABLE_SECONDS, async (): Promise<number[]> => {
+const getComparableIds = cache((search: string) => remembered(`comparable-list ${search}`, COMPARABLE_SECONDS, async (): Promise<number[]> => {
     const { newest, since, drawings } = comparableQuery(search);
     const read = (page: number) => getPosts(drawings, 100, page, 21_600).then(result => result.posts);
     const first = await read(1);
@@ -463,7 +480,7 @@ export async function getClipCount(tags: string): Promise<number | null> {
     if (season) return (await getFirstSeason(withoutOrder(others)).catch(() => null))?.posts.length ?? getClipCount(others);
     try {
         const query = new URLSearchParams({ tags, limit: '1' });
-        const res = await cachedFetch(`${API}/post.xml?${query}`, 3600, { headers: HEADERS });
+        const res = await cachedFetch(`${API}/post.xml?${query}`, 3600, { headers: SOURCE_HEADERS });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const match = /<posts count="(\d+)"/.exec(await res.text());
         return match ? Number(match[1]) : null;

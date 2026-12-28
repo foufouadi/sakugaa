@@ -93,10 +93,10 @@ export function CompareVideo({ finished, drawings, pieces, fileName, onStart, on
 
     return (
         <>
-            {/* Même allure que le bouton Download d'un clip. */}
-            <button type="button" onClick={() => void start()} className="group btn-smooth flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium border border-border bg-surface-muted text-foreground hover:border-white/35 hover:bg-white/[0.06]">
+            {/* Même allure que le bouton Download d'un clip ; sur téléphone, la flèche seule. */}
+            <button type="button" onClick={() => void start()} title="Download both" className="group btn-smooth flex h-10 min-w-10 items-center justify-center gap-2 sm:px-5 rounded-full text-sm font-medium border border-border bg-surface-muted text-foreground hover:border-white/35 hover:bg-white/[0.06]">
                 <Download size={18} className="transition-transform duration-200 group-hover:translate-y-0.5" aria-hidden="true" />
-                <span>Download both</span>
+                <span className="max-sm:sr-only">Download both</span>
             </button>
             <dialog
                 ref={boxRef}

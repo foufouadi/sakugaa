@@ -1,4 +1,6 @@
-export interface Statement {
+import type { FrameStore } from '../lib/frame-key';
+
+interface Statement {
     bind(...values: unknown[]): Statement;
     first<T>(): Promise<T | null>;
     all<T>(): Promise<{ results: T[] }>;
@@ -24,7 +26,10 @@ export interface AccountEnv {
     ACCOUNT_LIMIT?: Limiter;
     COMMENT_LIMIT?: Limiter;
     EMAIL?: { send(message: { to: string; from: { email: string; name: string }; subject: string; text: string }): Promise<unknown> };
+    /** Adresse qui reçoit les messages : secret Cloudflare, le dépôt étant public. */
     CONTACT_EMAIL?: string;
+    /** Stockage R2 : images et extraits fabriqués par le site, et clips proposés par les visiteurs. */
+    FRAMES?: FrameStore;
 }
 
 /** Les mêmes réglages, une fois leur présence vérifiée. */

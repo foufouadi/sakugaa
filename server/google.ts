@@ -19,7 +19,7 @@ function redirect(location: string, cookies: string[]): Response {
 }
 
 /** Page du site où revenir ; toute autre adresse est remplacée par le compte. */
-export function safePath(value: string | null, origin: string): string {
+function safePath(value: string | null, origin: string): string {
     if (!value || value.length > 300 || !LOCAL_PATH.test(value)) return '/account';
     const url = new URL(value, origin);
     return url.origin === origin && !url.pathname.startsWith('//') && !url.pathname.startsWith('/api/') ? url.pathname + url.search : '/account';
@@ -87,7 +87,8 @@ export async function finishLogin(request: Request, url: URL, env: ReadyEnv): Pr
     if (!user) return fail('signin');
     if (user.banned) return fail('blocked');
 
-    const path = safePath(decodeURIComponent(next.join('.')), siteOrigin(env));
+    // Lue ainsi, une adresse abîmée ramène à la page du compte, sans erreur.
+    const path = safePath(new URLSearchParams(`next=${next.join('.')}`).get('next'), siteOrigin(env));
     // Nouveau compte : le pseudo d'abord.
     const target = user.name ? path : `/account?next=${encodeURIComponent(path)}`;
     return redirect(siteOrigin(env) + target, [forget, ...await createSession(request, env, user.id)]);

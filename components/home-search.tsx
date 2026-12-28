@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Search, X } from "lucide-react";
 import { SuggestionList } from "@/components/tag-search";
+import { toTag } from "@/lib/pretty-tag";
 import { trackSearch } from "@/lib/track";
-import { loadTagIndex, searchQuery, suggestAll, toTag, understand, type Suggestion } from "@/lib/tag-index";
+import { loadTagIndex, searchQuery, suggestAll, understand, type Suggestion } from "@/lib/tag-index";
 
 interface QuickTag {
     label: string;

@@ -16,7 +16,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pat
     if (!image.ok) return image;
     return new Response(image.body, {
         headers: {
-            'Content-Type': image.headers.get('content-type') || 'image/jpeg',
+            'Content-Type': image.headers.get('content-type')!,
             'Cache-Control': 'public, max-age=2592000, immutable',
             'CDN-Cache-Control': 'public, max-age=2592000',
         },

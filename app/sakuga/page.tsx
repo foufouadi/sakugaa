@@ -6,7 +6,7 @@ import { clipLabel } from '@/components/clip-card';
 import { ClipImage } from '@/components/clip-image';
 import { CompareDemo } from '@/components/compare-demo';
 import { HeroVideo } from '@/components/hero-video';
-import { COMPARISON } from '@/components/home-showcase';
+import { COMPARISON, hasComparison } from '@/components/home-showcase';
 import { LinkPending, PendingLabel } from '@/components/link-pending';
 import { MediaCard } from '@/components/media-card';
 import { ReadyFrames } from '@/components/ready-frames';
@@ -107,16 +107,18 @@ export default async function SakugaPage() {
                 </div>
             </section>
 
-            <section className="pb-20 lg:pb-28">
-                <div className={CONTAINER}>
-                    <h2 className="text-2xl md:text-3xl font-bold tracking-tight">It starts on paper</h2>
-                    <p className="mt-3 mb-8 max-w-xl text-muted-foreground leading-relaxed">
-                        The animator draws the key poses first. Here is one cut, as drawings and finished, frame for frame.
-                    </p>
-                    <CompareDemo href={COMPARISON.href} title={COMPARISON.title} left={COMPARISON.left} right={COMPARISON.right} />
-                    <p className="mt-4 text-sm text-muted-foreground">{COMPARISON.title}, {COMPARISON.animators}</p>
-                </div>
-            </section>
+            {hasComparison() && (
+                <section className="pb-20 lg:pb-28">
+                    <div className={CONTAINER}>
+                        <h2 className="text-2xl md:text-3xl font-bold tracking-tight">It starts on paper</h2>
+                        <p className="mt-3 mb-8 max-w-xl text-muted-foreground leading-relaxed">
+                            The animator draws the key poses first. Here is one cut, as drawings and finished, frame for frame.
+                        </p>
+                        <CompareDemo href={COMPARISON.href} title={COMPARISON.title} left={COMPARISON.left} right={COMPARISON.right} />
+                        <p className="mt-4 text-sm text-muted-foreground">{COMPARISON.title}, {COMPARISON.animators}</p>
+                    </div>
+                </section>
+            )}
 
             <section className="pb-20 lg:pb-24">
                 <div className={CONTAINER}>

@@ -88,10 +88,11 @@ export function CompareDemo({ href, title, left, right }: CompareDemoProps) {
     }, [left.src, right.src]);
 
     return (
-        <Link ref={boxRef} href={href} prefetch={false} aria-label={`Compare ${title} with its drawings`} className="group relative grid grid-cols-1 sm:grid-cols-2 gap-3 lg:gap-6">
+        <Link ref={boxRef} href={href} prefetch={false} className="group relative grid grid-cols-1 sm:grid-cols-2 gap-3 lg:gap-6">
+            <span className="sr-only">Compare {title}: </span>
             {[{ side: left, ref: leftRef }, { side: right, ref: rightRef }].map(({ side, ref }) => (
                 <span key={side.label} className="relative block aspect-video overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-200 group-hover:border-white/30">
-                    <img src={side.poster} alt={`${title}, ${side.label.toLowerCase()}`} width={1280} height={720} loading="lazy" className="absolute inset-0 w-full h-full object-cover text-transparent" />
+                    <img src={side.poster} alt="" width={1280} height={720} loading="lazy" className="absolute inset-0 w-full h-full object-cover text-transparent" />
                     <SilentVideo ref={ref} />
                     <span className="absolute top-4 left-4 rounded-full bg-black/65 px-3 py-0.5 text-xs font-bold text-white">{side.label}</span>
                 </span>

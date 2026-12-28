@@ -14,7 +14,8 @@ import { EmptySearch } from '@/components/empty-search';
 import { animeHref, artistHref } from '@/lib/featured-artists';
 import { isSeasonTag, seasonOf } from '@/lib/season';
 import { COMPARABLE, isComparableSearch, NEWEST } from '@/lib/comparable';
-import { getClipCount, getClips, getRelated, hasComparable, PAGE_SIZE, prettyTag, resolveAnime, resolveArtist } from '@/lib/sakuga';
+import { getClipCount, getClips, getRelated, hasComparable, isFull, PAGE_SIZE, prettyTag, resolveAnime, resolveArtist } from '@/lib/sakuga';
+import { getPosting } from '@/lib/visitor-clips';
 
 export const dynamic = 'force-dynamic';
 
@@ -139,7 +140,7 @@ async function Results({ tags, page, anime, top }: { tags: string[]; page: numbe
         <>
             <ReadyFrames clips={clips} />
             <ClipGrid clips={clips} first />
-            <Pagination page={page} hasNext={(isComparableSearch(tags) || clips.length >= PAGE_SIZE) && page < (last ?? 5000)} href={next => listHref(tags, next, top)} last={last} />
+            <Pagination page={page} hasNext={(isComparableSearch(tags) || isFull(clips)) && page < (last ?? 5000)} href={next => listHref(tags, next, top)} last={last} />
         </>
     );
 }
@@ -180,7 +181,7 @@ export default async function AnimationsPage({ searchParams }: PageProps) {
                         {drawn !== 0 && <Link
                             href={listHref(tags.includes(DRAWINGS) ? tags.filter(t => t !== DRAWINGS) : [...tags.filter(t => t !== `-${DRAWINGS}`), DRAWINGS], 1, top)}
                             prefetch={false}
-                            aria-pressed={tags.includes(DRAWINGS)}
+                            aria-current={tags.includes(DRAWINGS) ? 'true' : undefined}
                             className={`btn-smooth text-xs px-3.5 py-1.5 rounded-full font-medium border ${
                                 tags.includes(DRAWINGS)
                                     ? 'bg-white text-black border-white'
@@ -193,7 +194,7 @@ export default async function AnimationsPage({ searchParams }: PageProps) {
                             href={listHref(isComparableSearch(tags) ? tags.filter(t => t !== COMPARABLE) : [...tags.filter(t => t !== DRAWINGS && t !== `-${DRAWINGS}`), COMPARABLE], 1, top)}
                             prefetch={false}
                             rel="nofollow"
-                            aria-pressed={isComparableSearch(tags)}
+                            aria-current={isComparableSearch(tags) ? 'true' : undefined}
                             className={`btn-smooth text-xs px-3.5 py-1.5 rounded-full font-medium border ${
                                 isComparableSearch(tags)
                                     ? 'bg-white text-black border-white'
@@ -201,6 +202,9 @@ export default async function AnimationsPage({ searchParams }: PageProps) {
                             }`}
                         >
                             <PendingLabel>Compare with drawings</PendingLabel>
+                        </Link>}
+                        {!tags.length && getPosting().count > 0 && <Link href="/posts" prefetch={false} className="btn-smooth text-xs px-3.5 py-1.5 rounded-full font-medium border bg-card text-foreground border-border hover:border-white/30">
+                            <PendingLabel>From visitors</PendingLabel>
                         </Link>}
                         <SortToggle
                             selected={top ? 1 : 0}

@@ -2,7 +2,7 @@ import { isCounted } from '@/lib/counting';
 
 let arrived = false;
 
-export type TrackedAction = 'compare' | 'empty' | 'favorite' | 'share' | 'download' | 'error' | 'search' | 'comparable' | 'slider';
+export type TrackedAction = 'compare' | 'empty' | 'favorite' | 'share' | 'download' | 'error' | 'search' | 'comparable';
 
 /**
  * Signal envoyé au site par les vrais navigateurs (voir server/analytics.ts) :

@@ -119,6 +119,36 @@ button, a {
     background: var(--color-foreground);
 }
 
+/* Comparaison qui tient sur un écran : les deux images prennent la place que les commandes leur laissent.
+   « --title » : hauteur du titre posé au-dessus de chacune. */
+dialog:has(.fit-stage) .compare-body { height: 100%; }
+.fit-stage {
+    container-type: size;
+    display: grid;
+    place-content: center;
+    gap: 0.5rem;
+    flex: 1;
+    min-height: 6rem;
+}
+.fit-stage > * { width: min(100cqw, (50cqh - 0.25rem - var(--title, 0rem)) * 16 / 9); }
+@media (orientation: landscape), (width >= 64rem) {
+    .fit-stage { grid-template-columns: auto auto; }
+    .fit-stage > * { width: min(50cqw - 0.25rem, (100cqh - var(--title, 0rem)) * 16 / 9); }
+}
+.fit-stage.fit-one { grid-template-columns: auto; }
+.fit-stage.fit-one > * { width: min(100cqw, 100cqh * 16 / 9); }
+/* Téléphone couché : les commandes sur une même ligne. */
+@media (orientation: landscape) and (height < 30rem) {
+    .fit-bars { flex-flow: row wrap; justify-content: center; }
+    .fit-bars > .w-full { flex: 1 1 12rem; width: auto; }
+}
+/* Outil de calage : la page derrière ne se voit plus au travers des textes. */
+dialog:has(.fix-stage) { background: var(--background); }
+/* Outil de calage sur téléphone : « Cancel » remplace la croix. */
+@media (width < 64rem) {
+    dialog:has(.fix-stage) .compare-title { display: none; }
+}
+
 /* Passage répété : deux poignées posées sur la barre de temps. */
 .loop-region {
     position: absolute;

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Calendar, Clapperboard, ExternalLink, Star, User } from 'lucide-react';
+import { Calendar, Clapperboard, ExternalLink, Star, User, type LucideIcon } from 'lucide-react';
 import { CONTAINER } from '@/components/card-grid';
 import { BackLink } from '@/components/back-link';
 import { clipLabel } from '@/components/clip-card';
@@ -12,13 +12,18 @@ import { ClipTags } from '@/components/clip-tags';
 import { ClipVersions, CompareButton, CompareInvite } from '@/components/clip-versions';
 import { Comments } from '@/components/comments';
 import { FavoriteButton } from '@/components/favorite-button';
+import { JsonLd, Trail } from '@/components/json-ld';
 import { ShareButton } from '@/components/share-button';
 import { DownloadButton } from '@/components/download-button';
 import { PrepareFrames } from '@/components/prepare-frames';
+import { RemoveClip } from '@/components/remove-clip';
 import { animeHref, artistHref } from '@/lib/featured-artists';
 import { playerLink, readPlayerStart } from '@/lib/player-link';
+import { isPostId } from '@/lib/posts';
+import { toTag } from '@/lib/pretty-tag';
 import { bothStages } from '@/lib/stage';
-import { getClip, getCredits, getMoreFrom, prettyTag } from '@/lib/sakuga';
+import { getCredits, getMoreFrom, prettyTag } from '@/lib/sakuga';
+import { getAnyClip } from '@/lib/visitor-clips';
 import type { ClipCardData, ClipDetail } from '@/app/type/sakugabooru';
 
 export const dynamic = 'force-dynamic';
@@ -26,6 +31,19 @@ export const dynamic = 'force-dynamic';
 interface PageProps {
     params: Promise<{ id: string }>;
     searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+/** Une ligne des détails. L'icône est dans le titre : une liste de ce type n'accepte rien d'autre autour. */
+function Detail({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: React.ReactNode }) {
+    return (
+        <div className="relative pl-9">
+            <dt className="text-sm text-muted-foreground mb-1">
+                <Icon size={20} className="absolute left-0 top-0.5" aria-hidden="true" />
+                {label}
+            </dt>
+            {children}
+        </div>
+    );
 }
 
 function describe(clip: ClipDetail) {
@@ -38,7 +56,7 @@ function describe(clip: ClipDetail) {
 }
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
-    const clip = await getClip((await params).id);
+    const clip = await getAnyClip((await params).id);
     if (!clip) return { title: 'Clip not found', robots: { index: false } };
 
     const title = `${clipLabel(clip)} sakuga`;
@@ -78,33 +96,33 @@ const formatDate = (timestamp: number) =>
 const isLink = (source: string) => /^https?:\/\//i.test(source);
 
 export default async function ClipPage({ params, searchParams }: PageProps) {
-    const clip = await getClip((await params).id);
+    const clip = await getAnyClip((await params).id);
     if (!clip) notFound();
     const start = readPlayerStart(await searchParams);
 
+    /** Proposé par un visiteur : le site l'héberge lui-même, et Sakugabooru ne le connaît pas. */
+    const posted = isPostId(clip.id);
     const artists = clip.tags.filter(t => t.type === 'artist' && t.name !== 'artist_unknown');
+    // Les noms écrits par un visiteur n'ont pas tous leur page.
+    const people = posted
+        ? clip.animators.split(', ').filter(Boolean).map(name => ({ name, tag: artists.find(artist => artist.name === toTag(name))?.name }))
+        : artists.map(artist => ({ name: prettyTag(artist.name), tag: artist.name }));
     const series = clip.tags.filter(t => t.type === 'copyright');
     const mainSeries = series.find(t => !t.name.endsWith('_series')) ?? series[0];
     // Chaque animateur crédité a ses suggestions ; sans aucun, ce sont celles de la série.
     const relatedTags = artists.length ? artists.map(a => a.name) : series.slice(0, 1).map(t => t.name);
     const [related, credits] = await Promise.all([
         relatedTags[0] ? getMoreFrom(clip, relatedTags[0]).catch(() => []) : [],
-        clip.isVideo ? getCredits(clip.id, artists.map(a => a.name)).catch(() => []) : [],
+        clip.isVideo && !posted ? getCredits(clip.id, artists.map(a => a.name)).catch(() => []) : [],
     ]);
     const playerCredits = credits.map(({ from, to, artists: names }) => ({ from, to, people: names.map(name => ({ name: prettyTag(name), href: artistHref(name) })) }));
 
     // Celle du lecteur est demandée tout de suite par le navigateur.
     const laterFrames = [...new Set([...clip.versions.map(v => v.frame), ...related.map(c => c.frame)])].filter(frame => frame && frame !== clip.frame);
 
-    const jsonLd = clip.isVideo && {
-        '@context': 'https://schema.org',
-        '@type': 'VideoObject',
-        name: clipLabel(clip),
-        description: describe(clip),
-        thumbnailUrl: new URL(clip.frame || clip.poster, 'https://sakugaa.com').href,
-        uploadDate: new Date(clip.createdAt * 1000).toISOString(),
-        contentUrl: clip.videoSrc,
-    };
+    /** Rangé dans son anime, sinon chez son animateur. */
+    const shelf: [string, string][] = mainSeries ? [['Anime', '/anime'], [prettyTag(mainSeries.name), animeHref(mainSeries.name)]]
+        : artists[0] ? [['Animators', '/artists'], [prettyTag(artists[0].name), artistHref(artists[0].name)]] : [];
 
     // Seulement ce qu'il faut pour réafficher la carte.
     const card: ClipCardData = {
@@ -115,12 +133,22 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
     return (
         <main className="min-h-screen bg-background text-foreground">
             <PrepareFrames frames={laterFrames} />
-            {jsonLd && (
-                <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+            {clip.isVideo && (
+                <JsonLd
+                    data={{
+                        '@type': 'VideoObject',
+                        name: clipLabel(clip),
+                        description: describe(clip),
+                        thumbnailUrl: new URL(clip.frame || clip.poster, 'https://sakugaa.com').href,
+                        uploadDate: new Date(clip.createdAt * 1000).toISOString(),
+                        contentUrl: new URL(clip.videoSrc, 'https://sakugaa.com').href,
+                    }}
+                />
             )}
+            {shelf.length > 0 && <Trail steps={[...shelf, [clipLabel(clip)]]} />}
 
             <div className={`${CONTAINER} pt-28 pb-16`}>
-                <BackLink href="/animations">Back to collection</BackLink>
+                <BackLink href={posted ? '/posts' : '/animations'}>Back to collection</BackLink>
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-10 mt-6">
                     <div className="lg:col-span-2 space-y-8 min-w-0">
@@ -144,10 +172,12 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                                             18+
                                         </span>
                                     )}
-                                    <span className="flex items-center gap-1.5 font-medium text-foreground">
-                                        <Star className="w-4 h-4 text-amber-400 fill-amber-400" aria-hidden="true" />
-                                        {clip.score} points
-                                    </span>
+                                    {!posted && (
+                                        <span className="flex items-center gap-1.5 font-medium text-foreground">
+                                            <Star className="w-4 h-4 text-amber-400 fill-amber-400" aria-hidden="true" />
+                                            {clip.score} points
+                                        </span>
+                                    )}
                                     <span>{clip.width}×{clip.height}</span>
                                     <span>{clip.ext.toUpperCase()}</span>
                                     <span>{(clip.fileSize / 1e6).toFixed(1)} MB</span>
@@ -158,6 +188,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                                 <FavoriteButton clip={card} />
                                 <ShareButton clipId={clip.id} title={clipLabel(clip)} isVideo={clip.isVideo} />
                                 <DownloadButton fileUrl={clip.fileUrl} clipId={clip.id} fileSize={clip.fileSize} ext={clip.ext} />
+                                <RemoveClip clipId={clip.id} file={clip.fileUrl} title={clipLabel(clip)} />
                             </div>
                         </div>
 
@@ -173,50 +204,38 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                     <aside className="bg-card border border-border rounded-2xl p-6 md:p-7 h-fit lg:sticky lg:top-24">
                         <h2 className="text-lg font-bold text-foreground pb-4 mb-6 border-b border-border">Clip details</h2>
                         <dl className="space-y-6">
-                            <div className="flex items-start gap-4">
-                                <User size={20} className="text-muted-foreground mt-0.5 shrink-0" aria-hidden="true" />
-                                <div className="min-w-0">
-                                    <dt className="text-sm text-muted-foreground mb-1">{artists.length > 1 ? 'Animators' : 'Animator'}{clip.presumed && ' (presumed)'}</dt>
-                                    <dd className="font-semibold text-foreground">
-                                        {artists.length === 0 && 'Unknown'}
-                                        {artists.map((a, i) => (
-                                            <span key={a.name}>
-                                                {i > 0 && ', '}
-                                                <Link href={artistHref(a.name)} prefetch={false} className="underline decoration-white/30 underline-offset-4 hover:text-white">{prettyTag(a.name)}</Link>
-                                            </span>
-                                        ))}
-                                    </dd>
-                                </div>
-                            </div>
-                            {series.length > 0 && (
-                                <div className="flex items-start gap-4">
-                                    <Clapperboard size={20} className="text-muted-foreground mt-0.5 shrink-0" aria-hidden="true" />
-                                    <div className="min-w-0">
-                                        <dt className="text-sm text-muted-foreground mb-1">Series</dt>
-                                        <dd className="font-semibold text-foreground">{mainSeries ? <Link href={animeHref(mainSeries.name)} prefetch={false} className="underline decoration-white/30 underline-offset-4 hover:text-white">{clip.title}</Link> : clip.title}{clip.source && !isLink(clip.source) && <span className="font-normal text-muted-foreground"> {clip.source}</span>}</dd>
-                                    </div>
-                                </div>
+                            <Detail icon={User} label={`${people.length > 1 ? 'Animators' : 'Animator'}${clip.presumed ? ' (presumed)' : ''}`}>
+                                <dd className="font-semibold text-foreground">
+                                    {people.length === 0 && 'Unknown'}
+                                    {people.map(({ name, tag }, i) => (
+                                        <span key={name}>
+                                            {i > 0 && ', '}
+                                            {tag ? <Link href={artistHref(tag)} prefetch={false} className="underline decoration-white/30 underline-offset-4 hover:text-white">{name}</Link> : name}
+                                        </span>
+                                    ))}
+                                </dd>
+                            </Detail>
+                            {(posted || series.length > 0) && (
+                                <Detail icon={Clapperboard} label="Series">
+                                    <dd className="font-semibold text-foreground">{mainSeries ? <Link href={animeHref(mainSeries.name)} prefetch={false} className="underline decoration-white/30 underline-offset-4 hover:text-white">{clip.title}</Link> : clip.title}{clip.source && !isLink(clip.source) && <span className="font-normal text-muted-foreground"> {clip.source}</span>}</dd>
+                                </Detail>
                             )}
-                            <div className="flex items-start gap-4">
-                                <Calendar size={20} className="text-muted-foreground mt-0.5 shrink-0" aria-hidden="true" />
-                                <div className="min-w-0">
-                                    <dt className="text-sm text-muted-foreground mb-1">Added</dt>
-                                    <dd className="font-semibold text-foreground">{formatDate(clip.createdAt)}</dd>
-                                    <dd className="text-sm text-muted-foreground truncate">by {clip.uploader}</dd>
-                                </div>
-                            </div>
+                            <Detail icon={Calendar} label="Added">
+                                <dd className="font-semibold text-foreground">{formatDate(clip.createdAt)}</dd>
+                                <dd className="text-sm text-muted-foreground truncate">by {clip.uploader}</dd>
+                            </Detail>
                         </dl>
                         {/* La source d'origine s'ajoute au lien Sakugabooru, elle ne le remplace pas. */}
-                        <div className="flex flex-col gap-3 mt-8">
+                        <div className="flex flex-col gap-3 mt-8 empty:hidden">
                             {[
                                 ...(isLink(clip.source) ? [{ href: clip.source, label: 'View original source' }] : []),
-                                { href: `https://www.sakugabooru.com/post/show/${clip.id}`, label: 'View on Sakugabooru' },
+                                ...(posted ? [] : [{ href: `https://www.sakugabooru.com/post/show/${clip.id}`, label: 'View on Sakugabooru' }]),
                             ].map(({ href, label }) => (
                                 <a
                                     key={label}
                                     href={href}
                                     target="_blank"
-                                    rel="noopener noreferrer"
+                                    rel={posted ? 'noopener noreferrer nofollow ugc' : 'noopener noreferrer'}
                                     className="group btn-smooth flex items-center justify-center gap-2 w-full py-3 rounded-full text-sm font-medium border border-border bg-surface-muted text-foreground hover:border-white/35 hover:bg-white/[0.06]"
                                 >
                                     <ExternalLink size={16} className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
@@ -224,6 +243,11 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                                 </a>
                             ))}
                         </div>
+                        {posted && (
+                            <p className="mt-6 text-sm text-muted-foreground">
+                                Posted by a visitor. Something wrong with it? <Link href="/contact" prefetch={false} className="text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">Tell us</Link>.
+                            </p>
+                        )}
                     </aside>
                 </div>
 

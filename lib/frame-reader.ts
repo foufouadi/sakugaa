@@ -20,24 +20,38 @@ const MAX_AHEAD = 24;
 /** Images gardées juste avant celle demandée, pour reculer sans tout relire. */
 const BEHIND = 12;
 
-export interface FrameReader {
-    /** Nombre d'images à demander d'avance. */
-    ahead: number;
+/** Les images d'une vidéo, numérotées à partir de 0. */
+export interface Frames {
     count: number;
-    duration: number;
-    /** Images par seconde. */
-    fps: number;
     /** Rang de l'image affichée à ce moment. */
     at: (time: number) => number;
     /** Début d'une image, en secondes. */
     start: (order: number) => number;
     /** Milieu d'une image, en secondes. */
     middle: (order: number) => number;
+}
+
+/** Sans accès aux images : leur nombre et leur place, d'après leur cadence. */
+export function evenFrames(duration: number, fps: number): Frames {
+    const count = Math.max(1, Math.round(duration * fps));
+    return { count, at: time => Math.min(count - 1, Math.max(0, Math.floor(time * fps))), start: order => order / fps, middle: order => (order + 0.5) / fps };
+}
+
+export interface FrameReader extends Frames {
+    /** Le fichier, pour le relire en entier. */
+    source: Source;
+    /** Nombre d'images à demander d'avance. */
+    ahead: number;
+    duration: number;
+    /** Images par seconde. */
+    fps: number;
     /** Images à préparer, la plus urgente d'abord ; les autres sont oubliées. */
     want: (orders: number[]) => void;
     /** Cette image est-elle encore demandée ? Un autre a pu demander autre chose depuis. */
     wants: (order: number) => boolean;
     get: (order: number) => ImageBitmap | undefined;
+    /** Cette image reste prête, même loin de celles demandées, jusqu'à la prochaine que l'on garde ainsi. */
+    pin: (order: number) => void;
     close: () => void;
 }
 
@@ -83,6 +97,7 @@ export async function openFrames(source: Source, onFail: () => void): Promise<Fr
     const making = new Set<number>();
     let wanted: number[] = [];
     let wantedSet = new Set<number>();
+    let pinned = -1;
     let choice = 0;
     let failed = false;
     let closed = false;
@@ -105,7 +120,7 @@ export async function openFrames(source: Source, onFail: () => void): Promise<Fr
     const forget = () => {
         for (const [order, image] of cache) {
             if (cache.size <= ahead + IN_FLIGHT) break;
-            if (wantedSet.has(order)) continue;
+            if (wantedSet.has(order) || order === pinned) continue;
             cache.delete(order);
             image.close();
         }
@@ -195,6 +210,7 @@ export async function openFrames(source: Source, onFail: () => void): Promise<Fr
     };
 
     return {
+        source,
         ahead,
         count: stamps.length,
         duration: starts.at(-1)!,
@@ -217,6 +233,7 @@ export async function openFrames(source: Source, onFail: () => void): Promise<Fr
         },
         wants: order => wantedSet.has(order),
         get: order => cache.get(order),
+        pin: order => { pinned = order; },
         close: () => {
             closed = true;
             wake();

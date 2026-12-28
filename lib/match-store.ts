@@ -1,19 +1,39 @@
 import { knownPieces } from '@/lib/known-matches';
-import { parseFixes, parseRecord, type MatchRecord, type SentFix, type WrongFrame } from '@/lib/match-record';
+import { parseFixes, parseRecord, type Correction, type MatchRecord } from '@/lib/match-record';
 
 /** Sans réponse à temps, on fait la recherche comme avant. */
 const TIMEOUT_MS = 2500;
 
+/** Calage gardé par le site. */
+export interface StoredMatch {
+    result: MatchRecord;
+    /** Confirmé par d'autres visiteurs, ou dans /admin : on ne demande plus s'il est bon. */
+    checked: boolean;
+    /** Correction d'un autre visiteur, qui attend l'avis des suivants ; « before » : le calage sans elle. */
+    trial: { id: string; before: MatchRecord | null } | null;
+}
+
+/** Correction ouverte depuis /admin (« &fix= »), pour la regarder avant de l'accepter. */
+export const linkedFix = () => new URLSearchParams(window.location.search).get('fix');
+
+async function ask(query: Record<string, string>): Promise<StoredMatch | null> {
+    const response = await fetch(`/api/match?${new URLSearchParams(query)}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!response.ok) return null;
+    const { result, checked, trial, before } = await response.json() as Record<string, unknown>;
+    const record = parseRecord(result);
+    return record ? { result: record, checked: checked === true, trial: typeof trial === 'string' ? { id: trial, before: parseRecord(before) ?? null } : null } : null;
+}
+
 /** Calage déjà trouvé par le premier visiteur, s'il existe. */
-export async function storedMatch(key: string, clips: [number, number], sources: [string, string]): Promise<MatchRecord | null> {
-    if (!key) return null;
+export async function storedMatch(pair: string, clips: [number, number], sources: [string, string]): Promise<StoredMatch | null> {
+    if (!pair) return null;
+    const fix = linkedFix();
     try {
-        const response = await fetch(`/api/match?pair=${key}&clips=${clips.join('-')}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-        const record = response.ok && parseRecord((await response.json() as { result?: unknown }).result);
-        if (record) return record;
+        const found = (fix && await ask({ pair, fix })) || await ask({ pair, clips: clips.join('-'), trials: '1' });
+        if (found) return found;
     } catch { /* Pas de réponse : on continue sans. */ }
     const pieces = knownPieces(...sources);
-    return pieces && { pieces };
+    return pieces && { result: { pieces }, checked: false, trial: null };
 }
 
 const send = (path: string, body: unknown) =>
@@ -24,22 +44,26 @@ export function shareMatch(pair: string, clips: [number, number], result: MatchR
     if (pair) void send('/api/match', { pair, clips, result });
 }
 
-export const rateMatch = (pair: string, clips: [number, number], good: boolean, more?: { fixes: SentFix[]; result: MatchRecord } | { wrong: WrongFrame }) =>
+/** Bon, ou non : « trial », la correction jugée ; sinon celle de ce visiteur. */
+export const rateMatch = (pair: string, clips: [number, number], good: boolean, more?: Correction | { trial: string } | null) =>
     send('/api/match/feedback', { pair, clips, good, ...more });
+/** Ce visiteur retire sa correction. */
+export const withdrawFix = (pair: string, clips: [number, number]) => send('/api/match/feedback', { pair, clips, withdraw: true });
 
-const FIXES_KEY = 'sakugaa-fix:';
-/** Corrections de ce visiteur pour cette paire, gardées dans son navigateur. */
-export function readFixes(pair: string): SentFix[] {
-    if (!pair) return [];
+const FIX_KEY = 'sakugaa-fix:';
+/** Correction de ce visiteur pour cette paire, gardée dans son navigateur. */
+export function readFix(pair: string): Correction | null {
     try {
-        return parseFixes(JSON.parse(localStorage.getItem(FIXES_KEY + pair) ?? 'null')) ?? [];
+        const kept = JSON.parse(localStorage.getItem(FIX_KEY + pair) ?? 'null') as { fixes?: unknown; result?: unknown } | null;
+        const [fixes, result] = [parseFixes(kept?.fixes), parseRecord(kept?.result)];
+        return fixes && result ? { fixes, result } : null;
     } catch {
-        return [];
+        return null;
     }
 }
-export function saveFixes(pair: string, fixes: SentFix[]) {
+export function saveFix(pair: string, correction: Correction | null) {
     try {
-        if (fixes.length) localStorage.setItem(FIXES_KEY + pair, JSON.stringify(fixes));
-        else localStorage.removeItem(FIXES_KEY + pair);
+        if (correction) localStorage.setItem(FIX_KEY + pair, JSON.stringify(correction));
+        else localStorage.removeItem(FIX_KEY + pair);
     } catch { /* Stockage refusé : la correction vaut pour cette fois. */ }
 }

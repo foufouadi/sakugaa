@@ -1,11 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { X, ZoomIn, ZoomOut } from "lucide-react";
 import { FullImage } from "@/components/full-image";
-
-const emptySubscribe = () => () => {};
 
 interface ClipImageViewerProps {
     src: string;
@@ -15,168 +12,138 @@ interface ClipImageViewerProps {
     height: number;
 }
 
-const MIN_SCALE = 1;
+interface Point { x: number; y: number }
+/** À 1, l'image entière. Le décalage part du milieu de l'écran. */
+interface View extends Point { scale: number; smooth: boolean }
+
+const WHOLE: View = { scale: 1, x: 0, y: 0, smooth: true };
 const MAX_SCALE = 6;
-const DOUBLE_SCALE = 2.5;
-const CLOSE_DURATION_MS = 230;
-const ZOOM_EASE = "320ms cubic-bezier(0.22, 1, 0.36, 1)";
+const CLICK_SCALE = 2.5;
+const STEP = 1.35;
+/** De quoi sortir un coin de l'image de sous les boutons. */
+const MARGIN = 80;
+/** Zoom, puis déplacement en pixels. */
+const KEYS: Record<string, [number, number, number]> = {
+    '+': [STEP, 0, 0], '=': [STEP, 0, 0], '-': [1 / STEP, 0, 0],
+    ArrowLeft: [1, 80, 0], ArrowRight: [1, -80, 0], ArrowUp: [1, 0, 80], ArrowDown: [1, 0, -80],
+};
 
-const clampScale = (value: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, value));
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const middle = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
+/** Dessin d'un clip, à agrandir pour le regarder en détail. */
 export function ClipImageViewer({ src, fullSrc, alt, width, height }: ClipImageViewerProps) {
-    const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
-    const [mounted, setMounted] = useState(false);
-    const [visible, setVisible] = useState(false);
-    const [scale, setScale] = useState(1);
-    const [offset, setOffset] = useState({ x: 0, y: 0 });
-    const [dragging, setDragging] = useState(false);
-    const [wheeling, setWheeling] = useState(false);
+    const dialogRef = useRef<HTMLDialogElement>(null);
+    /** Place de l'image à 100 % : elle grandit dedans, ce cadre garde sa taille. */
+    const frameRef = useRef<HTMLDivElement>(null);
+    /** null : jamais ouverte, l'image n'est pas encore demandée. */
+    const [open, setOpen] = useState<boolean | null>(null);
+    const [view, setView] = useState(WHOLE);
+    /** Doigts posés, ou souris enfoncée. */
+    const fingers = useRef(new Map<number, Point>());
+    const press = useRef({ from: { x: 0, y: 0 }, onImage: false, moved: false });
 
-    const closeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-    const wheelTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-    const dragRef = useRef<{
-        active: boolean;
-        moved: boolean;
-        startX: number;
-        startY: number;
-        originX: number;
-        originY: number;
-    }>({ active: false, moved: false, startX: 0, startY: 0, originX: 0, originY: 0 });
+    /** Agrandit « factor » fois ; le point « from » de l'écran arrive en « to ». Sans point : le milieu. */
+    const move = useCallback((factor: number, smooth: boolean, from?: Point, to = from) => {
+        const dialog = dialogRef.current;
+        const frame = frameRef.current;
+        if (!dialog || !frame) return;
+        const center = { x: dialog.clientWidth / 2, y: dialog.clientHeight / 2 };
+        const size = { x: frame.offsetWidth, y: frame.offsetHeight };
+        setView(view => {
+            const scale = Math.min(MAX_SCALE, Math.max(1, view.scale * factor));
+            const place = (axis: 'x' | 'y') => {
+                const start = (from ?? center)[axis] - center[axis];
+                const end = (to ?? center)[axis] - center[axis];
+                // L'image ne peut pas être perdue hors de l'écran.
+                const room = scale > 1 ? Math.max(0, size[axis] * scale / 2 - center[axis]) + MARGIN : 0;
+                return Math.min(room, Math.max(-room, end - (start - view[axis]) * scale / view.scale));
+            };
+            return { scale, x: place('x'), y: place('y'), smooth };
+        });
+    }, []);
 
-    const resetZoom = () => {
-        setScale(1);
-        setOffset({ x: 0, y: 0 });
-    };
+    useEffect(() => {
+        const dialog = dialogRef.current;
+        if (!open || !dialog) return;
+        const { overflow } = document.body.style;
+        document.body.style.overflow = 'hidden';
+        const onKey = (event: KeyboardEvent) => {
+            if (event.ctrlKey || event.metaKey || event.altKey) return;
+            if (event.key === '0') return setView(WHOLE);
+            const [factor, x, y] = KEYS[event.key] ?? [];
+            if (factor === undefined) return;
+            event.preventDefault();
+            move(factor, true, { x: 0, y: 0 }, { x: x!, y: y! });
+        };
+        // Posé à la main : par React, la page garderait la molette pour elle.
+        const onWheel = (event: WheelEvent) => {
+            event.preventDefault();
+            const pixels = event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 33 : 1);
+            // Deux doigts sur un pavé tactile : le navigateur annonce « ctrl » et de tout petits pas.
+            const amount = pixels * (event.ctrlKey ? 0.01 : 0.002);
+            move(Math.exp(-Math.min(0.4, Math.max(-0.4, amount))), false, { x: event.clientX, y: event.clientY });
+        };
+        window.addEventListener('keydown', onKey);
+        dialog.addEventListener('wheel', onWheel, { passive: false });
+        return () => {
+            document.body.style.overflow = overflow;
+            window.removeEventListener('keydown', onKey);
+            dialog.removeEventListener('wheel', onWheel);
+        };
+    }, [open, move]);
 
     const openViewer = () => {
-        clearTimeout(closeTimerRef.current);
-        resetZoom();
-        setMounted(true);
-        requestAnimationFrame(() => requestAnimationFrame(() => setVisible(true)));
+        setView(WHOLE);
+        setOpen(true);
+        dialogRef.current?.showModal();
     };
 
-    const closeViewer = useCallback(() => {
-        setVisible(false);
-        setDragging(false);
-        clearTimeout(closeTimerRef.current);
-        closeTimerRef.current = setTimeout(() => setMounted(false), CLOSE_DURATION_MS);
-    }, []);
-
-    useEffect(() => {
-        return () => {
-            clearTimeout(closeTimerRef.current);
-            clearTimeout(wheelTimerRef.current);
-        };
-    }, []);
-
-    useEffect(() => {
-        if (!mounted) return;
-        const prevOverflow = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === "Escape") {
-                closeViewer();
-            } else if (e.key === "+" || e.key === "=") {
-                setScale((s) => clampScale(s * 1.35));
-            } else if (e.key === "-") {
-                setScale((s) => {
-                    const next = clampScale(s / 1.35);
-                    if (next === 1) setOffset({ x: 0, y: 0 });
-                    return next;
-                });
-            } else if (e.key === "0") {
-                setScale(1);
-                setOffset({ x: 0, y: 0 });
-            }
-        };
-
-        window.addEventListener("keydown", onKey);
-        return () => {
-            document.body.style.overflow = prevOverflow;
-            window.removeEventListener("keydown", onKey);
-        };
-    }, [mounted, closeViewer]);
-
-    const stepZoom = (factor: number) => {
-        setScale((s) => {
-            const next = clampScale(s * factor);
-            if (next === 1) setOffset({ x: 0, y: 0 });
-            return next;
-        });
+    const down = (event: PointerEvent<HTMLDivElement>) => {
+        if (event.button !== 0) return;
+        const point = { x: event.clientX, y: event.clientY };
+        if (!fingers.current.size) press.current = { from: point, onImage: event.target instanceof HTMLImageElement, moved: false };
+        fingers.current.set(event.pointerId, point);
+        event.currentTarget.setPointerCapture(event.pointerId);
     };
 
-    const handleWheel = (e: React.WheelEvent) => {
-        e.preventDefault();
-        setWheeling(true);
-        clearTimeout(wheelTimerRef.current);
-        wheelTimerRef.current = setTimeout(() => setWheeling(false), 120);
-        const factor = e.deltaY < 0 ? 1.2 : 1 / 1.2;
-        stepZoom(factor);
-    };
-
-    const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-        if (e.button !== 0) return;
-        dragRef.current = {
-            active: true,
-            moved: false,
-            startX: e.clientX,
-            startY: e.clientY,
-            originX: offset.x,
-            originY: offset.y,
-        };
-        if (scale > 1) {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            setDragging(true);
-        }
-    };
-
-    const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-        if (!dragRef.current.active) return;
-        const dx = e.clientX - dragRef.current.startX;
-        const dy = e.clientY - dragRef.current.startY;
-        if (Math.hypot(dx, dy) > 5) dragRef.current.moved = true;
-        if (scale > 1) {
-            setOffset({
-                x: dragRef.current.originX + dx,
-                y: dragRef.current.originY + dy,
-            });
-        }
-    };
-
-    const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-        const wasMoved = dragRef.current.moved;
-        dragRef.current.active = false;
-        setDragging(false);
-        if (wasMoved) return;
-
-        const target = e.target as HTMLElement;
-        if (target.tagName !== "IMG") {
-            closeViewer();
-            return;
-        }
-
-        if (scale > 1) {
-            resetZoom();
+    const drag = (event: PointerEvent<HTMLDivElement>) => {
+        const before = fingers.current.get(event.pointerId);
+        if (!before) return;
+        const now = { x: event.clientX, y: event.clientY };
+        fingers.current.set(event.pointerId, now);
+        const other = [...fingers.current].find(([id]) => id !== event.pointerId)?.[1];
+        if (other) {
+            press.current.moved = true;
+            // Le premier écart peut être nul : les deux doigts au même endroit.
+            const factor = distance(now, other) / (distance(before, other) || 1);
+            move(factor || 1, false, middle(before, other), middle(now, other));
         } else {
-            setScale(DOUBLE_SCALE);
-            setOffset({
-                x: (window.innerWidth / 2 - e.clientX) * 1.4,
-                y: (window.innerHeight / 2 - e.clientY) * 1.4,
-            });
+            if (distance(now, press.current.from) > 5) press.current.moved = true;
+            move(1, false, before, now);
         }
     };
 
-    const controlBtn =
-        "h-9 w-9 rounded-full bg-surface-muted/90 border border-white/15 text-foreground hover:bg-[#2A2A35] hover:border-white/30 flex items-center justify-center transition-colors";
+    const up = (event: PointerEvent<HTMLDivElement>) => void fingers.current.delete(event.pointerId);
+
+    const click = () => {
+        const { from, onImage, moved } = press.current;
+        if (moved) return;
+        if (!onImage) dialogRef.current?.close();
+        else if (view.scale > 1) setView(WHOLE);
+        else move(CLICK_SCALE, true, from);
+    };
+
+    const control = "h-9 rounded-full bg-surface-muted/90 border border-white/15 text-xs font-medium text-foreground hover:bg-[#2A2A35] hover:border-white/30 inline-flex items-center justify-center gap-1.5 transition-colors";
+    const percent = `${Math.round(view.scale * 100)}%`;
 
     return (
         <>
             <button
                 type="button"
                 onClick={openViewer}
-                aria-label={`Zoom image: ${alt}`}
-                className="group relative block w-full cursor-zoom-in focus:outline-none"
+                aria-label={`Click to zoom: ${alt}`}
+                className="group relative block w-full cursor-zoom-in -outline-offset-2!"
             >
                 <FullImage
                     src={src}
@@ -192,78 +159,68 @@ export function ClipImageViewer({ src, fullSrc, alt, width, height }: ClipImageV
                 </span>
             </button>
 
-            {isClient && mounted && createPortal(
-                <div
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label={alt}
-                    className={`fixed inset-0 z-[80] bg-black/92 backdrop-blur-md flex flex-col select-none transition-opacity duration-[230ms] ${
-                        visible ? "opacity-100" : "opacity-0"
-                    }`}
-                >
-                    <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5">
-                        <button type="button" onClick={() => stepZoom(1 / 1.35)} aria-label="Zoom out" className={controlBtn}>
-                            <ZoomOut className="w-4 h-4" aria-hidden="true" />
-                        </button>
-                        <button
-                            type="button"
-                            onClick={resetZoom}
-                            aria-label="Reset zoom"
-                            className="h-9 px-3 rounded-full bg-surface-muted/90 border border-white/15 text-xs font-mono font-medium text-foreground hover:bg-[#2A2A35] hover:border-white/30 transition-colors"
-                        >
-                            {Math.round(scale * 100)}%
-                        </button>
-                        <button type="button" onClick={() => stepZoom(1.35)} aria-label="Zoom in" className={controlBtn}>
-                            <ZoomIn className="w-4 h-4" aria-hidden="true" />
-                        </button>
-                        <button
-                            type="button"
-                            onClick={closeViewer}
-                            aria-label="Close zoom view"
-                            className="h-9 px-3.5 rounded-full bg-surface-muted/90 border border-white/15 text-xs font-medium text-foreground hover:bg-[#2A2A35] hover:border-white/30 inline-flex items-center gap-1.5 transition-colors ml-1"
-                        >
-                            <X className="w-4 h-4" aria-hidden="true" />
-                            Close
-                        </button>
-                    </div>
+            <dialog
+                ref={dialogRef}
+                aria-label={alt}
+                onClose={() => {
+                    setOpen(false);
+                    fingers.current.clear();
+                }}
+                className="fixed inset-0 m-0 w-full h-full max-w-none max-h-none overflow-hidden bg-black/92 backdrop-blur-md text-foreground select-none touch-none opacity-0 open:opacity-100 starting:open:opacity-0 transition-[opacity,overlay,display] transition-discrete duration-200 motion-reduce:transition-none"
+            >
+                <div className="absolute top-4 right-4 z-10 flex items-center gap-1.5">
+                    <button type="button" onClick={() => move(1 / STEP, true)} aria-label="Zoom out" className={`${control} w-9`}>
+                        <ZoomOut className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                    <button type="button" onClick={() => setView(WHOLE)} aria-label={`Reset zoom (${percent})`} className={`${control} px-3 font-mono`}>
+                        {percent}
+                    </button>
+                    <button type="button" onClick={() => move(STEP, true)} aria-label="Zoom in" className={`${control} w-9`}>
+                        <ZoomIn className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                    <button type="button" onClick={() => dialogRef.current?.close()} aria-label="Close zoom view" className={`${control} px-3.5 ml-1`}>
+                        <X className="w-4 h-4" aria-hidden="true" />
+                        Close
+                    </button>
+                </div>
 
-                    <div
-                        onWheel={handleWheel}
-                        onPointerDown={handlePointerDown}
-                        onPointerMove={handlePointerMove}
-                        onPointerUp={handlePointerUp}
-                        className={`flex-1 w-full h-full overflow-hidden flex items-center justify-center touch-none transition-[transform,opacity] duration-250 ease-out ${
-                            visible ? "scale-100 opacity-100" : "scale-95 opacity-0"
-                        } ${scale > 1 ? (dragging ? "cursor-grabbing" : "cursor-grab") : "cursor-zoom-in"}`}
-                    >
-                        {/* Agrandie pour de vrai, et non par « scale » : un iPhone étirerait l'image déjà réduite à l'écran, toute floue. */}
+                <div
+                    onPointerDown={down}
+                    onPointerMove={drag}
+                    onPointerUp={up}
+                    onPointerCancel={up}
+                    onClick={click}
+                    className={`h-full flex items-center justify-center ${view.scale > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                >
+                    {/* Agrandie pour de vrai, et non par « scale » : l'iPhone étirerait l'image déjà réduite à l'écran, toute floue. */}
+                    {open !== null && (
                         <div
-                            className="relative shrink-0"
+                            ref={frameRef}
                             style={{
                                 width: `min(${width}px, 94vw, ${90 * width / height}vh)`,
                                 aspectRatio: `${width} / ${height}`,
-                                transform: `translate(${offset.x}px, ${offset.y}px)`,
-                                transition: dragging || wheeling ? "none" : `transform ${ZOOM_EASE}`,
+                                transform: `translate(${view.x}px, ${view.y}px)`,
                             }}
+                            className={`relative shrink-0 ${view.smooth ? 'transition-transform duration-300 ease-out motion-reduce:transition-none' : ''}`}
                         >
-                            <img
-                                src={fullSrc}
+                            <FullImage
+                                always
+                                src={src}
+                                fullSrc={fullSrc}
                                 alt={alt}
                                 draggable={false}
                                 style={{
-                                    width: `${scale * 100}%`,
-                                    height: `${scale * 100}%`,
-                                    left: `${(1 - scale) * 50}%`,
-                                    top: `${(1 - scale) * 50}%`,
-                                    transition: dragging || wheeling ? "none" : ["width", "height", "left", "top"].map(name => `${name} ${ZOOM_EASE}`).join(", "),
+                                    width: `${view.scale * 100}%`,
+                                    height: `${view.scale * 100}%`,
+                                    left: `${(1 - view.scale) * 50}%`,
+                                    top: `${(1 - view.scale) * 50}%`,
                                 }}
-                                className="absolute max-w-none"
+                                className={`absolute max-w-none ${view.scale > 1 ? '' : 'cursor-zoom-in'} ${view.smooth ? 'transition-[width,height,left,top] duration-300 ease-out motion-reduce:transition-none' : ''}`}
                             />
                         </div>
-                    </div>
-                </div>,
-                document.body
-            )}
+                    )}
+                </div>
+            </dialog>
         </>
     );
 }

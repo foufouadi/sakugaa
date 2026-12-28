@@ -9,8 +9,10 @@ export interface Account {
     /** Adresse de la photo choisie. */
     avatar: string | null;
     admin: boolean;
-    /** Réponses et mentions pas encore lues. */
+    /** Réponses, mentions et décisions sur ses clips pas encore lues. */
     unread: number;
+    /** Peut proposer un clip en ce moment. */
+    posting: boolean;
 }
 
 export class ApiError extends Error {}
@@ -43,16 +45,22 @@ export function setAccount(next: Account | null) {
 /** Compte connecté. Sans le cookie témoin, aucun appel au serveur. */
 export function loadAccount(): Promise<Account | null> {
     return loading ??= (document.cookie.split('; ').includes('signed_in=1')
-        ? api<{ user: Account | null }>('me').then(({ user }) => user).catch(() => null)
+        ? api<{ user: Account | null }>('me').then(({ user }) => user)
         : Promise.resolve(null)
     ).then(user => {
         setAccount(user);
         return user;
+    }, () => {
+        // Le site ne répond pas : comme sans compte pour l'instant, mais la prochaine demande réessaiera.
+        setAccount(null);
+        loading = null;
+        return null;
     });
 }
 
-export async function markNotificationsSeen() {
-    await api('notifications/seen', 'POST').catch(() => undefined);
+/** Réponses et mentions, ou décisions sur ses clips : la page du compte montre les deux. */
+export async function markSeen(what: 'notifications' | 'posts') {
+    await api(`${what}/seen`, 'POST').catch(() => undefined);
     if (account) setAccount({ ...account, unread: 0 });
 }
 

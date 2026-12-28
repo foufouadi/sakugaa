@@ -7,6 +7,7 @@ import { AvatarPicker } from "@/components/avatar";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { GoogleButton } from "@/components/google-button";
 import { Moderation } from "@/components/moderation";
+import { MyPosts } from "@/components/my-posts";
 import { Notifications } from "@/components/notifications";
 import { api, errorCode, setAccount, useAccount, type Account } from "@/lib/account";
 import { LOCAL_PATH, NAME_PATTERN } from "@/lib/account-rules";
@@ -85,7 +86,7 @@ function SessionCard() {
             <div className="mt-7 pt-6 border-t border-border">
                 <button type="button" className="text-sm text-rose-400 underline underline-offset-4 hover:text-rose-300" onClick={() => setConfirming(true)}>Delete my account</button>
                 {confirming && (
-                    <ConfirmDialog title="Delete your account?" text="Your picture, favorites and comments will be deleted too. This cannot be undone." action="Delete" onConfirm={() => void leave('me', 'DELETE')} onClose={() => setConfirming(false)} />
+                    <ConfirmDialog title="Delete your account?" text="Your picture, favorites, comments and clips will be deleted too. This cannot be undone." action="Delete" onConfirm={() => void leave('me', 'DELETE')} onClose={() => setConfirming(false)} />
                 )}
             </div>
             {problem === 'recent' ? (
@@ -122,6 +123,7 @@ export function AccountPanel() {
     return (
         <div className="space-y-6">
             {account.name && <Notifications />}
+            {account.name && <MyPosts posting={account.posting} />}
             <NameForm account={account} next={localPath(params.get('next'))} />
             <SessionCard />
             {account.admin && (

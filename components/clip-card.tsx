@@ -40,8 +40,12 @@ export function ClipCard({ clip, priority, className }: { clip: ClipCardData; pr
 /** « first » : la liste commence en haut de la page. */
 export function ClipGrid({ clips, first = false }: { clips: ClipCardData[]; first?: boolean }) {
     return (
-        <div className={CARD_GRID}>
-            {clips.map((clip, i) => <ClipCard key={clip.id} clip={clip} priority={first ? cardPriority(i) : undefined} />)}
-        </div>
+        <>
+            {/* Pour les lecteurs d'écran, qui vont de titre en titre. */}
+            {first && <h2 className="sr-only">Clips</h2>}
+            <div className={CARD_GRID}>
+                {clips.map((clip, i) => <ClipCard key={clip.id} clip={clip} priority={first ? cardPriority(i) : undefined} />)}
+            </div>
+        </>
     );
 }

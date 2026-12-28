@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Priority } from "@/components/card-grid";
 
 interface ClipImageProps {
@@ -13,13 +13,16 @@ interface ClipImageProps {
 }
 
 const fill = "absolute inset-0 w-full h-full object-cover";
+const never = () => () => {};
 
 export function ClipImage({ frame, poster, alt, priority }: ClipImageProps) {
     const loading = priority ? 'eager' : 'lazy';
     const urgency = priority === 'first' ? 'high' : 'auto';
     const ref = useRef<HTMLImageElement>(null);
     const [failed, setFailed] = useState(false);
-    const [loaded, setLoaded] = useState(false);
+    /** La page vient d'arriver du serveur : une image du haut se montre dès qu'elle est là, sans attendre que React soit prêt. */
+    const isFirstView = useSyncExternalStore(never, () => false, () => true);
+    const [loaded, setLoaded] = useState(isFirstView && priority !== undefined);
     const sharp = frame && !failed ? frame : '';
 
     useEffect(() => {

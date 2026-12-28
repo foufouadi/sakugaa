@@ -3,7 +3,7 @@
 const COMMON_RATES = [24000 / 1001, 25, 30000 / 1001, 48, 50, 60000 / 1001];
 
 /** Durée d'une image la plus courante dans l'anime (23,976 images par seconde). */
-export const DEFAULT_FRAME_DURATION = 1001 / 24000;
+export const FRAME = 1001 / 24000;
 
 /**
  * Affine la durée d'une image à partir des écarts mesurés pendant la lecture.

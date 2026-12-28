@@ -2,19 +2,10 @@
  * Le strict nécessaire pour ranger des images VP8 dans un fichier WebM, sans son. Sert quand le
  * navigateur ne sait pas fabriquer de H.264 (Firefox sous Linux) : VP8 y est bien plus rapide que VP9.
  */
+import { concat } from '@/lib/mp4-window';
 import type { Sample } from '@/lib/mp4-write';
 
 type Bytes = Uint8Array<ArrayBuffer>;
-
-function join(parts: Uint8Array[]): Bytes {
-    const result = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-    let at = 0;
-    for (const part of parts) {
-        result.set(part, at);
-        at += part.length;
-    }
-    return result;
-}
 
 /** Entier en gros-boutiste sur `length` octets. */
 function bytes(value: number, length: number): Bytes {
@@ -26,8 +17,8 @@ const size = (value: number) => Math.max(1, Math.ceil(Math.log2(value + 1) / 8))
 
 /** Élément : son numéro, sa longueur sur huit octets, son contenu. */
 const element = (id: number, ...content: Uint8Array[]): Bytes => {
-    const body = join(content);
-    return join([bytes(id, size(id)), Uint8Array.of(1), bytes(body.length, 7), body]);
+    const body = concat(content);
+    return concat([bytes(id, size(id)), Uint8Array.of(1), bytes(body.length, 7), body]);
 };
 const number = (id: number, value: number) => element(id, bytes(value, size(value)));
 const text = (id: number, value: string) => element(id, Uint8Array.from(value, char => char.charCodeAt(0)));

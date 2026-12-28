@@ -1,15 +1,15 @@
 /** Lecture d'une vidéo de Sakugabooru par morceaux : jamais le fichier entier. */
 import { fetchWithTimeout } from '@/lib/edge-cache';
 import { findTrailingIndex, joinHeadAndIndex } from '@/lib/mp4';
+import { SOURCE_HEADERS } from '@/lib/source-headers';
 
 const HEAD_BYTES = 1_000_000;
 const MAX_INDEX_BYTES = 2_000_000;
-const HEADERS = { 'User-Agent': 'Sakugaa/1.0 (https://sakugaa.com)' };
 
 export const sourceVideo = (file: string) => `https://www.sakugabooru.com/data/${file}`;
 
 export async function readRange(url: string, range: string, maxBytes: number): Promise<Uint8Array<ArrayBuffer>> {
-    const response = await fetchWithTimeout(url, { headers: { ...HEADERS, Range: `bytes=${range}` } });
+    const response = await fetchWithTimeout(url, { headers: { ...SOURCE_HEADERS, Range: `bytes=${range}` } });
     // Sans réponse partielle, on recevrait la vidéo entière.
     if (response.status !== 206 || Number(response.headers.get('content-length')) > maxBytes) {
         await response.body?.cancel();
