@@ -105,8 +105,8 @@ export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
     };
     const submit = (event: SubmitEvent) => {
         event.preventDefault();
-        // Entrée choisit l'étiquette tapée, sinon la première proposée ; elle n'envoie jamais rien.
-        const exact = matches.find(({ name }) => name === typed && isFree(name)) ?? shown[0];
+        // Entrée choisit l'étiquette tapée, sinon la première proposée, sinon la crée ; elle n'envoie jamais rien.
+        const exact = matches.find(({ name }) => name === typed && isFree(name)) ?? shown[0] ?? (isNew && index ? { name: typed, kind: group } : undefined);
         if (text.trim() && exact) pick(exact);
     };
     const send = async () => {
@@ -185,13 +185,20 @@ export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
                 : typed === null ? text.trim().length > 1 && <p role="status" className="mt-4 text-sm text-muted-foreground">Please use plain letters and numbers, like “Sasuke Uchiha”.</p>
                     : isNew && index && (
                         <div className="mt-4 rounded-xl border border-dashed border-white/20 p-4">
-                            <p className="text-sm text-foreground">{there.length + shown.length > 0 ? `Or add “${pretty(typed)}” as a new tag. What is it?` : `“${pretty(typed)}” is new. What is it?`}</p>
-                            <div className="mt-3 flex flex-wrap gap-2">
+                            <p className="text-sm text-foreground">{there.length + shown.length > 0 ? 'Not in the list? Create it.' : 'This tag doesn\'t exist yet. You can create it.'}</p>
+                            <p id={`${id}-kind`} className="mt-3 text-sm text-muted-foreground">What is it?</p>
+                            <div role="group" aria-labelledby={`${id}-kind`} className="mt-2 flex flex-wrap gap-2">
                                 {GROUP_IDS.map(key => (
-                                    <button key={key} type="button" title={TAG_GROUPS[key].hint} onClick={() => pick({ name: typed, kind: key })} disabled={chosen.length >= MAX_SENT}
-                                        className={`${chip} border-border text-foreground hover:border-white/35 disabled:opacity-40`}>{TAG_GROUPS[key].label}</button>
+                                    <button key={key} type="button" aria-pressed={key === group} title={TAG_GROUPS[key].hint} onClick={() => setGroup(key)}
+                                        className={`${chip} ${key === group ? 'border-white/60 bg-white/15 text-foreground' : 'border-border text-muted-foreground hover:border-white/35 hover:text-foreground'}`}>
+                                        {key === group && <Check size={14} aria-hidden="true" />}{TAG_GROUPS[key].label}
+                                    </button>
                                 ))}
                             </div>
+                            <button type="button" onClick={() => pick({ name: typed, kind: group })} disabled={chosen.length >= MAX_SENT}
+                                className="btn-smooth mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-foreground px-6 py-2 text-sm font-semibold text-background hover:bg-white disabled:opacity-40 sm:w-auto touch-manipulation [overflow-wrap:anywhere]">
+                                <Plus size={16} className="shrink-0" aria-hidden="true" /> Add “{pretty(typed)}”
+                            </button>
                         </div>
                     ))}
 
@@ -209,7 +216,7 @@ export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
                         ))}
                     </ul>
                     <button type="button" onClick={() => void send()} disabled={state === 'sending'}
-                        className="btn-smooth mt-4 h-11 w-full rounded-full bg-foreground px-6 text-sm font-semibold text-background hover:bg-white disabled:opacity-60 sm:w-auto touch-manipulation">
+                        className={`btn-smooth mt-4 h-11 w-full rounded-full border px-6 text-sm font-semibold disabled:opacity-60 sm:w-auto touch-manipulation ${text.trim() ? 'border-white/25 text-foreground hover:border-white/50' : 'border-transparent bg-foreground text-background hover:bg-white'}`}>
                         {state === 'sending' ? 'Sending…' : `Send ${chosen.length === 1 ? 'this tag' : `these ${chosen.length} tags`}`}
                     </button>
                 </div>
