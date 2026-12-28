@@ -14,13 +14,13 @@ export function Footer() {
                     <span>© {new Date().getFullYear()} Foued Attar</span>
                 </div>
                 <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-                    <Link href="/about" className="hover:text-foreground transition-colors">About</Link>
+                    <Link href="/about" prefetch={false} className="hover:text-foreground transition-colors">About</Link>
                     <Link href="/sakuga" prefetch={false} className="hover:text-foreground transition-colors">What is sakuga?</Link>
                     {(open || count > 0) && <Link href="/posts" prefetch={false} className="hover:text-foreground transition-colors">Clips from visitors</Link>}
-                    <Link href="/updates" className="hover:text-foreground transition-colors">Updates</Link>
-                    <Link href="/contact" className="hover:text-foreground transition-colors">Contact</Link>
-                    <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
-                    <Link href="/legal" className="hover:text-foreground transition-colors">Legal</Link>
+                    <Link href="/updates" prefetch={false} className="hover:text-foreground transition-colors">Updates</Link>
+                    <Link href="/contact" prefetch={false} className="hover:text-foreground transition-colors">Contact</Link>
+                    <Link href="/privacy" prefetch={false} className="hover:text-foreground transition-colors">Privacy</Link>
+                    <Link href="/legal" prefetch={false} className="hover:text-foreground transition-colors">Legal</Link>
                     <a href="https://www.tiktok.com/@sakugaa" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors">TikTok</a>
                     <a href="https://x.com/foufouadi_" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors">Twitter</a>
                     <a href="https://github.com/foufouadi/sakugaa" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors">GitHub</a>
