@@ -24,13 +24,13 @@ const runWith = ({ run }: ReturnType<typeof createPool>) => ({ describe: run, sc
 export type ReadScene = (signal: AbortSignal, onRead: (share: number) => void) => Promise<Drawn | null>;
 export async function openScene(films: [FrameReader, FrameReader], sources: [string, string], signal: AbortSignal, onRead: (share: number) => void): Promise<Drawn | null> {
     const shares = [0, 0];
-    const [a, b] = await Promise.all(films.map((film, side) => readFilm(sources[side]!, film.source, signal, share => {
-        shares[side] = share;
-        onRead((shares[0]! + shares[1]!) / 2);
-    })));
-    if (!a || !b) return null;
     const pool = createPool(signal);
     try {
+        const [a, b] = await Promise.all(films.map((film, side) => readFilm(pool.run, sources[side]!, film.source, signal, share => {
+            shares[side] = share;
+            onRead((shares[0]! + shares[1]!) / 2);
+        })));
+        if (!a || !b) return null;
         const look = lookAt(a, b, wholeFraming, ratioOf(a.images[0]!), runWith(pool));
         const links: number[] = [];
         while (links.length < a.images.length) {

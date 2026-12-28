@@ -16,7 +16,7 @@ import { exactEdges, FRAME, type Alike, type Frames, type Passage } from '@/lib/
 import { exactPoses, type Film } from '@/lib/exact-poses';
 import { joinPieces, type Piece } from '@/lib/pieces';
 import type { Rates } from '@/lib/match-record';
-import { FINE } from '@/lib/poses';
+import { createShrinker, shrinkFrame, type ShrinkJob } from '@/lib/shrink';
 
 /** Une image sur deux suffit pour la recherche ; le réglage final se fait à l'image près. */
 const STEP = 2 * FRAME;
@@ -26,6 +26,7 @@ const SEEK_TIMEOUT_MS = 4000;
 
 /** Plus serré, un seul décalage pour toute la vidéo n'est plus assez sûr. */
 const MIN_SINGLE_ZOOM = 0.7;
+type Pool = ReturnType<typeof createPool>;
 /** Image à montrer pendant la recherche. */
 type Picture = HTMLVideoElement | VideoFrame | HTMLImageElement;
 
@@ -155,43 +156,6 @@ function close(video: HTMLVideoElement) {
     video.load();
 }
 
-/** Réduit une image à une petite version en gris, dans son propre format. */
-function createShrinker(videoWidth: number, videoHeight: number, scale = 1) {
-    const canvas = document.createElement('canvas');
-    const width = canvas.width = W * scale;
-    const height = canvas.height = scale * Math.max(8, Math.min(2 * W, Math.round((W * videoHeight) / videoWidth)));
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (!context) throw new Error('Canvas indisponible');
-    context.imageSmoothingQuality = 'high';
-
-    return (picture: CanvasImageSource): Gray => {
-        context.drawImage(picture, 0, 0, width, height);
-        const { data } = context.getImageData(0, 0, width, height);
-        const gray = new Float32Array(width * height);
-        for (let i = 0; i < gray.length; i++) gray[i] = (data[4 * i]! * 0.3 + data[4 * i + 1]! * 0.59 + data[4 * i + 2]! * 0.11) / 255;
-        return { data: gray, width, height };
-    };
-}
-
-/** Avec une boucle : pour chaque image lue, Uint8Array.from et sa fonction prendraient presque autant de temps que le décodage. */
-function toBytes({ data, width, height }: Gray): Gray {
-    const bytes = new Uint8Array(data.length);
-    for (let i = 0; i < data.length; i++) bytes[i] = Math.round(data[i]! * 255);
-    return { data: bytes, width, height };
-}
-
-/** Version deux fois plus petite, pour la première recherche. */
-function halve({ data, width, height }: Gray): Gray {
-    const half = new Float32Array((width * height) / 4);
-    for (let y = 0, at = 0; y < height; y += 2) {
-        for (let x = 0; x < width; x += 2, at++) {
-            const i = y * width + x;
-            half[at] = (data[i]! + data[i + 1]! + data[i + width]! + data[i + width + 1]!) / 4;
-        }
-    }
-    return { data: half, width: width / 2, height: height / 2 };
-}
-
 function createReader(video: HTMLVideoElement, signal: AbortSignal) {
     const shrink = createShrinker(video.videoWidth, video.videoHeight);
     return async (time: number): Promise<Gray> => {
@@ -206,45 +170,72 @@ function createReader(video: HTMLVideoElement, signal: AbortSignal) {
 const countOf = (duration: number) => Math.min(MAX_SAMPLES, Math.ceil((duration - FRAME / 2) / STEP));
 /** Images gardées à la vraie cadence : deux minutes à 60 images par seconde. */
 const MAX_FILM = 7200;
-/** Une image montrée sur ce nombre : les dessiner toutes ralentirait la lecture. */
+/** L'écran suit une image sur ce nombre : les montrer toutes ralentirait la lecture. */
 const SHOWN_EVERY = 6;
 
+/** Une image sur ce nombre est aussi réduite dans la page. */
+const CHECKED_EVERY = 64;
+/** Écart moyen permis entre les deux, sur 255. */
+const TOLERANCE = 4;
+function isSame({ data: x }: Gray, { data: y }: Gray): boolean {
+    let gap = 0;
+    for (let i = 0; i < x.length; i++) gap += Math.abs(x[i]! - y[i]!);
+    return gap <= TOLERANCE * x.length;
+}
+
 /** Toutes les images d'un coup ; null si le navigateur ne sait pas décoder cette vidéo. */
-async function decodeSamples(source: Source, signal: AbortSignal, report: Report): Promise<Pick<Samples, 'images' | 'between' | 'film'> | null> {
-    const all: Gray[] = [];
-    let shrink: ReturnType<typeof createShrinker> | undefined;
+async function decodeSamples(run: Pool['run'], source: Source, signal: AbortSignal, report: Report): Promise<Pick<Samples, 'images' | 'between' | 'film'> | null> {
+    let format: { width: number; height: number } | undefined;
+    let asked = 0;
+    /** À chaque essai les siennes : une image en retard d'un essai raté n'y entre pas. */
     let film: Film = { images: [], starts: [] };
-    const complete = await decodeFrames(source, (duration, starts) => {
+    let all: Gray[] = [];
+    /** Les images se réduisent à côté de la page, sauf si ce navigateur ne les y rend pas pareil : toute la recherche en serait faussée. */
+    let aside = true;
+    const decode = () => decodeFrames(source, (duration, starts) => {
         film = { images: [], starts: [...starts, Math.max(duration, starts.at(-1)! + FRAME / 2)] };
+        all = [];
         const total = countOf(duration);
         report({ total });
-        return Array.from({ length: total * 2 }, (_, i) => FRAME / 2 + i * FRAME);
-    }, signal, (frame, indexes, order) => {
-        shrink ??= createShrinker(frame.displayWidth, frame.displayHeight, FINE.width / W);
-        const picture = shrink(frame);
-        if (order < MAX_FILM) film.images[order] = toBytes(picture);
-        const small = indexes.length ? halve(picture) : undefined;
-        for (const index of indexes) all[index] = small!;
-        const last = indexes.at(-1);
-        if (last !== undefined) report({ read: (last + 1) >> 1 }, order % SHOWN_EVERY ? undefined : frame);
+        asked = total * 2;
+        return Array.from({ length: asked }, (_, i) => FRAME / 2 + i * FRAME);
+    }, signal, async (frame, indexes, order) => {
+        const [{ images }, samples] = [film, all];
+        try {
+            const last = indexes.at(-1);
+            if (last !== undefined && (order % SHOWN_EVERY === 0 || last === asked - 1)) report({ read: (last + 1) >> 1 }, frame);
+            format ??= { width: frame.displayWidth, height: frame.displayHeight };
+            const job: ShrinkJob = { kind: 'shrink', frame, ...format };
+            const own = !aside || order % CHECKED_EVERY === 0 ? shrinkFrame({ ...job, frame: frame.clone() }) : null;
+            const { fine, small } = aside || !own ? await run(job) : own;
+            if (own && !isSame(own.fine, fine)) {
+                aside = false;
+                throw new Error('Image différente à côté de la page');
+            }
+            if (order < MAX_FILM) images[order] = fine;
+            for (const index of indexes) samples[index] = small;
+        } finally {
+            frame.close();
+        }
     });
+    const complete = await decode() || (!aside && await decode());
     film.starts.length = Math.min(film.starts.length, film.images.length + 1);
     return complete ? { film, images: all.filter((_, i) => i % 2 === 0), between: all.filter((_, i) => i % 2 === 1) } : null;
 }
 
 /** Toutes les images d'une vidéo déjà ouverte ; null si ce navigateur ne sait pas les sortir. « onRead » : part déjà lue. */
-export async function readFilm(src: string, source: Source, signal: AbortSignal, onRead: (share: number) => void): Promise<Film | null> {
+export async function readFilm(run: Pool['run'], src: string, source: Source, signal: AbortSignal, onRead: (share: number) => void): Promise<Film | null> {
     const known = readAt(src)?.film;
     if (known) return known;
     const side = { read: 0, total: 0 };
-    const samples = await decodeSamples(source, signal, change => {
+    const samples = await decodeSamples(run, source, signal, change => {
         Object.assign(side, change);
         onRead(side.total ? side.read / side.total : 0);
     });
     return samples?.film ?? null;
 }
 
-async function readSamples(src: string, signal: AbortSignal, report: Report): Promise<Samples> {
+async function readSamples(run: Pool['run'], src: string, signal: AbortSignal, report: Report): Promise<Samples> {
     const known = recent.get(src);
     if (known) {
         // Remis en dernier : une vidéo affichée ne doit pas être effacée.
@@ -260,7 +251,7 @@ async function readSamples(src: string, signal: AbortSignal, report: Report): Pr
         const file = await gifToVideo(incoming.file, signal);
         source = { file, ready: async () => undefined, index: async () => undefined };
     }
-    const decoded = await decodeSamples(source, signal, report);
+    const decoded = await decodeSamples(run, source, signal, report);
     await incoming.complete;
     const blob = new Blob([source.file], { type: 'video/mp4' });
     const url = URL.createObjectURL(blob);
@@ -306,9 +297,14 @@ interface Match {
 }
 
 export async function matchClips(srcA: string, srcB: string, signal: AbortSignal, onProgress: (progress: MatchProgress) => void): Promise<Match> {
-    const { a, b } = await readBoth(srcA, srcB, signal, onProgress);
-    const pieces = await findPieces(a, b, signal, onProgress).catch(() => null);
-    return { pieces, sources: [a.url, b.url], ...(a.film && b.film && { fps: [fpsOf(a.film), fpsOf(b.film)] }) };
+    const pool = createPool(signal);
+    try {
+        const { a, b } = await readBoth(pool.run, srcA, srcB, signal, onProgress);
+        const pieces = await findPieces(pool.run, a, b, signal, onProgress).catch(() => null);
+        return { pieces, sources: [a.url, b.url], ...(a.film && b.film && { fps: [fpsOf(a.film), fpsOf(b.film)] }) };
+    } finally {
+        pool.close();
+    }
 }
 
 /** Cadence la plus courante : une image tenue plus longtemps ne doit pas la fausser. */
@@ -345,22 +341,22 @@ async function openImage(src: string): Promise<HTMLImageElement> {
 /** Cherche l'image de la vidéo qui va avec un dessin fixe. */
 export async function matchStill(src: string, stillSrc: string, signal: AbortSignal, onProgress: (progress: MatchProgress) => void): Promise<FoundStill> {
     const side: SideProgress = { ...NOT_STARTED };
-    const [samples, image] = await Promise.all([
-        readSamples(src, signal, (change, picture) => {
-            Object.assign(side, change);
-            onProgress({
-                percent: Math.min(1, side.loaded) * LOADING + (side.total ? side.read / side.total : 0) * READING,
-                received: side.received, size: side.size, read: side.read, total: side.total,
-                side: 0, single: true, ...(picture && { picture }), blocked: Boolean(side.blocked),
-            });
-        }),
-        openImage(stillSrc),
-    ]);
-    const images = allFrames(samples);
-    const ratio = ratioOf(images[0]!);
-    const still = createShrinker(image.naturalWidth, image.naturalHeight)(image);
     const pool = createPool(signal);
     try {
+        const [samples, image] = await Promise.all([
+            readSamples(pool.run, src, signal, (change, picture) => {
+                Object.assign(side, change);
+                onProgress({
+                    percent: Math.min(1, side.loaded) * LOADING + (side.total ? side.read / side.total : 0) * READING,
+                    received: side.received, size: side.size, read: side.read, total: side.total,
+                    side: 0, single: true, ...(picture && { picture }), blocked: Boolean(side.blocked),
+                });
+            }),
+            openImage(stillSrc),
+        ]);
+        const images = allFrames(samples);
+        const ratio = ratioOf(images[0]!);
+        const still = createShrinker(image.naturalWidth, image.naturalHeight)(image);
         const { located } = await pool.run({ images, framing: { kind: 'whole', zoom: 1, dx: 0, dy: 0 }, ratio, still });
         const likely = located && located.gain >= LIKELY_STILL;
         return {
@@ -376,7 +372,7 @@ export async function matchStill(src: string, stillSrc: string, signal: AbortSig
 
 const NOT_STARTED: SideProgress = { loaded: 0, received: 0, size: 0, read: 0, total: 0, blocked: false };
 
-async function readBoth(srcA: string, srcB: string, signal: AbortSignal, onProgress: (progress: MatchProgress) => void) {
+async function readBoth(run: Pool['run'], srcA: string, srcB: string, signal: AbortSignal, onProgress: (progress: MatchProgress) => void) {
     const sides: [SideProgress, SideProgress] = [{ ...NOT_STARTED }, { ...NOT_STARTED }];
     const reportFor = (side: 0 | 1): Report => (change, picture) => {
         Object.assign(sides[side], change);
@@ -395,22 +391,11 @@ async function readBoth(srcA: string, srcB: string, signal: AbortSignal, onProgr
             read, total, side, ...(picture && { picture }), blocked: Boolean(left.blocked || right.blocked),
         });
     };
-    const [a, b] = await Promise.all([readSamples(srcA, signal, reportFor(0)), readSamples(srcB, signal, reportFor(1))]);
+    const [a, b] = await Promise.all([readSamples(run, srcA, signal, reportFor(0)), readSamples(run, srcB, signal, reportFor(1))]);
     return { a, b };
 }
 
-type Pool = ReturnType<typeof createPool>;
-
-async function findPieces(a: Samples, b: Samples, signal: AbortSignal, onProgress: (progress: MatchProgress) => void): Promise<Piece[] | null> {
-    const pool = createPool(signal);
-    try {
-        return await findWith(pool.run, a, b, signal, onProgress);
-    } finally {
-        pool.close();
-    }
-}
-
-async function findWith(run: Pool['run'], a: Samples, b: Samples, signal: AbortSignal, onProgress: (progress: MatchProgress) => void): Promise<Piece[] | null> {
+async function findPieces(run: Pool['run'], a: Samples, b: Samples, signal: AbortSignal, onProgress: (progress: MatchProgress) => void): Promise<Piece[] | null> {
     if (Math.min(a.images.length, b.images.length) < MIN_OVERLAP) return null;
 
     const ratio = ratioOf(a.images[0]!);
