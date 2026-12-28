@@ -25,6 +25,8 @@ const LIMITS = {
     post: { each: 6, all: 60 },
     /** Étiquettes proposées par les visiteurs (voir clip-tags.ts). */
     tag: { each: 100, all: 2_000 },
+    /** Les mêmes, sans compte. */
+    openTag: { each: 20, all: 500 },
     /** Messages de la page de contact : chacun est un e-mail. */
     contact: { each: 10, all: 100 },
 };

@@ -2,7 +2,6 @@
 
 import { Check, Plus, Search, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type SubmitEvent } from "react";
-import { GoogleButton } from "@/components/google-button";
 import { api, errorCode, useAccount } from "@/lib/account";
 import { GROUP_IDS, KNOWN_TAGS, knownGroup, loadedGroups, MAX_SENT, parseTag, TAG_GROUPS, TAG_MAX, type AddedList, type TagGroup } from "@/lib/clip-tags";
 import { nameKey } from "@/lib/name-key";
@@ -29,7 +28,6 @@ const problems: Record<string, string> = {
     full: 'Too many tags are waiting right now. Please try again tomorrow.',
     day: 'That\'s a lot of tags for one day, thank you! Please come back tomorrow.',
     slow: 'You are going a bit fast. Please try again in a minute.',
-    signin: 'You are signed out. Please sign in again.',
 };
 
 /** Personnages connus de ces anime, écrits en entier : « Sasuke Uchiha », pas « sasuke ». */
@@ -40,7 +38,7 @@ function charactersOf(lists: Record<string, string[]>, series: string[]): string
     return unique.filter(name => !unique.some(other => other !== name && other.split('_').includes(name))).sort();
 }
 
-/** Bouton « Add a tag », et de quoi en choisir ou en proposer. Rien ne part sans compte. */
+/** Bouton « Add a tag », et de quoi en choisir ou en proposer. Sans compte aussi. */
 export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
     const account = useAccount();
     const id = useId();
@@ -58,13 +56,13 @@ export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
     const signedIn = Boolean(account);
 
     useEffect(() => {
-        if (!open || !signedIn) return;
+        if (!open) return;
         let here = true;
         const keep = <T,>(set: (value: T) => void) => (value: T) => { if (here) set(value); };
         void loadTagIndex().then(keep(setIndex));
         void loadAddedTags().then(keep(setAdded));
         readList<Record<string, string[]>>('/characters.json').then(keep(lists => setPeople(charactersOf(lists, series))), () => {});
-        api<{ waiting: { tag: string }[] }>(`tags?clip=${clipId}`).then(keep(data => setWaiting(data.waiting.map(({ tag }) => tag))), () => {});
+        if (signedIn) api<{ waiting: { tag: string }[] }>(`tags?clip=${clipId}`).then(keep(data => setWaiting(data.waiting.map(({ tag }) => tag))), () => {});
         inputRef.current?.focus({ preventScroll: true });
         return () => { here = false; };
         // « series » est un nouveau tableau à chaque rendu de la page.
@@ -142,93 +140,83 @@ export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
                 <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="btn-smooth -mr-2 -mt-2 h-11 w-11 shrink-0 grid place-items-center rounded-full text-muted-foreground hover:text-foreground"><X size={18} aria-hidden="true" /></button>
             </div>
 
-            {account === null && (
-                <div className="mt-4 space-y-3 text-sm text-foreground">
-                    <p>Sign in to add tags.</p>
-                    <GoogleButton next={`/clips/${clipId}`} />
+            <form role="search" onSubmit={submit} className="relative mt-4">
+                <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <input
+                    ref={inputRef}
+                    type="text"
+                    aria-label="Search a tag"
+                    placeholder="Search a tag, or type a new one"
+                    value={text}
+                    onChange={event => { setText(event.target.value); setState('idle'); }}
+                    maxLength={TAG_MAX}
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    className="h-12 w-full rounded-full border border-border bg-background pl-11 pr-4 text-base text-foreground placeholder:text-muted-foreground focus:border-white/35 focus:outline-none"
+                />
+            </form>
+
+            {!text.trim() && (
+                <div role="group" aria-label="Categories" className="mt-4 flex flex-wrap gap-2">
+                    {GROUP_IDS.filter(key => key !== 'other' || groups.other.length > 0).map(key => (
+                        <button key={key} type="button" aria-pressed={key === group} title={TAG_GROUPS[key].hint} onClick={() => setGroup(key)}
+                            className={`${chip} ${key === group ? 'border-white bg-white text-black' : 'border-border text-muted-foreground hover:border-white/35 hover:text-foreground'}`}>
+                            {TAG_GROUPS[key].many}
+                        </button>
+                    ))}
                 </div>
             )}
-            {account && (
-                <>
-                    <form role="search" onSubmit={submit} className="relative mt-4">
-                        <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                        <input
-                            ref={inputRef}
-                            type="text"
-                            aria-label="Search a tag"
-                            placeholder="Search a tag, or type a new one"
-                            value={text}
-                            onChange={event => { setText(event.target.value); setState('idle'); }}
-                            maxLength={TAG_MAX}
-                            autoComplete="off"
-                            autoCapitalize="none"
-                            spellCheck={false}
-                            className="h-12 w-full rounded-full border border-border bg-background pl-11 pr-4 text-base text-foreground placeholder:text-muted-foreground focus:border-white/35 focus:outline-none"
-                        />
-                    </form>
 
-                    {!text.trim() && (
-                        <div role="group" aria-label="Categories" className="mt-4 flex flex-wrap gap-2">
-                            {GROUP_IDS.filter(key => key !== 'other' || groups.other.length > 0).map(key => (
-                                <button key={key} type="button" aria-pressed={key === group} title={TAG_GROUPS[key].hint} onClick={() => setGroup(key)}
-                                    className={`${chip} ${key === group ? 'border-white bg-white text-black' : 'border-border text-muted-foreground hover:border-white/35 hover:text-foreground'}`}>
-                                    {TAG_GROUPS[key].many}
-                                </button>
-                            ))}
-                        </div>
-                    )}
+            <div className="mt-4 flex max-h-64 flex-wrap gap-2 overflow-y-auto empty:hidden">
+                {shown.map(choice => (
+                    <button key={choice.name} type="button" onClick={() => pick(choice)} disabled={chosen.length >= MAX_SENT}
+                        className={`${chip} border-border bg-surface-muted text-foreground hover:border-white/35 disabled:opacity-40`}>
+                        <Plus size={14} className="text-muted-foreground" aria-hidden="true" />{pretty(choice.name)}
+                        {text.trim() !== '' && <span className="text-xs text-muted-foreground">{TAG_GROUPS[choice.kind].label}</span>}
+                    </button>
+                ))}
+            </div>
+            {!text.trim() && !shown.length && <p className="mt-4 text-sm text-muted-foreground">{group === 'animator' ? 'Type the name of the animator above.' : 'Nothing in this category yet. Type the first one above.'}</p>}
+            {!text.trim() && free.length > shown.length && <p className="mt-3 text-sm text-muted-foreground">And {free.length - shown.length} more. Type a name to find it.</p>}
+            {there.length > 0 && <p role="status" className="mt-4 text-sm text-muted-foreground">Already there: <span className="text-foreground">{there.map(({ name }) => pretty(name)).join(', ')}</span></p>}
 
-                    <div className="mt-4 flex max-h-64 flex-wrap gap-2 overflow-y-auto empty:hidden">
-                        {shown.map(choice => (
-                            <button key={choice.name} type="button" onClick={() => pick(choice)} disabled={chosen.length >= MAX_SENT}
-                                className={`${chip} border-border bg-surface-muted text-foreground hover:border-white/35 disabled:opacity-40`}>
-                                <Plus size={14} className="text-muted-foreground" aria-hidden="true" />{pretty(choice.name)}
-                                {text.trim() !== '' && <span className="text-xs text-muted-foreground">{TAG_GROUPS[choice.kind].label}</span>}
-                            </button>
-                        ))}
-                    </div>
-                    {!text.trim() && !shown.length && <p className="mt-4 text-sm text-muted-foreground">{group === 'animator' ? 'Type the name of the animator above.' : 'Nothing in this category yet. Type the first one above.'}</p>}
-                    {!text.trim() && free.length > shown.length && <p className="mt-3 text-sm text-muted-foreground">And {free.length - shown.length} more. Type a name to find it.</p>}
-                    {there.length > 0 && <p role="status" className="mt-4 text-sm text-muted-foreground">Already there: <span className="text-foreground">{there.map(({ name }) => pretty(name)).join(', ')}</span></p>}
-
-                    {text.trim() !== '' && (already ? <p role="status" className="mt-4 text-sm text-muted-foreground">{already}</p>
-                        : typed === null ? text.trim().length > 1 && <p role="status" className="mt-4 text-sm text-muted-foreground">Please use plain letters and numbers, like “Sasuke Uchiha”.</p>
-                            : isNew && index && (
-                                <div className="mt-4 rounded-xl border border-dashed border-white/20 p-4">
-                                    <p className="text-sm text-foreground">{there.length + shown.length > 0 ? `Or add “${pretty(typed)}” as a new tag. What is it?` : `“${pretty(typed)}” is new. What is it?`}</p>
-                                    <div className="mt-3 flex flex-wrap gap-2">
-                                        {GROUP_IDS.map(key => (
-                                            <button key={key} type="button" title={TAG_GROUPS[key].hint} onClick={() => pick({ name: typed, kind: key })} disabled={chosen.length >= MAX_SENT}
-                                                className={`${chip} border-border text-foreground hover:border-white/35 disabled:opacity-40`}>{TAG_GROUPS[key].label}</button>
-                                        ))}
-                                    </div>
-                                </div>
-                            ))}
-
-                    {chosen.length > 0 && (
-                        <div className="mt-5 border-t border-border pt-5">
-                            <p className="text-sm text-muted-foreground">Your tags{chosen.length >= MAX_SENT && ` (${MAX_SENT} at a time)`}</p>
-                            <ul className="mt-2 flex flex-wrap gap-2">
-                                {chosen.map(({ name, kind }) => (
-                                    <li key={name}>
-                                        <button type="button" onClick={() => setChosen(chosen.filter(other => other.name !== name))} aria-label={`Remove ${pretty(name)}`}
-                                            className={`${chip} border-white/30 bg-[#262630] text-foreground hover:border-white/50`}>
-                                            {pretty(name)} <span className="text-xs text-muted-foreground">{TAG_GROUPS[kind].label}</span> <X size={14} aria-hidden="true" />
-                                        </button>
-                                    </li>
+            {text.trim() !== '' && (already ? <p role="status" className="mt-4 text-sm text-muted-foreground">{already}</p>
+                : typed === null ? text.trim().length > 1 && <p role="status" className="mt-4 text-sm text-muted-foreground">Please use plain letters and numbers, like “Sasuke Uchiha”.</p>
+                    : isNew && index && (
+                        <div className="mt-4 rounded-xl border border-dashed border-white/20 p-4">
+                            <p className="text-sm text-foreground">{there.length + shown.length > 0 ? `Or add “${pretty(typed)}” as a new tag. What is it?` : `“${pretty(typed)}” is new. What is it?`}</p>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                                {GROUP_IDS.map(key => (
+                                    <button key={key} type="button" title={TAG_GROUPS[key].hint} onClick={() => pick({ name: typed, kind: key })} disabled={chosen.length >= MAX_SENT}
+                                        className={`${chip} border-border text-foreground hover:border-white/35 disabled:opacity-40`}>{TAG_GROUPS[key].label}</button>
                                 ))}
-                            </ul>
-                            <button type="button" onClick={() => void send()} disabled={state === 'sending'}
-                                className="btn-smooth mt-4 h-11 w-full rounded-full bg-foreground px-6 text-sm font-semibold text-background hover:bg-white disabled:opacity-60 sm:w-auto touch-manipulation">
-                                {state === 'sending' ? 'Sending…' : `Send ${chosen.length === 1 ? 'this tag' : `these ${chosen.length} tags`}`}
-                            </button>
+                            </div>
                         </div>
-                    )}
-                    {state === 'sent' && <p role="status" className="mt-5 flex items-center gap-2 text-sm text-foreground"><Check size={16} className="text-emerald-400" aria-hidden="true" /> Thanks! You&apos;ll see them here once I&apos;ve checked them.</p>}
-                    {problem && <p role="alert" className="mt-4 text-sm text-rose-400">{problem}</p>}
-                    {waiting.length > 0 && <p className="mt-4 text-sm text-muted-foreground">Waiting to be checked: {waiting.map(pretty).join(', ')}</p>}
-                </>
+                    ))}
+
+            {chosen.length > 0 && (
+                <div className="mt-5 border-t border-border pt-5">
+                    <p className="text-sm text-muted-foreground">Your tags{chosen.length >= MAX_SENT && ` (${MAX_SENT} at a time)`}</p>
+                    <ul className="mt-2 flex flex-wrap gap-2">
+                        {chosen.map(({ name, kind }) => (
+                            <li key={name}>
+                                <button type="button" onClick={() => setChosen(chosen.filter(other => other.name !== name))} aria-label={`Remove ${pretty(name)}`}
+                                    className={`${chip} border-white/30 bg-[#262630] text-foreground hover:border-white/50`}>
+                                    {pretty(name)} <span className="text-xs text-muted-foreground">{TAG_GROUPS[kind].label}</span> <X size={14} aria-hidden="true" />
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                    <button type="button" onClick={() => void send()} disabled={state === 'sending'}
+                        className="btn-smooth mt-4 h-11 w-full rounded-full bg-foreground px-6 text-sm font-semibold text-background hover:bg-white disabled:opacity-60 sm:w-auto touch-manipulation">
+                        {state === 'sending' ? 'Sending…' : `Send ${chosen.length === 1 ? 'this tag' : `these ${chosen.length} tags`}`}
+                    </button>
+                </div>
             )}
+            {state === 'sent' && <p role="status" className="mt-5 flex items-center gap-2 text-sm text-foreground"><Check size={16} className="text-emerald-400" aria-hidden="true" /> Thanks! You&apos;ll see them here once I&apos;ve checked them.</p>}
+            {problem && <p role="alert" className="mt-4 text-sm text-rose-400">{problem}</p>}
+            {waiting.length > 0 && <p className="mt-4 text-sm text-muted-foreground">Waiting to be checked: {waiting.map(pretty).join(', ')}</p>}
         </div>
     );
 }

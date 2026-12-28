@@ -400,15 +400,17 @@ async function route(request: Request, url: URL, env: ReadyEnv, ctx: Context): P
     if (area === 'favorites') return favorites(request, parts[0], env, user, ctx);
     if (area === 'notifications') return notifications(request, parts[0], env, user);
     if (area === 'posts') return postsResponse(request, parts, env, user, postingOf(ctx).open, ctx);
-    if (area === 'tags') return tagsResponse(request, env, user);
     return moderate(request, parts, env, user);
 }
 
 /** Répond aux adresses des comptes ; null pour tout le reste du site. */
 export async function accountResponse(request: Request, url: URL, env: AccountEnv, ctx: Context): Promise<Response | null> {
     if (!ROUTES.test(url.pathname)) return null;
-    if (!isReady(env)) return fail(503, 'unavailable');
+    // Proposer une étiquette ne demande pas de compte.
+    const open = url.pathname === '/api/tags' && env.DB ? { ...env, DB: env.DB } : null;
     try {
+        if (open) return await tagsResponse(request, url, open);
+        if (!isReady(env)) return fail(503, 'unavailable');
         return await route(request, url, env, ctx);
     } catch (error) {
         console.error('Comptes', url.pathname, error instanceof Error ? error.message : 'erreur inconnue');

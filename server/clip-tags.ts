@@ -4,15 +4,18 @@
 import { parseLine } from '../lib/account-rules';
 import { isGroup, MAX_SENT, MAX_WAITING_TAGS, parseTag, toAddedTags, type AddedRow, type AddedTags, type TagGroup } from '../lib/clip-tags';
 import { isPostId } from '../lib/posts';
+import { rateLimitKey } from '../lib/rate-limit';
 import { withinBudget } from './day-budget';
-import type { Database, ReadyEnv } from './env';
+import { allowed, isReady, type AccountEnv, type Database, type ReadyEnv } from './env';
 import { fail, json, readJson } from './http';
 import { keptList, orNone } from './kept';
-import { now, type SessionUser } from './session';
+import { currentUser, now } from './session';
 
 const MAX_BODY = 10_000;
 /** Propositions en attente au plus, tous visiteurs réunis. */
 const MAX_QUEUE = 1_000;
+/** Dont celles envoyées sans compte : elles ne peuvent pas prendre toute la place. */
+const MAX_OPEN_QUEUE = 500;
 const LISTED = 60;
 /** Un refus empêche de reproposer la même chose pendant ce temps. */
 const REFUSED_SECONDS = 30 * 86_400;
@@ -43,12 +46,17 @@ export const currentTags = kept.current;
 
 const parseClip = (value: unknown) => (Number.isInteger(value) && Number(value) > 0 && Number(value) < 1e9 && !isPostId(Number(value)) ? Number(value) : null);
 
-/** Visiteur connecté : ses propositions en attente pour un clip, ou de nouvelles. */
-export async function tagsResponse(request: Request, env: ReadyEnv, user: SessionUser): Promise<Response> {
+/** Propositions en attente du visiteur connecté pour un clip, ou de nouvelles. Proposer ne demande pas de compte. */
+export async function tagsResponse(request: Request, url: URL, env: AccountEnv & { DB: Database }): Promise<Response> {
+    // Une autre page web ne peut rien envoyer au nom d'un visiteur.
+    if (request.method !== 'GET' && request.headers.get('origin') !== url.origin) return fail(403, 'origin');
+    const user = isReady(env) ? await currentUser(request, env) : null;
+    if (request.method !== 'GET' && !await allowed(env.ACCOUNT_LIMIT, user?.id ?? `tag:${rateLimitKey(request)}`)) return fail(429, 'slow');
     await prepare(env.DB);
     if (request.method === 'GET') {
-        const clip = parseClip(Number(new URL(request.url).searchParams.get('clip')));
+        const clip = parseClip(Number(url.searchParams.get('clip')));
         if (!clip) return fail(400, 'invalid');
+        if (!user) return json({ waiting: [] });
         const { results } = await env.DB.prepare("SELECT tag, kind FROM clip_tags WHERE clip = ? AND user_id = ? AND status = 'waiting' ORDER BY tag").bind(clip, user.id).all<{ tag: string; kind: TagGroup }>();
         return json({ waiting: results });
     }
@@ -64,13 +72,13 @@ export async function tagsResponse(request: Request, env: ReadyEnv, user: Sessio
     });
     if (!clip || title === null || !tags.length || tags.length !== sent.length) return fail(400, 'invalid');
 
-    const used = await env.DB.prepare("SELECT COUNT(*) AS waiting, COALESCE(SUM(user_id = ?), 0) AS mine FROM clip_tags WHERE status = 'waiting'").bind(user.id).first<{ waiting: number; mine: number }>();
-    if (used && used.mine + tags.length > MAX_WAITING_TAGS) return fail(409, 'waiting');
+    const used = await env.DB.prepare("SELECT COUNT(*) AS waiting, COALESCE(SUM(user_id IS ?), 0) AS mine FROM clip_tags WHERE status = 'waiting'").bind(user?.id ?? null).first<{ waiting: number; mine: number }>();
+    if (used && used.mine + tags.length > (user ? MAX_WAITING_TAGS : MAX_OPEN_QUEUE)) return user ? fail(409, 'waiting') : fail(503, 'full');
     if (used && used.waiting + tags.length > MAX_QUEUE) return fail(503, 'full');
-    if (!await withinBudget(request, env, 'tag', tags.length)) return fail(429, 'day');
+    if (!await withinBudget(request, env, user ? 'tag' : 'openTag', tags.length)) return fail(429, 'day');
     // Déjà proposée par quelqu'un d'autre, ou refusée : elle ne change pas.
     await env.DB.batch(tags.map(({ tag, kind }) => env.DB.prepare(`INSERT OR IGNORE INTO clip_tags (clip, tag, kind, status, user_id, title, image, created_at)
-        VALUES (?, ?, ?, 'waiting', ?, ?, ?, ?)`).bind(clip, tag, kind, user.id, title, image, now())));
+        VALUES (?, ?, ?, 'waiting', ?, ?, ?, ?)`).bind(clip, tag, kind, user?.id ?? null, title, image, now())));
     return json({ ok: true });
 }
 
