@@ -70,7 +70,7 @@ export function TagSearch({ tags, basePath = '/animations', param = 'search', ke
     const add = async (text: string, picked = false) => {
         reset();
         if (!toTag(text).replace(/^-+/, '')) return;
-        const index = await loadTagIndex();
+        const index = await loadTagIndex(text);
         // « season 2 » tout court : celle de l'anime déjà affiché.
         const shown = own ?? tags.find(tag => index.byName.get(tag)?.[1] === 's');
         const onlySeason = shown && askedSeason(nameKey(text))?.rest === '';
@@ -103,7 +103,7 @@ export function TagSearch({ tags, basePath = '/animations', param = 'search', ke
         const query = toTag(next);
         latest.current = query;
         if (query.length < 2) return setSuggestions([]);
-        const index = await loadTagIndex();
+        const index = await loadTagIndex(next);
         if (latest.current !== query) return;
         const chosen = new Set(tags.map(t => t.replace(/^-/, '')));
         const shown = own ?? tags.find(tag => index.byName.get(tag)?.[1] === 's');

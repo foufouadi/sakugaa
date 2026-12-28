@@ -25,7 +25,7 @@ export function SuggestInput({ id, kind, several = false, ...input }: SuggestInp
         setValue(next);
         setSelected(-1);
         latest.current = next;
-        const index = await loadTagIndex();
+        const index = await loadTagIndex(next);
         if (latest.current === next) setSuggestions(suggest(index, next.slice(start(next)), (_, of) => of === kind, 6));
     };
     const close = () => {

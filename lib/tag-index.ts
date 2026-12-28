@@ -145,39 +145,45 @@ export function buildIndex({ tags, aliases, names, parts = {}, characters = {} }
     return { tags: keyed, byName, byKey, others, characters: people, parts };
 }
 
-let namesPromise: Promise<Record<string, string[]>> | null = null;
-/** Autres noms des anime. Sans eux, la recherche marche quand même avec les étiquettes. */
-export function loadAnimeNames(): Promise<Record<string, string[]>> {
-    namesPromise ??= fetch('/anime-names.json')
-        .then(res => res.ok ? res.json() as Promise<Record<string, string[]>> : Promise.reject(new Error(String(res.status))))
-        .catch(() => { namesPromise = null; return {}; });
-    return namesPromise;
+const files = new Map<string, Promise<unknown>>();
+/** Une de nos listes, téléchargée une seule fois ; après un échec, elle est redemandée au prochain besoin. */
+export function readList<T>(file: string): Promise<T> {
+    let list = files.get(file) as Promise<T> | undefined;
+    if (!list) {
+        list = fetch(file).then(res => res.ok ? res.json() as Promise<T> : Promise.reject(new Error(String(res.status))));
+        files.set(file, list);
+        list.catch(() => files.delete(file));
+    }
+    return list;
 }
 
-let partsPromise: Promise<AnimeParts> | null = null;
-export function loadAnimeParts(): Promise<AnimeParts> {
-    partsPromise ??= fetch('/anime-parts.json')
-        .then(res => res.ok ? res.json() as Promise<AnimeParts> : Promise.reject(new Error(String(res.status))))
-        .catch(() => { partsPromise = null; return {}; });
-    return partsPromise;
-}
+/** Au moins une lettre d'une autre écriture que la nôtre : « 進撃の巨人 », « Наруто ». */
+export const isOtherScript = (text: string) => /\p{L}/u.test(text.replace(/\p{Script=Latin}/gu, ''));
 
-const loadCharacters = (): Promise<Record<string, string[]>> => fetch('/characters.json')
-    .then(res => res.ok ? res.json() as Promise<Record<string, string[]>> : {})
-    .catch(() => ({}));
+/**
+ * Autres noms des anime. Sans eux, la recherche marche quand même avec les étiquettes. Ceux en japonais, chinois, coréen…
+ * font la moitié du poids : ils ne sont téléchargés que si le visiteur écrit ainsi.
+ */
+export const loadAnimeNames = (text = ''): Promise<Record<string, string[]>> => readList<Record<string, string[]>>(isOtherScript(text) ? '/anime-names.json' : '/anime-names-latin.json').catch(() => ({}));
+export const loadAnimeParts = (): Promise<AnimeParts> => readList<AnimeParts>('/anime-parts.json').catch(() => ({}));
 
-// L'index et les noms (400 Ko compressés) ne sont téléchargés que si le visiteur utilise une recherche.
-let indexPromise: Promise<TagIndex> | null = null;
-export function loadTagIndex(): Promise<TagIndex> {
-    indexPromise ??= Promise.all([
-        fetch('/search-index.json').then(res => res.ok ? res.json() as Promise<Omit<IndexFile, 'names'>> : Promise.reject(new Error(String(res.status)))),
-        loadAnimeNames(),
-        loadAnimeParts(),
-        loadCharacters(),
-    ])
-        .then(([index, names, parts, characters]) => buildIndex({ ...index, names, parts, characters }))
-        .catch(() => { indexPromise = null; return buildIndex({ tags: [], aliases: {}, names: {} }); });
-    return indexPromise;
+const indexes = new Map<boolean, Promise<TagIndex>>();
+/** Index qui comprend ce texte. Il pèse 370 Ko une fois compressé : téléchargé seulement si le visiteur utilise une recherche. */
+export function loadTagIndex(text = ''): Promise<TagIndex> {
+    const other = isOtherScript(text);
+    let index = indexes.get(other);
+    if (!index) {
+        index = Promise.all([
+            readList<Omit<IndexFile, 'names'>>('/search-index.json'),
+            loadAnimeNames(text),
+            loadAnimeParts(),
+            readList<Record<string, string[]>>('/characters.json').catch(() => ({})),
+        ])
+            .then(([lists, names, parts, characters]) => buildIndex({ ...lists, names, parts, characters }))
+            .catch(() => { indexes.delete(other); return buildIndex({ tags: [], aliases: {}, names: {} }); });
+        indexes.set(other, index);
+    }
+    return index;
 }
 
 /** « Chainsaw Man » → « chainsaw_man », la forme des étiquettes. */
@@ -232,7 +238,7 @@ const SHOWN_PARTS = 4;
  * Saisons et films à proposer : « snk » propose ses premières saisons, « snk s2 » la saison 2,
  * « chainsaw man movie » le film. « s2 » tout court parle de l'anime déjà affiché (« shown »).
  */
-export function suggestParts(index: TagIndex, text: string, shown?: string): { parts: Suggestion[]; asked: boolean } {
+function suggestParts(index: TagIndex, text: string, shown?: string): { parts: Suggestion[]; asked: boolean } {
     const words = nameKey(text).replace(/\b(?:season|saison|s) ?(\d{1,2})\b/g, 'season $1').replace(/\bsaison\b/g, 'season').split(' ').filter(Boolean);
     for (let size = words.length; size >= 0; size--) {
         // « mushoku tensei season 2 » est aussi un nom connu : la saison reste à part.

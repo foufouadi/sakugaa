@@ -4,11 +4,12 @@ import { nameKey } from '../lib/name-key';
 interface SourceTag { id: number; name: string; count: number; type: number }
 interface SourceAlias { name: string; alias_id: number; pending: boolean }
 
-const TAGS = 'public/tags.json';
 const ARTISTS = 'public/artists.json';
 const ANIME = 'public/anime.json';
 const INDEX = 'public/search-index.json';
 const ANIME_NAMES = 'public/anime-names.json';
+/** Les mêmes, sans les noms qui n'ont que des lettres d'une autre écriture. */
+const LATIN_NAMES = 'public/anime-names-latin.json';
 /** Les autres noms pèsent lourd : seulement ceux, courts, des anime qui ont assez de clips. */
 const NAMED_FROM = 20;
 const NAME_LENGTH = 40;
@@ -40,7 +41,6 @@ async function main() {
     for (const tag of data) if (HIDDEN.has(tag.name)) tag.count = 0;
     const artists = data.filter(t => t.type === ARTIST_TYPE && t.count > 0 && t.name !== 'artist_unknown');
     // Une étiquette sans clip ne mène à rien : elle n'est pas proposée.
-    fs.writeFileSync(TAGS, JSON.stringify(data.filter(t => t.count > 0).map(t => t.name)));
     fs.writeFileSync(ARTISTS, JSON.stringify(artists.map(t => [t.name, t.count])));
     const anime = data.filter(t => t.type === ANIME_TYPE && t.count > 0);
     fs.writeFileSync(ANIME, JSON.stringify(anime.map(t => [t.name, t.count])));
@@ -48,6 +48,8 @@ async function main() {
         .map(t => [t.name, [...(EXTRA[t.name] ?? []), ...(NAMES[t.name] ?? []).filter(name => name.length <= NAME_LENGTH && !EXTRA_KEYS.has(nameKey(name)))]] as const)
         .filter(([, list]) => list.length > 0);
     fs.writeFileSync(ANIME_NAMES, JSON.stringify(Object.fromEntries(names)));
+    const latin = names.map(([tag, list]) => [tag, list.filter(name => /[\p{Script=Latin}\p{N}]/u.test(nameKey(name)))] as const).filter(([, list]) => list.length > 0);
+    fs.writeFileSync(LATIN_NAMES, JSON.stringify(Object.fromEntries(latin)));
     console.log(`✓ ${data.length} tags, ${artists.length} artists and ${anime.length} anime written`);
     const aliases = await fetchAliases(data).catch(error => {
         const kept = previousAliases(data);
@@ -123,5 +125,5 @@ async function recountRareTags(tags: SourceTag[]) {
 // faire échouer tout le déploiement.
 main().catch((error) => {
     console.warn(`⚠ Tags not refreshed (${reason(error)}), keeping existing files`);
-    if (!fs.existsSync(TAGS) || !fs.existsSync(ARTISTS) || !fs.existsSync(ANIME) || !fs.existsSync(INDEX)) process.exit(1);
+    if (!fs.existsSync(ARTISTS) || !fs.existsSync(ANIME) || !fs.existsSync(INDEX)) process.exit(1);
 });

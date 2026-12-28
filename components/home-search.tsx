@@ -27,7 +27,7 @@ export function HomeSearch({ size = "normal", centered = false, quickTags }: { s
         setValue("");
         setSuggestions([]);
         setSelected(-1);
-        const found = toTag(raw) ? understand(await loadTagIndex(), raw, picked) : null;
+        const found = toTag(raw) ? understand(await loadTagIndex(raw), raw, picked) : null;
         // Le texte tapé, même quand une suggestion a été choisie.
         if (found) trackSearch(value.trim() || raw, found.tags);
         const query = found ? searchQuery("search", found) : "";
@@ -43,7 +43,7 @@ export function HomeSearch({ size = "normal", centered = false, quickTags }: { s
             setSuggestions([]);
             return;
         }
-        const index = await loadTagIndex();
+        const index = await loadTagIndex(next);
         if (latest.current !== query) return;
         setSuggestions(suggestAll(index, next, () => true, 7));
     };
