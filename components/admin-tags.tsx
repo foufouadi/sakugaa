@@ -51,7 +51,7 @@ function ClipTagsToCheck({ rows, onDone }: { rows: Waiting[]; onDone: () => Prom
                                 <button type="button" disabled={busy} onClick={() => void act('accept', [row])} className={`${button} !border-white !bg-white !text-black disabled:opacity-50`}>Accepter</button>
                                 <button type="button" disabled={busy} onClick={() => void act('refuse', [row])} className={`${button} disabled:opacity-50`}>Refuser</button>
                             </div>
-                            <p className="mt-1 text-xs text-muted-foreground">De {row.name ?? 'un visiteur sans pseudo'}, le {moment.format(new Date(row.at * 1000))} · {row.uses ? `tag déjà accepté sur ${plural(row.uses, 'clip')}` : 'jamais accepté ailleurs'}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">{row.name ? `De ${row.name}` : 'D\'un visiteur sans pseudo'}, le {moment.format(new Date(row.at * 1000))} · {row.uses ? `tag déjà accepté sur ${plural(row.uses, 'clip')}` : 'jamais accepté ailleurs'}</p>
                         </li>
                     ))}
                 </ul>
