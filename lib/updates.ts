@@ -11,13 +11,18 @@ export interface Update {
 
 export const UPDATES: { date: string; items: Update[] }[] = [
     {
-        date: '2026-12-27',
+        date: '2026-12-28',
         items: [
             {
-                title: 'Fix a comparison yourself',
-                text: 'Drawings that don\'t match the animation? Hit No under the videos and I\'ll check it. If you feel like it, you can also fix it yourself: stop on a frame that\'s off and find its drawing, the rest of the clip follows. The next person gets your fix, and if they say it\'s right, everyone keeps it.',
+                title: 'Comparisons got a big cleanup',
+                text: 'Drawings should line up with the animation a lot better now, even on clips where only one scene was drawn. It still gets it wrong sometimes, so if something looks off, just hit No under the videos and I\'ll check it. And if you\'re in the mood, hit Fix it myself: stop on a frame that\'s off, find the drawing that goes with it, and the rest of the shot follows. The next person gets your fix. Also, Compare with drawings was missing some of the latest clips when sorted by Newest. They\'re all there now.',
                 link: { href: '/clips/220741?compare=1', label: 'Open a comparison' },
             },
+        ],
+    },
+    {
+        date: '2026-12-27',
+        items: [
             {
                 title: 'Zoom in on drawings, for real',
                 text: 'On iPhone, zooming in on a drawing used to turn blurry, even when the original scan was huge. Now it stays sharp, so you can actually read the little notes in the corners.',
