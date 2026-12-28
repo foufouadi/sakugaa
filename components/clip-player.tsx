@@ -500,8 +500,9 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
     useEffect(() => {
         if (!primary) return;
         pagePlayer.read = readMoment;
-        return () => { if (pagePlayer.read === readMoment) pagePlayer.read = null; };
-    }, [primary, readMoment]);
+        pagePlayer.now = currentTime;
+        return () => { if (pagePlayer.read === readMoment) pagePlayer.read = pagePlayer.now = null; };
+    }, [primary, readMoment, currentTime]);
 
     useEffect(() => {
         const box = boxRef.current;
@@ -574,7 +575,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
             <div className={`shrink-0 bg-card border-t border-border px-3 sm:px-4 pt-3 pb-3 ${bare ? 'hidden' : ''}`}>
                 {/* Hauteur gardée même sans nom : la barre de temps ne bouge pas d'un passage à l'autre. */}
                 {Boolean(credits?.length) && (
-                    <p title="Timing from the comments on Sakugabooru" className="flex justify-end items-center gap-1.5 h-5 mb-1 text-sm text-muted-foreground whitespace-nowrap overflow-hidden">
+                    <p title="Timing from the comments on Sakugabooru, or added by visitors" className="flex justify-end items-center gap-1.5 h-5 mb-1 text-sm text-muted-foreground whitespace-nowrap overflow-hidden">
                         {credits?.[credited]?.people.map(({ name, href }, index) => (
                             <Fragment key={href}>
                                 {index > 0 && <span aria-hidden="true">·</span>}

@@ -41,29 +41,57 @@ export function parseTag(value: unknown): string | null {
     return tag.length >= 2 && tag.length <= TAG_MAX && /^[a-z0-9][a-z0-9_.!+&()/-]*$/.test(tag) && /[a-z]/.test(tag) ? tag : null;
 }
 
+/** « Comment le sais-tu ? » : une phrase ou un lien. */
+export const NOTE_MAX = 200;
+/** Fin du clip, dont le visiteur n'a pas à donner l'instant. */
+export const CLIP_END = 36_000;
+
+/** Passage d'un clip, en secondes ; null s'il n'a pas de sens. */
+export function parsePart(start: unknown, stop: unknown): { start: number; stop: number } | null {
+    const valid = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= CLIP_END;
+    if (!valid(start) || !valid(stop) || stop <= start) return null;
+    return { start: Math.round(start * 1000) / 1000, stop: Math.round(stop * 1000) / 1000 };
+}
+
+/** 6,24 → « 0:06.2 » */
+export const clock = (time: number) => {
+    const tenths = Math.floor(time * 10 + 1e-6);
+    return `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, '0')}.${tenths % 10}`;
+};
+
+/** Ligne de la base : une étiquette, ou un passage (« start » et « stop » remplis, l'animateur dans « tag »). */
+export interface AddedLine { clip: number; tag: string; kind: TagGroup; at: number; series: string; start: number | null; stop: number | null }
+export interface AddedPart { artist: string; from: number; to: number; at: number }
 export interface AddedRow { clip: number; tag: string; kind: TagGroup; at: number; series: string }
 /** « series » : les anime de ces clips. */
 interface TagClips { kind: TagGroup; clips: ReadonlySet<number>; series: ReadonlySet<string>; version: string }
 export interface AddedTags {
     byTag: ReadonlyMap<string, TagClips>;
     byClip: ReadonlyMap<number, readonly AddedRow[]>;
+    /** Passages de chaque clip. */
+    parts: ReadonlyMap<number, readonly AddedPart[]>;
 }
 
-const versionOf = (rows: readonly AddedRow[]) => `${rows.length}.${Math.max(...rows.map(row => row.at))}`;
+const versionOf = (rows: readonly { at: number }[]) => `${rows.length}.${Math.max(...rows.map(row => row.at))}`;
 
-export function toAddedTags(rows: AddedRow[]): AddedTags {
+export function toAddedTags(lines: AddedLine[]): AddedTags {
+    const rows = lines.filter(line => line.start === null);
+    const parts = lines.flatMap(({ clip, tag, at, start, stop }) => (start === null || stop === null ? [] : [{ clip, artist: tag, from: start, to: stop, at }]));
     return {
         byTag: new Map([...Map.groupBy(rows, row => row.tag)].map(([tag, list]) => [tag, { kind: list[0]!.kind, clips: new Set(list.map(row => row.clip)), series: new Set(list.flatMap(row => row.series.split(' ').filter(Boolean))), version: versionOf(list) }])),
         byClip: Map.groupBy(rows, row => row.clip),
+        parts: Map.groupBy(parts, part => part.clip),
     };
 }
 
 /** Change avec les étiquettes que cette page montre : elle seule est refaite, pas tout le site. */
-export function addedVersion({ byTag, byClip }: AddedTags, url: URL): string {
-    if (!byTag.size) return '';
-    const rows = byClip.get(Number(/^\/clips\/(\d+)$/.exec(url.pathname)?.[1]));
+export function addedVersion({ byTag, byClip, parts: timed }: AddedTags, url: URL): string {
+    if (!byTag.size && !timed.size) return '';
+    const clip = Number(/^\/clips\/(\d+)$/.exec(url.pathname)?.[1]);
+    const rows = byClip.get(clip);
+    const passages = timed.get(clip);
     const asked = `${url.searchParams.get('search') ?? ''} ${url.searchParams.get('tags') ?? ''}`.split(/[\s,]+/);
-    const parts = [rows && versionOf(rows), ...asked.map(tag => byTag.get(tag.replace(/^-/, ''))?.version)].filter(Boolean);
+    const parts = [rows && versionOf(rows), passages && `p${versionOf(passages)}`, ...asked.map(tag => byTag.get(tag.replace(/^-/, ''))?.version)].filter(Boolean);
     return parts.length ? `-t${parts.join('-')}` : '';
 }
 

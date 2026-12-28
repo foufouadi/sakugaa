@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { button, Card, moment, Nothing, plural, Section, words } from "@/components/admin-ui";
 import { api, errorCode } from "@/lib/account";
-import { GROUP_IDS, TAG_MAX, type TagGroup } from "@/lib/clip-tags";
+import { CLIP_END, clock, GROUP_IDS, TAG_MAX, type TagGroup } from "@/lib/clip-tags";
+import { playerLink } from "@/lib/player-link";
+import type { PartRow } from "@/server/clip-parts";
 import type { TagList } from "@/server/clip-tags";
 
 const GROUP_NAMES: Record<TagGroup, string> = {
@@ -67,7 +69,49 @@ function ClipTagsToCheck({ rows, onDone }: { rows: Waiting[]; onDone: () => Prom
     );
 }
 
-/** Étiquettes proposées par les visiteurs, et les dernières acceptées. */
+const span = ({ start, stop }: PartRow) => `${start ? `de ${clock(start)}` : 'du début'} ${stop === CLIP_END ? 'à la fin' : `à ${clock(stop)}`}`;
+/** La page du clip, qui repasse ce passage en boucle ; jusqu'à la fin, elle s'ouvre à son début. */
+const partHref = ({ clip, start, stop }: PartRow) => playerLink(clip, stop === CLIP_END ? { time: start } : { loop: { from: start, to: stop } });
+
+/** Un passage et son animateur, à regarder, puis à accepter ou refuser. */
+function PartToCheck({ row, onDone }: { row: PartRow; onDone: () => Promise<void> }) {
+    const [name, setName] = useState(words(row.artist));
+    const [busy, setBusy] = useState(false);
+    const [problem, setProblem] = useState('');
+    const act = async (action: 'accept' | 'refuse') => {
+        setBusy(true);
+        setProblem('');
+        try {
+            await api(`admin/parts/${action}`, 'POST', { id: row.id, name });
+            await onDone();
+        } catch (error) {
+            const code = errorCode(error);
+            setProblem(code === 'recent' ? 'Reconnecte-toi d\'abord.' : `Ça n'a pas marché (${code}).`);
+        }
+        setBusy(false);
+    };
+    return (
+        <li className="grid gap-4 py-5 first:pt-0 last:pb-0 sm:grid-cols-[11rem_1fr]">
+            <a href={partHref(row)} target="_blank" className="group min-w-0 text-sm font-medium text-foreground">
+                {row.image && <img src={row.image} alt="" width={352} height={198} loading="lazy" className="mb-2 aspect-video w-full rounded-xl bg-white/5 object-cover" />}
+                <span className="group-hover:underline [overflow-wrap:anywhere]">{row.title || `Clip ${row.clip}`}</span>
+            </a>
+            <div className="min-w-0">
+                <p className="text-sm text-foreground"><strong className="tabular-nums">{span(row)}</strong> <a href={partHref(row)} target="_blank" className="ml-1 text-muted-foreground underline underline-offset-4 hover:text-foreground">Voir ce passage</a></p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <input aria-label="Animateur" value={name} onChange={event => setName(event.target.value)} maxLength={TAG_MAX} autoComplete="off" autoCapitalize="none" spellCheck={false} className={`${field} w-full sm:w-48`} />
+                    <button type="button" disabled={busy} onClick={() => void act('accept')} className={`${button} !border-white !bg-white !text-black disabled:opacity-50`}>Accepter</button>
+                    <button type="button" disabled={busy} onClick={() => void act('refuse')} className={`${button} disabled:opacity-50`}>Refuser</button>
+                </div>
+                <p className="mt-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">{row.note ? <>Comment il le sait : <span className="text-foreground">{row.note}</span></> : 'Il ne dit pas comment il le sait.'}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{row.name ? `De ${row.name}` : 'D\'un visiteur sans pseudo'}, le {moment.format(new Date(row.at * 1000))}</p>
+                {problem && <p role="alert" className="mt-3 text-sm text-rose-400">{problem}</p>}
+            </div>
+        </li>
+    );
+}
+
+/** Étiquettes et passages proposés par les visiteurs, et les derniers acceptés. */
 export function AdminTags({ list, onDone }: { list: TagList | null; onDone: () => Promise<void> }) {
     const [problem, setProblem] = useState('');
     if (!list) return null;
@@ -76,7 +120,12 @@ export function AdminTags({ list, onDone }: { list: TagList | null; onDone: () =
         setProblem('');
         api('admin/tags/refuse', 'POST', { clip, tags: [{ tag }] }).then(onDone, (error: unknown) => setProblem(errorCode(error)));
     };
+    const removePart = (id: number) => {
+        setProblem('');
+        api('admin/parts/refuse', 'POST', { id }).then(onDone, (error: unknown) => setProblem(errorCode(error)));
+    };
     return (
+        <>
         <Section title="Tags proposés par les visiteurs" hint="Personne ne les voit avant « Accepter ». Tu peux corriger le nom ou la catégorie avant.">
             <Card>
                 {clips.length ? <ul className="divide-y divide-border">{clips.map(rows => <ClipTagsToCheck key={rows[0]!.clip} rows={rows} onDone={onDone} />)}</ul>
@@ -98,5 +147,27 @@ export function AdminTags({ list, onDone }: { list: TagList | null; onDone: () =
                 </details>
             </Card>
         </Section>
+        <Section title="Qui a animé quel passage" hint="Un passage accepté s'affiche sous la vidéo, à ce moment-là. Vérifie bien l'animateur avant.">
+            <Card>
+                {list.parts.waiting.length ? <ul className="divide-y divide-border">{list.parts.waiting.map(row => <PartToCheck key={row.id} row={row} onDone={onDone} />)}</ul>
+                    : <p className="text-sm text-muted-foreground">Aucun passage n&apos;attend ta réponse.</p>}
+                {list.parts.accepted.length > 0 && (
+                    <details className="mt-6 border-t border-border pt-2">
+                        <summary className="min-h-11 cursor-pointer content-center text-sm text-muted-foreground hover:text-foreground">Derniers passages acceptés</summary>
+                        <ul className="divide-y divide-border text-sm">
+                            {list.parts.accepted.map(row => (
+                                <li key={row.id} className="flex items-center justify-between gap-3 py-2.5">
+                                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                                        <strong className="font-medium text-foreground">{words(row.artist)}</strong> <span className="text-muted-foreground">{span(row)}, sur <a href={partHref(row)} target="_blank" className="underline underline-offset-4 hover:text-foreground">{row.title || row.clip}</a></span>
+                                    </span>
+                                    <button type="button" onClick={() => removePart(row.id)} className={`${button} shrink-0`}>Retirer</button>
+                                </li>
+                            ))}
+                        </ul>
+                    </details>
+                )}
+            </Card>
+        </Section>
+        </>
     );
 }

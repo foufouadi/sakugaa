@@ -86,7 +86,7 @@ export default function PrivacyPage() {
                     A refused video is deleted right away, and the answer stays on your account page for 30 days.
                 </p>
                 <p>
-                    You can suggest a tag for a clip without an account. If you are signed in, I can see your name next to it, and nobody else can. If it is accepted, the tag stays on
+                    You can suggest a tag for a clip, or who animated a part of it, without an account. If you are signed in, I can see your name next to it, and nobody else can. If it is accepted, it stays on
                     the clip even if you delete your account, but without any link to you.
                 </p>
                 <p>

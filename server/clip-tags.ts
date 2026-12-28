@@ -2,15 +2,18 @@
  * Étiquettes proposées par les visiteurs (règles : lib/clip-tags.ts). Rien n'est visible avant que l'administrateur ne l'accepte.
  */
 import { parseLine } from '../lib/account-rules';
-import { isGroup, MAX_SENT, MAX_WAITING_TAGS, parseTag, toAddedTags, type AddedRow, type AddedTags, type TagGroup } from '../lib/clip-tags';
+import { isGroup, MAX_SENT, MAX_WAITING_TAGS, parseTag, toAddedTags, type AddedLine, type AddedTags, type TagGroup } from '../lib/clip-tags';
 import { isPostId } from '../lib/posts';
 import { rateLimitKey } from '../lib/rate-limit';
+import { decidePart, listParts, PARTS_TABLE, proposePart, type PartList } from './clip-parts';
 import { withinBudget } from './day-budget';
 import { allowed, isReady, type AccountEnv, type Database, type ReadyEnv } from './env';
 import { fail, json, readJson } from './http';
 import { keptList, orNone } from './kept';
 import { currentUser, now } from './session';
 
+/** Proposer qui a animé un passage. */
+export const PART_PATH = '/api/tags/part';
 const MAX_BODY = 10_000;
 /** Propositions en attente au plus, tous visiteurs réunis. */
 const MAX_QUEUE = 1_000;
@@ -32,14 +35,16 @@ async function prepare(db: Database): Promise<void> {
             PRIMARY KEY (clip, tag)) WITHOUT ROWID`),
         db.prepare('CREATE INDEX IF NOT EXISTS clip_tags_status ON clip_tags (status, decided_at)'),
         db.prepare('CREATE INDEX IF NOT EXISTS clip_tags_user ON clip_tags (user_id)'),
+        db.prepare(PARTS_TABLE),
     ]);
     ready = true;
 }
 
-const kept = keptList<AddedRow, AddedTags>({
+const kept = keptList<AddedLine, AddedTags>({
     key: 'https://sakugaa.com/__tags',
     name: 'Étiquettes des visiteurs',
-    read: db => orNone(db.prepare("SELECT clip, tag, kind, series, decided_at AS at FROM clip_tags WHERE status = 'accepted'").all<AddedRow>().then(({ results }) => results)),
+    read: db => orNone(db.prepare(`SELECT clip, tag, kind, series, decided_at AS at, NULL AS start, NULL AS stop FROM clip_tags WHERE status = 'accepted'
+        UNION ALL SELECT clip, artist, 'animator', '', decided_at, start, stop FROM clip_parts WHERE status = 'accepted'`).all<AddedLine>().then(({ results }) => results)),
     toList: toAddedTags,
 });
 export const currentTags = kept.current;
@@ -64,6 +69,9 @@ export async function tagsResponse(request: Request, url: URL, env: AccountEnv &
 
     const body = await readJson(request, MAX_BODY);
     const [clip, title, image] = [parseClip(body?.clip), parseLine(body?.title, 200), typeof body?.image === 'string' && IMAGE.test(body.image) ? body.image : ''];
+    if (!clip || title === null) return fail(400, 'invalid');
+    const withinDay = (count: number) => withinBudget(request, env, user ? 'tag' : 'openTag', count);
+    if (url.pathname === PART_PATH) return proposePart(env.DB, { clip, title, image, userId: user?.id ?? null, body }, () => withinDay(1));
     // Anime du clip : ses personnages ne sont proposés que là.
     const series = Array.isArray(body?.series) ? body.series.slice(0, 5).filter(name => typeof name === 'string' && /^\S{1,100}$/.test(name)).join(' ') : '';
     const sent: unknown[] = Array.isArray(body?.tags) ? body.tags : [];
@@ -72,12 +80,12 @@ export async function tagsResponse(request: Request, url: URL, env: AccountEnv &
         const tag = parseTag(name);
         return tag && isGroup(kind) ? [{ tag, kind }] : [];
     });
-    if (!clip || title === null || !tags.length || tags.length !== sent.length) return fail(400, 'invalid');
+    if (!tags.length || tags.length !== sent.length) return fail(400, 'invalid');
 
     const used = await env.DB.prepare("SELECT COUNT(*) AS waiting, COALESCE(SUM(user_id IS ?), 0) AS mine FROM clip_tags WHERE status = 'waiting'").bind(user?.id ?? null).first<{ waiting: number; mine: number }>();
     if (used && used.mine + tags.length > (user ? MAX_WAITING_TAGS : MAX_OPEN_QUEUE)) return user ? fail(409, 'waiting') : fail(503, 'full');
     if (used && used.waiting + tags.length > MAX_QUEUE) return fail(503, 'full');
-    if (!await withinBudget(request, env, user ? 'tag' : 'openTag', tags.length)) return fail(429, 'day');
+    if (!await withinDay(tags.length)) return fail(429, 'day');
     // Déjà proposée par quelqu'un d'autre, ou refusée : elle ne change pas.
     await env.DB.batch(tags.map(({ tag, kind }) => env.DB.prepare(`INSERT OR IGNORE INTO clip_tags (clip, tag, kind, status, user_id, series, title, image, created_at)
         VALUES (?, ?, ?, 'waiting', ?, ?, ?, ?, ?)`).bind(clip, tag, kind, user?.id ?? null, series, title, image, now())));
@@ -86,18 +94,28 @@ export async function tagsResponse(request: Request, url: URL, env: AccountEnv &
 
 export interface TagRow { clip: number; tag: string; kind: TagGroup; title: string; image: string; at: number; name: string | null }
 /** « uses » : clips qui portent déjà cette étiquette. */
-export interface TagList { waiting: (TagRow & { uses: number })[]; accepted: TagRow[]; count: number }
+export interface TagList { waiting: (TagRow & { uses: number })[]; accepted: TagRow[]; count: number; parts: PartList }
 
 async function listAll(db: Database): Promise<TagList> {
     const columns = 't.clip, t.tag, t.kind, t.title, t.image, u.name';
     const from = 'FROM clip_tags t LEFT JOIN users u ON u.id = t.user_id WHERE';
-    const [waiting, accepted, total] = await Promise.all([
+    const [waiting, accepted, total, parts] = await Promise.all([
         db.prepare(`SELECT ${columns}, t.created_at AS at, (SELECT COUNT(*) FROM clip_tags o WHERE o.tag = t.tag AND o.status = 'accepted') AS uses
             ${from} t.status = 'waiting' AND COALESCE(u.banned, 0) = 0 ORDER BY t.created_at, t.clip, t.tag LIMIT ?`).bind(MAX_QUEUE).all<TagRow & { uses: number }>(),
         db.prepare(`SELECT ${columns}, t.decided_at AS at ${from} t.status = 'accepted' ORDER BY t.decided_at DESC, t.clip, t.tag LIMIT ?`).bind(LISTED).all<TagRow>(),
         db.prepare("SELECT COUNT(*) AS count FROM clip_tags WHERE status = 'accepted'").first<{ count: number }>(),
+        listParts(db),
     ]);
-    return { waiting: waiting.results, accepted: accepted.results, count: total?.count ?? 0 };
+    return { waiting: waiting.results, accepted: accepted.results, count: total?.count ?? 0, parts };
+}
+
+/** Pareil pour un passage. */
+export async function moderateParts(request: Request, action: string | undefined, env: ReadyEnv): Promise<Response> {
+    if (request.method !== 'POST') return fail(405, 'method');
+    await prepare(env.DB);
+    if (!await decidePart(env, action, await readJson(request, 1_000))) return fail(404, 'missing');
+    await kept.refresh(env.DB);
+    return json({ ok: true });
 }
 
 /** L'administrateur accepte (en corrigeant le nom ou la catégorie s'il veut), refuse, ou retire une étiquette acceptée. */

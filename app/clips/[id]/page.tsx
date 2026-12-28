@@ -9,6 +9,7 @@ import { clipLabel } from '@/components/clip-card';
 import { ClipImageViewer } from '@/components/clip-image-viewer';
 import { ClipPlayer } from '@/components/clip-player';
 import { MoreFrom } from '@/components/more-from';
+import { ClipParts } from '@/components/clip-parts';
 import { ClipTags } from '@/components/clip-tags';
 import { ClipVersions, CompareButton, CompareInvite } from '@/components/clip-versions';
 import { Comments } from '@/components/comments';
@@ -18,6 +19,7 @@ import { ShareButton } from '@/components/share-button';
 import { DownloadButton } from '@/components/download-button';
 import { PrepareFrames } from '@/components/prepare-frames';
 import { RemoveClip } from '@/components/remove-clip';
+import { mergeCredits } from '@/lib/credits';
 import { animeHref, artistHref } from '@/lib/featured-artists';
 import { playerLink, readPlayerStart } from '@/lib/player-link';
 import { isPostId } from '@/lib/posts';
@@ -103,20 +105,21 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
 
     /** Proposé par un visiteur : le site l'héberge lui-même, et Sakugabooru ne le connaît pas. */
     const posted = isPostId(clip.id);
-    const added = getAddedTags().byClip.get(clip.id) ?? [];
+    const { byClip, parts: timed } = getAddedTags();
+    const added = byClip.get(clip.id) ?? [];
+    const parts = timed.get(clip.id) ?? [];
     const artists = clip.tags.filter(t => t.type === 'artist' && t.name !== 'artist_unknown');
     // Les noms écrits par un visiteur n'ont pas tous leur page.
+    // Ajoutés par les visiteurs, dans les étiquettes ou sur un passage : Sakugabooru ne les connaît pas forcément, ils mènent donc à la recherche.
+    const credited = new Set(artists.map(artist => artist.name));
+    const others = [...new Set([...added.filter(({ kind }) => kind === 'animator').map(({ tag }) => tag), ...parts.map(part => part.artist)])].filter(tag => !credited.has(tag));
+    const personHref = (tag: string) => (credited.has(tag) ? artistHref(tag) : `/animations?${new URLSearchParams({ search: tag })}`);
     const people: { name: string; href?: string | undefined }[] = posted
         ? clip.animators.split(', ').filter(Boolean).map(name => {
             const tag = artists.find(artist => artist.name === toTag(name))?.name;
             return { name, href: tag && artistHref(tag) };
         })
-        : [
-            ...artists.map(({ name }) => ({ name: prettyTag(name), href: artistHref(name) })),
-            // Ajoutés par les visiteurs : Sakugabooru ne les connaît pas forcément, ils mènent donc à la recherche.
-            ...added.filter(({ tag, kind }) => kind === 'animator' && !artists.some(artist => artist.name === tag))
-                .map(({ tag }) => ({ name: prettyTag(tag), href: `/animations?${new URLSearchParams({ search: tag })}` })),
-        ];
+        : [...credited, ...others].map(tag => ({ name: prettyTag(tag), href: personHref(tag) }));
     const series = clip.tags.filter(t => t.type === 'copyright');
     const mainSeries = series.find(t => !t.name.endsWith('_series')) ?? series[0];
     // Chaque animateur crédité a ses suggestions ; sans aucun, ce sont celles de la série.
@@ -125,7 +128,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
         relatedTags[0] ? getMoreFrom(clip, relatedTags[0]).catch(() => []) : [],
         clip.isVideo && !posted ? getCredits(clip.id, artists.map(a => a.name)).catch(() => []) : [],
     ]);
-    const playerCredits = credits.map(({ from, to, artists: names }) => ({ from, to, people: names.map(name => ({ name: prettyTag(name), href: artistHref(name) })) }));
+    const playerCredits = mergeCredits(credits, parts).map(({ from, to, artists: names }) => ({ from, to, people: names.map(name => ({ name: prettyTag(name), href: personHref(name) })) }));
 
     // Celle du lecteur est demandée tout de suite par le navigateur.
     const laterFrames = [...new Set([...clip.versions.map(v => v.frame), ...related.map(c => c.frame)])].filter(frame => frame && frame !== clip.frame);
@@ -170,6 +173,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                                     <ClipImageViewer src={clip.imageSrc} fullSrc={clip.fullSrc} alt={clipLabel(clip)} width={clip.width} height={clip.height} />
                                 )}
                             </div>
+                            {clip.isVideo && !posted && <ClipParts key={clip.id} clipId={clip.id} title={clipLabel(clip)} image={clip.frame || clip.poster} artists={[...credited, ...others]} />}
                             {clip.versions.length > 0 && <CompareInvite versions={clip.versions} currentId={clip.id} />}
                         </div>
 
@@ -206,7 +210,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
 
                         <section aria-label="Tags">
                             <ClipTags tags={clip.tags} added={added} />
-                            {!posted && <AddTags key={clip.id} clipId={clip.id} title={clipLabel(clip)} image={clip.frame || clip.poster} has={[...clip.tags.map(tag => tag.name), ...added.map(({ tag }) => tag)]} series={series.map(tag => tag.name)} />}
+                            {!posted && <AddTags key={clip.id} clipId={clip.id} title={clipLabel(clip)} image={clip.frame || clip.poster} has={[...clip.tags.map(tag => tag.name), ...added.map(({ tag }) => tag)]} series={series.map(tag => tag.name)} isVideo={clip.isVideo} />}
                         </section>
 
                         <Comments key={clip.id} clipId={clip.id} />

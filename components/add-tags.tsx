@@ -1,9 +1,10 @@
 "use client";
 
-import { Check, Plus, Search, X } from "lucide-react";
+import { Check, Clock, Plus, Search, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type SubmitEvent } from "react";
 import { api, errorCode, useAccount } from "@/lib/account";
 import { GROUP_IDS, KNOWN_TAGS, knownGroup, loadedGroups, MAX_SENT, parseTag, TAG_GROUPS, TAG_MAX, type AddedList, type TagGroup } from "@/lib/clip-tags";
+import { openParts } from "@/lib/part-panel";
 import { nameKey } from "@/lib/name-key";
 import { loadAddedTags, loadTagIndex, readList, suggest, type TagIndex } from "@/lib/tag-index";
 
@@ -17,6 +18,8 @@ interface AddTagsProps {
     has: string[];
     /** Ses anime : leurs personnages sont proposés. */
     series: string[];
+    /** Une vidéo : on peut dire qui en a animé quel passage. */
+    isVideo: boolean;
 }
 
 const SHOWN = 24;
@@ -41,7 +44,7 @@ function charactersOf(lists: Record<string, string[]>, series: string[]): string
 }
 
 /** Bouton « Add a tag », et de quoi en choisir ou en proposer. Sans compte aussi. */
-export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
+export function AddTags({ clipId, title, image, has, series, isVideo }: AddTagsProps) {
     const account = useAccount();
     const id = useId();
     const [open, setOpen] = useState(false);
@@ -55,6 +58,8 @@ export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
     /** Catégorie choisie pour l'étiquette qu'on crée ; sans choix, celle de l'onglet. */
     const [newKind, setNewKind] = useState<TagGroup | null>(null);
     const [chosen, setChosen] = useState<Choice[]>([]);
+    /** Animateurs qu'il vient d'envoyer : on lui demande quel passage. */
+    const [animators, setAnimators] = useState<string[]>([]);
     const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
     const [problem, setProblem] = useState('');
     const inputRef = useRef<HTMLInputElement>(null);
@@ -128,6 +133,7 @@ export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
         setProblem('');
         try {
             await api('tags', 'POST', { clip: clipId, title, image, series, tags: chosen });
+            setAnimators([...animators, ...chosen.filter(({ kind }) => kind === 'animator').map(({ name }) => name)]);
             setWaiting([...waiting, ...chosen.map(({ name }) => name)]);
             setChosen([]);
             setState('sent');
@@ -139,9 +145,16 @@ export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
 
     if (!open) {
         return (
-            <button type="button" onClick={() => setOpen(true)} className={`${chip} mt-5 border-dashed border-white/25 text-muted-foreground hover:border-white/50 hover:text-foreground`}>
-                <Plus size={16} aria-hidden="true" /> Add a tag
-            </button>
+            <div className="mt-5 flex flex-wrap gap-2">
+                <button type="button" onClick={() => setOpen(true)} className={`${chip} border-dashed border-white/25 text-muted-foreground hover:border-white/50 hover:text-foreground`}>
+                    <Plus size={16} aria-hidden="true" /> Add a tag
+                </button>
+                {isVideo && (
+                    <button type="button" onClick={() => openParts(clipId)} className={`${chip} border-dashed border-white/25 text-muted-foreground hover:border-white/50 hover:text-foreground`}>
+                        <Clock size={16} aria-hidden="true" /> Who animated which part?
+                    </button>
+                )}
+            </div>
         );
     }
     return (
@@ -235,6 +248,11 @@ export function AddTags({ clipId, title, image, has, series }: AddTagsProps) {
                     </button>
                 </div>
             )}
+            {isVideo && animators.map(name => (
+                <button key={name} type="button" onClick={() => openParts(clipId, name)} className={`${chip} mt-3 border-dashed border-white/25 text-left text-foreground hover:border-white/50`}>
+                    <Clock size={16} className="shrink-0" aria-hidden="true" /> Which part did {pretty(name)} animate?
+                </button>
+            ))}
             {state === 'sent' && <p role="status" className="mt-5 flex items-center gap-2 text-sm text-foreground"><Check size={16} className="text-emerald-400" aria-hidden="true" /> Thanks! You&apos;ll see them here once I&apos;ve checked them.</p>}
             {problem && <p role="alert" className="mt-4 text-sm text-rose-400">{problem}</p>}
             {waiting.length > 0 && <p className="mt-4 text-sm text-muted-foreground">Waiting to be checked: {waiting.map(pretty).join(', ')}</p>}

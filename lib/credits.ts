@@ -72,3 +72,20 @@ export function readCredits(comments: string[], artists: string[], nicknames: Ni
         return people.length ? [{ from: line.from, to, artists: people }] : [];
     });
 }
+
+/** Les passages des visiteurs, vérifiés un par un, passent avant ceux des commentaires ; ceux-ci restent partout ailleurs. */
+export function mergeCredits(comments: Credit[], visitors: readonly { artist: string; from: number; to: number }[]): Credit[] {
+    if (!visitors.length) return comments;
+    const edges = [...new Set([...comments, ...visitors].flatMap(({ from, to }) => [from, to]))].sort((a, b) => a - b);
+    const merged: Credit[] = [];
+    for (const [i, from] of edges.slice(0, -1).entries()) {
+        const to = edges[i + 1]!;
+        const inside = <T extends { from: number; to: number }>(part: T) => part.from <= from && part.to >= to;
+        const found = visitors.filter(inside).map(({ artist }) => artist);
+        const artists = [...new Set(found.length ? found : comments.filter(inside).flatMap(credit => credit.artists))];
+        const last = merged.at(-1);
+        if (last && last.to === from && last.artists.join() === artists.join()) last.to = to;
+        else if (artists.length) merged.push({ from, to, artists });
+    }
+    return merged;
+}

@@ -11,7 +11,7 @@ import { isPostId } from '../lib/posts';
 import { isRemoved } from '../lib/removed';
 import { rateLimitKey } from '../lib/rate-limit';
 import { collectStats, tidyEmpty, type AnalyticsEnv } from './analytics';
-import { moderateTags, tagsResponse } from './clip-tags';
+import { moderateParts, moderateTags, PART_PATH, tagsResponse } from './clip-tags';
 import { dailyReport } from './daily';
 import { saveAvatar, serveAvatar } from './avatar';
 import { allowed, isReady, siteOrigin, type AccountEnv, type ReadyEnv } from './env';
@@ -271,6 +271,7 @@ async function moderate(request: Request, [kind, id = '', action]: string[], env
     }
     if (kind === 'posts') return moderatePosts(request, id, action, env);
     if (kind === 'tags') return moderateTags(request, id, env);
+    if (kind === 'parts') return moderateParts(request, id, env);
     if (kind === 'removed') {
         if (request.method === 'GET') return json({ clips: await listRemoved(env.DB) });
         const clip = parseId(id);
@@ -407,7 +408,7 @@ async function route(request: Request, url: URL, env: ReadyEnv, ctx: Context): P
 export async function accountResponse(request: Request, url: URL, env: AccountEnv, ctx: Context): Promise<Response | null> {
     if (!ROUTES.test(url.pathname)) return null;
     // Proposer une étiquette ne demande pas de compte.
-    const open = url.pathname === '/api/tags' && env.DB ? { ...env, DB: env.DB } : null;
+    const open = (url.pathname === '/api/tags' || url.pathname === PART_PATH) && env.DB ? { ...env, DB: env.DB } : null;
     try {
         if (open) return await tagsResponse(request, url, open);
         if (!isReady(env)) return fail(503, 'unavailable');

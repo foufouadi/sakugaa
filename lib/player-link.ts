@@ -7,7 +7,7 @@ export interface PlayerStart {
 }
 
 /** Lecteur principal de la page : le bouton de partage lui demande l'image affichée. */
-export const pagePlayer: { read: (() => PlayerStart) | null } = { read: null };
+export const pagePlayer: { read: (() => PlayerStart) | null; /** Milieu de l'image affichée, en secondes. */ now: (() => number) | null } = { read: null, now: null };
 
 type Query = Record<string, string | string[] | undefined>;
 

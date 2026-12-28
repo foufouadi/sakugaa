@@ -147,7 +147,7 @@ function Dashboard() {
 
     const toMatch = matches?.filter(({ state }) => state === 'flagged').length ?? 0;
     const toPublish = posts?.waiting.length ?? 0;
-    const toTag = tags?.waiting.length ?? 0;
+    const toTag = tags ? tags.waiting.length + tags.parts.waiting.length : 0;
     const toRead = searches?.open.length ?? 0;
     const badges: Partial<Record<Tab, number>> = { clips: toPublish + toTag + toMatch, recherche: toRead, technique: stats ? problemsOf(stats).length : 0 };
 
@@ -197,7 +197,7 @@ function Dashboard() {
                     )}
                     {tab === 'apercu' && <Overview stats={stats} days={days} open={open} todo={[
                         { key: 'posts', text: plural(toPublish, 'clip à valider', 'clips à valider'), count: toPublish, go: () => open('clips') },
-                        { key: 'tags', text: plural(toTag, 'tag à valider', 'tags à valider'), count: toTag, go: () => open('clips') },
+                        { key: 'tags', text: plural(toTag, 'tag ou passage à valider', 'tags et passages à valider'), count: toTag, go: () => open('clips') },
                         { key: 'matches', text: plural(toMatch, 'clip signalé', 'clips signalés'), count: toMatch, go: () => open('clips') },
                         { key: 'empty', text: plural(toRead, 'recherche sans résultat', 'recherches sans résultat'), count: toRead, go: () => open('recherche') },
                         { key: 'reports', text: plural(reports, 'commentaire signalé', 'commentaires signalés'), count: reports, href: '/account' },
