@@ -4,7 +4,8 @@ import { Check, Clock, Plus, Search, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type SubmitEvent } from "react";
 import { api, errorCode, useAccount } from "@/lib/account";
 import { GROUP_IDS, KNOWN_TAGS, knownGroup, loadedGroups, MAX_SENT, parseTag, TAG_GROUPS, TAG_MAX, type AddedList, type TagGroup } from "@/lib/clip-tags";
-import { openParts } from "@/lib/part-panel";
+import { fullyTimed } from "@/lib/credits";
+import { openParts, useVideoLength } from "@/lib/part-panel";
 import { nameKey } from "@/lib/name-key";
 import { loadAddedTags, loadTagIndex, readList, suggest, type TagIndex } from "@/lib/tag-index";
 
@@ -21,6 +22,8 @@ interface AddTagsProps {
     /** Animateurs connus : à partir de deux, sur une vidéo, on peut dire qui a fait quel passage. */
     artists: string[];
     isVideo: boolean;
+    /** Jusqu'où l'on sait déjà qui anime, en secondes. */
+    timed: number;
 }
 
 const SHOWN = 24;
@@ -45,7 +48,7 @@ function charactersOf(lists: Record<string, string[]>, series: string[]): string
 }
 
 /** Bouton « Add a tag », et de quoi en choisir ou en proposer. Sans compte aussi. */
-export function AddTags({ clipId, title, image, has, series, artists, isVideo }: AddTagsProps) {
+export function AddTags({ clipId, title, image, has, series, artists, isVideo, timed }: AddTagsProps) {
     const account = useAccount();
     const id = useId();
     const [open, setOpen] = useState(false);
@@ -65,8 +68,9 @@ export function AddTags({ clipId, title, image, has, series, artists, isVideo }:
     const [problem, setProblem] = useState('');
     const inputRef = useRef<HTMLInputElement>(null);
     const signedIn = Boolean(account);
-    /** Seul, un animateur a tout fait : il n'y a rien à demander. */
-    const several = isVideo && new Set([...artists, ...animators]).size > 1;
+    const videoLength = useVideoLength();
+    /** Seul, un animateur a tout fait ; et quand tout le clip a ses noms, il n'y a plus rien à demander. */
+    const several = isVideo && !fullyTimed(timed, videoLength) && new Set([...artists, ...animators]).size > 1;
 
     useEffect(() => {
         if (!open) return;

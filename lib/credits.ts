@@ -73,6 +73,19 @@ export function readCredits(comments: string[], artists: string[], nicknames: Ni
     });
 }
 
+/** Jusqu'où l'on sait qui anime, depuis le début et sans trou ; 0 s'il manque le début. */
+export function timedUntil(credits: Credit[]): number {
+    let end = 0;
+    for (const { from, to } of [...credits].sort((a, b) => a.from - b.from)) {
+        if (from - end > SMALL_GAP) break;
+        end = Math.max(end, to);
+    }
+    return end;
+}
+
+/** Tout le clip a déjà ses noms. « null » : on ne connaît pas encore la durée de la vidéo. */
+export const fullyTimed = (until: number, length: number | null) => until > 0 && (length === null || until >= length - SMALL_GAP);
+
 /** Les passages des visiteurs, vérifiés un par un, passent avant ceux des commentaires ; ceux-ci restent partout ailleurs. */
 export function mergeCredits(comments: Credit[], visitors: readonly { artist: string; from: number; to: number }[]): Credit[] {
     if (!visitors.length) return comments;

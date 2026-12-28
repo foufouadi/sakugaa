@@ -22,8 +22,17 @@ const change = (next: PartPanel) => {
 export const openParts = (clip: number, artist = '', extra: string[] = []) => change({ clip, artist, extra });
 export const closeParts = () => change(CLOSED);
 
+/** Durée de la vidéo de la page, dès que le lecteur la connaît. */
+let videoLength: number | null = null;
+export const setVideoLength = (length: number | null) => {
+    if (length === videoLength) return;
+    videoLength = length;
+    for (const listener of listeners) listener();
+};
+
 const subscribe = (listener: () => void) => {
     listeners.add(listener);
     return () => { listeners.delete(listener); };
 };
 export const usePartPanel = () => useSyncExternalStore(subscribe, () => panel, () => CLOSED);
+export const useVideoLength = () => useSyncExternalStore(subscribe, () => videoLength, () => null);

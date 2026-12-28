@@ -19,7 +19,7 @@ import { ShareButton } from '@/components/share-button';
 import { DownloadButton } from '@/components/download-button';
 import { PrepareFrames } from '@/components/prepare-frames';
 import { RemoveClip } from '@/components/remove-clip';
-import { mergeCredits } from '@/lib/credits';
+import { mergeCredits, timedUntil } from '@/lib/credits';
 import { animeHref, artistHref } from '@/lib/featured-artists';
 import { playerLink, readPlayerStart } from '@/lib/player-link';
 import { isPostId } from '@/lib/posts';
@@ -128,7 +128,8 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
         relatedTags[0] ? getMoreFrom(clip, relatedTags[0]).catch(() => []) : [],
         clip.isVideo && !posted ? getCredits(clip.id, artists.map(a => a.name)).catch(() => []) : [],
     ]);
-    const playerCredits = mergeCredits(credits, parts).map(({ from, to, artists: names }) => ({ from, to, people: names.map(name => ({ name: prettyTag(name), href: personHref(name) })) }));
+    const timings = mergeCredits(credits, parts);
+    const playerCredits = timings.map(({ from, to, artists: names }) => ({ from, to, people: names.map(name => ({ name: prettyTag(name), href: personHref(name) })) }));
 
     // Celle du lecteur est demandée tout de suite par le navigateur.
     const laterFrames = [...new Set([...clip.versions.map(v => v.frame), ...related.map(c => c.frame)])].filter(frame => frame && frame !== clip.frame);
@@ -210,7 +211,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
 
                         <section aria-label="Tags">
                             <ClipTags tags={clip.tags} added={added} />
-                            {!posted && <AddTags key={clip.id} clipId={clip.id} title={clipLabel(clip)} image={clip.frame || clip.poster} has={[...clip.tags.map(tag => tag.name), ...added.map(({ tag }) => tag)]} series={series.map(tag => tag.name)} artists={[...credited, ...others]} isVideo={clip.isVideo} />}
+                            {!posted && <AddTags key={clip.id} clipId={clip.id} title={clipLabel(clip)} image={clip.frame || clip.poster} has={[...clip.tags.map(tag => tag.name), ...added.map(({ tag }) => tag)]} series={series.map(tag => tag.name)} artists={[...credited, ...others]} isVideo={clip.isVideo} timed={timedUntil(timings)} />}
                         </section>
 
                         <Comments key={clip.id} clipId={clip.id} />

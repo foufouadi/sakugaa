@@ -14,6 +14,11 @@ export const UPDATES: { date: string; items: Update[] }[] = [
         date: '2026-12-28',
         items: [
             {
+                title: 'Add what\'s missing on a clip',
+                text: 'If a clip is missing a character, a move or the animator\'s name, you can now add it yourself. Just hit Add a tag on its page. And on clips with several animators, if you know who did which part and it\'s not on there yet, you can mark where their part starts and ends. Their name then shows under the video while it plays. I check everything first, so it won\'t show up right away.',
+                link: { href: '/animations', label: 'Pick a clip' },
+            },
+            {
                 title: 'Comparisons got a big cleanup',
                 text: 'Drawings should line up with the animation a lot better now, even on clips where only one scene was drawn. It still gets it wrong sometimes, so if something looks off, just hit No under the videos and I\'ll check it. And if you\'re in the mood, hit Fix it myself: stop on a frame that\'s off, find the drawing that goes with it, and the rest of the shot follows. The next person gets your fix. Also, Compare with drawings was missing some of the latest clips when sorted by Newest. They\'re all there now.',
                 link: { href: '/clips/220741?compare=1', label: 'Open a comparison' },

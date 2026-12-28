@@ -7,6 +7,7 @@ import { FilmVideo } from "@/lib/film-video";
 import type { FrameReader } from "@/lib/frame-reader";
 import { HoldButton } from "@/components/hold-button";
 import { useShareLink } from "@/components/share-button";
+import { setVideoLength } from "@/lib/part-panel";
 import { pagePlayer, type PlayerStart } from "@/lib/player-link";
 import { FRAME, refineFrameDuration } from "@/lib/frame-rate";
 
@@ -164,6 +165,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
         const video = videoRef.current;
         const slider = sliderRef.current;
         if (!video || !slider || !Number.isFinite(video.duration)) return;
+        if (primary) setVideoLength(video.duration);
         const total = Math.max(1, Math.round(video.duration / duration.current));
         const frame = Math.min(total, Math.max(1, Math.round(time / duration.current) + 1));
         slider.max = String(total);
@@ -183,7 +185,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
             input.value = String(toFrame(value));
             regionRef.current.style.setProperty(name, String(total > 1 ? (toFrame(value) - 1) / (total - 1) : 0));
         }
-    }, [credits]);
+    }, [credits, primary]);
 
     const seek = useCallback((time: number) => {
         const video = videoRef.current;
@@ -444,6 +446,8 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
         own.guide(false);
         setPlaying(!own.paused);
     }, [own]);
+
+    useEffect(() => { if (primary) return () => setVideoLength(null); }, [primary]);
 
     const currentTime = useCallback(() => presented.current ?? target.current ?? shown.current + duration.current / 2, []);
 
