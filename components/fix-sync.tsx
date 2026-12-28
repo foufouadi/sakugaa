@@ -1,103 +1,142 @@
 "use client";
 
 import { LoaderCircle, Pause, Play } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { isPending, type FixState } from "@/lib/sync-fix";
 
-const plain = "px-3 sm:px-4 text-[13px] sm:text-sm border border-white/15 text-foreground hover:border-white/35";
+/**
+ * Corriger le calage, une chose à la fois. « pick » : on s'arrête là où ça ne va pas, et l'on touche le côté dont on cherche
+ * la paire. « find » : ce côté ne bouge plus, la barre ne bouge que l'autre. « wait » : le reste du clip suit. « result » : il se
+ * joue tout seul, et ne part que si on l'envoie.
+ */
+export type FixPhase = 'pick' | 'find' | 'wait' | 'result';
+/** « still » : côté qui ne bouge plus, à gauche (0) ou à droite (1). */
+export const phaseOf = (state: FixState, still: 0 | 1 | null): FixPhase => (still !== null ? 'find' : isPending(state) ? 'wait' : state.unsent ? 'result' : 'pick');
+
+/** Ce que l'on cherche en partant de ce côté ; « drawn » : à droite, ce sont bien des dessins. */
+const findFrom = (side: 0 | 1, drawn: boolean) => (!drawn ? 'Find its match' : side ? 'Find it in the animation' : 'Find its drawing');
+
+/** L'étape en cours, au-dessus des deux vidéos. */
+export function FixStepTitle({ phase, still, drawn }: { phase: FixPhase; still: 0 | 1 | null; drawn: boolean }) {
+    const [number, title] = phase === 'pick' ? [1, 'Stop where it\'s off'] : phase === 'find' ? [2, findFrom(still ?? 0, drawn)] : [3, phase === 'wait' ? 'Lining it up…' : 'Is it better now?'];
+    return (
+        <h2 role="status" className="shrink-0 flex items-center justify-center gap-2.5 pb-2.5 lg:pb-3 text-lg lg:text-xl font-bold text-foreground">
+            <span aria-hidden="true" className="w-7 h-7 shrink-0 grid place-items-center rounded-full bg-foreground text-background text-sm">{number}</span>
+            {title}
+        </h2>
+    );
+}
+
+/** Posé sur chaque vidéo à la première étape : partir de ce côté. « isEmpty » : il n'y a rien ici, donc rien à chercher. */
+export function PickSide({ side, drawn, isEmpty, onPick }: { side: 0 | 1; drawn: boolean; isEmpty?: (() => boolean) | undefined; onPick: () => void }) {
+    const ref = useRef<HTMLButtonElement>(null);
+    useEffect(() => {
+        if (!isEmpty) return;
+        let request = 0;
+        const update = () => {
+            request = requestAnimationFrame(update);
+            if (ref.current) ref.current.hidden = isEmpty();
+        };
+        request = requestAnimationFrame(update);
+        return () => cancelAnimationFrame(request);
+    }, [isEmpty]);
+    return (
+        <button ref={ref} type="button" onClick={onPick} title="Keep this one still, and look for what goes with it"
+            className="btn-smooth absolute bottom-2.5 left-1/2 z-10 -translate-x-1/2 h-10 px-4 rounded-full bg-foreground text-background text-sm font-bold whitespace-nowrap shadow-[0_2px_12px_rgba(0,0,0,0.6)] hover:bg-white touch-manipulation [&[hidden]]:hidden">
+            {findFrom(side, drawn)}
+        </button>
+    );
+}
+
+/** Sur le côté qui ne bouge plus. */
+export const StaysStill = () => <span className="absolute top-2 left-2 z-10 px-3 py-1 rounded-full bg-black/80 text-[13px] text-foreground pointer-events-none">Stays still</span>;
 
 /** « off » : grisé, mais le clavier reste dessus, car il va resservir. */
-function Action({ off = false, className, onClick, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { off?: boolean }) {
+function Action({ off = false, main = false, ...props }: Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'title' | 'children'> & { off?: boolean; main?: boolean }) {
     return (
-        <button {...props} type="button" aria-disabled={off} onClick={off ? undefined : onClick}
-            className={`btn-smooth h-10 rounded-full font-semibold whitespace-nowrap touch-manipulation aria-disabled:opacity-40 aria-disabled:pointer-events-none ${className}`} />
+        <button {...props} type="button" aria-disabled={off} onClick={off ? undefined : props.onClick}
+            className={`btn-smooth h-11 px-4 flex items-center justify-center gap-2 rounded-full text-sm font-semibold whitespace-nowrap touch-manipulation aria-disabled:opacity-40 aria-disabled:pointer-events-none ${main ? 'max-sm:flex-1 sm:min-w-32 bg-foreground text-background hover:bg-white' : 'border border-white/15 text-foreground hover:border-white/35'}`} />
     );
 }
 
 interface FixSyncProps {
     state: FixState;
-    /** Chaque côté bouge seul : le visiteur cherche deux images qui vont ensemble. */
-    free: boolean;
-    /** Côté figé, à gauche (0) ou à droite (1). */
-    frozen: 0 | 1 | null;
+    phase: FixPhase;
+    still: 0 | 1 | null;
+    drawn: boolean;
+    playing: boolean;
+    /** La barre qui bouge les images, aux deux premières étapes. */
+    bar: ReactNode;
     /** Les dessins qu'il vient de retirer ne servaient déjà nulle part. */
     unused: boolean;
     /** Première et dernière image restées sans dessin après son dernier choix ; null après un autre choix. */
     emptied: () => [number, number] | null;
-    /** À droite, une autre version terminée et non des dessins. */
-    drawings: boolean;
-    playing: boolean;
-    /** Dessins proposés pour l'image affichée ; absents si les vidéos ne se lisent pas. */
-    guesses: ReactNode;
     onPlay: () => void;
+    onCancel: () => void;
+    /** Retour à la première étape. */
+    onBack: () => void;
     /** Les deux images affichées vont ensemble. */
     onMatch: () => void;
-    onUndo: () => void;
-    onCancel: () => void;
+    /** Ce côté n'a rien en face ; absent tant qu'il n'y a pas de calage. */
+    onNone: (() => void) | null;
+    /** Une seule image vient d'être vidée : vider tout son plan. */
+    onShot: (() => void) | null;
+    /** Annule ce résultat, et cherche encore. */
+    onRetry: () => void;
+    /** Défait la correction d'un autre visiteur. */
+    onUndoTheirs: () => void;
     /** Envoie ce qui vient d'être revu, et ferme l'outil. */
     onSend: () => void;
 }
 
-/** Ce qu'il y a à faire maintenant, en une phrase. */
-function messageOf({ state: { step, more, seen, unsent }, free, frozen, unused, emptied, drawings, playing, guesses }: Pick<FixSyncProps, 'state' | 'free' | 'frozen' | 'unused' | 'emptied' | 'drawings' | 'playing' | 'guesses'>): string {
-    const start = guesses ? 'Stop where it\'s off. Tap the match, or freeze a side and move the other.' : 'Stop where it\'s off, freeze one side, then move the other.';
-    if (unused) return drawings ? 'These drawings are already left out.' : 'This part is already left out.';
-    if (frozen !== null) {
-        if (!drawings) return 'One side is frozen. Move the other until they match.';
-        return frozen ? 'Drawings frozen. Move the animation to match.' : 'Animation frozen. Move the drawings to match.';
-    }
-    if (free) return 'Both move together again. Do they match?';
-    switch (step) {
-        case 'start': return start;
-        case 'reading': return 'Reading both videos…';
-        case 'working': return more ? 'Lining up the other shots…' : 'Lining up the rest…';
-        case 'empty': return 'That would leave nothing to compare.';
-        case 'undone': return unsent ? 'Undone.' : `Undone. ${start}`;
-    }
-    const none = emptied();
-    if (none) return none[0] === none[1] ? `Frame ${none[0]} now has nothing next to it. Right?` : `Frames ${none[0]} to ${none[1]} now have nothing next to them. Right?`;
-    return playing && !seen ? 'Here\'s the result.' : `Does it line up now? ${guesses ? 'If not, tap another one.' : 'If not, freeze a side and move the other.'}`;
-}
-
-/**
- * Corriger le calage : on s'arrête sur une image décalée, puis on bouge un côté ou l'autre jusqu'à ce que les deux images
- * aillent ensemble, ou l'on touche le bon dessin parmi ceux qui sont proposés (voir guesses.tsx). Chaque côté a ses commandes sous son image (voir film-bar.tsx) ; ici, ce qu'il y a à faire, et un seul
- * bouton principal. Rien n'est calculé avant « These match », le résultat se joue ensuite tout seul, et rien ne part si l'on annule.
- */
-export function FixSync(props: FixSyncProps) {
-    const { state, free, playing, guesses, onPlay, onMatch, onUndo, onCancel, onSend } = props;
-    const busy = !free && isPending(state);
+/** Sous les deux vidéos : la barre, et les boutons de l'étape. */
+export function FixSync({ state, phase, still, drawn, playing, bar, unused, emptied, onPlay, onCancel, onBack, onMatch, onNone, onShot, onRetry, onUndoTheirs, onSend }: FixSyncProps) {
     const percent = Math.round(state.share * 100);
-    // La correction d'un autre visiteur, tant qu'on n'y a pas touché : la défaire ramène le calage d'avant elle.
-    const theirs = !free && state.canUndo && !state.fixed.fixes.length;
-    // Tout est défait : il n'y a rien à revoir.
-    const isBack = state.unsent && !state.fixed.fixes.length;
-    const main = busy ? { label: 'Please wait…', icon: <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />, run: onPlay, off: true }
-        : free || !state.unsent ? { label: 'These match', run: onMatch, off: !free }
-            : isBack ? { label: 'Done', run: onSend, off: false }
-                : state.seen || playing ? { label: 'Send it', run: onSend, off: !state.seen }
-                    : { label: 'Check it', icon: <Play size={14} className="fill-current" aria-hidden="true" />, run: onPlay, off: false };
+    const { fixes } = state.fixed;
+    const none = phase === 'result' ? emptied() : null;
+    const [first, last] = none ?? [0, 0];
+    const note = phase === 'pick' && state.step === 'empty' ? 'That would leave nothing to compare.'
+        : phase === 'find' && unused ? (drawn ? 'This drawing is already left out.' : 'This part is already left out.')
+            : none && `${first === last ? `Frame ${first} has` : `Frames ${first} to ${last} have`} no ${drawn ? 'drawing' : 'match'} now.`;
     return (
-        <div role="group" aria-label="Fix the sync" className="relative w-full max-w-3xl overflow-hidden px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl sm:rounded-3xl bg-surface-muted border border-white/15 flex flex-col gap-2">
-            {guesses}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-x-4">
-                <p role="status" className="flex min-h-5 sm:flex-1 items-center text-sm font-semibold text-foreground text-pretty">{messageOf(props)}</p>
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                    <Action onClick={onCancel} title="Close without sending anything" className={plain}>Cancel</Action>
-                    <Action onClick={onUndo} off={!state.canUndo && !(free && state.fixed.pieces)} className={plain}>{theirs ? 'Undo their fix' : 'Undo'}</Action>
-                    <button type="button" onClick={onPlay} aria-label={`${playing ? 'Pause' : 'Play'} ${props.frozen === null ? 'both' : 'the side that moves'}`} title={props.frozen === null ? 'Play or pause both (space)' : 'Play or pause the side that moves (space)'} className="btn-smooth w-10 h-10 shrink-0 flex items-center justify-center rounded-full border border-white/15 text-foreground hover:border-white/35 touch-manipulation">
-                        {playing ? <Pause size={16} className="fill-current" aria-hidden="true" /> : <Play size={16} className="fill-current" aria-hidden="true" />}
+        <div role="group" aria-label="Fix the sync" className="w-full max-w-3xl flex flex-col gap-4 [@media(max-height:30rem)]:gap-2.5">
+            <div className="min-h-16 flex flex-col justify-center gap-1.5">
+                {note && <p role="status" className="text-center text-sm font-semibold text-foreground">{note}</p>}
+                {phase === 'pick' || phase === 'find' ? bar : phase === 'wait' ? (
+                    <div className="flex flex-col items-center gap-3">
+                        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
+                            {state.step === 'reading' ? 'Reading both videos…' : state.more ? 'The other shots follow…' : 'The rest of the shot follows…'}
+                        </p>
+                        <div role="progressbar" aria-label="Lining up" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="w-full max-w-md h-1 rounded-full overflow-hidden bg-white/15">
+                            <div className="h-full bg-foreground transition-[width] duration-300" style={{ width: `${percent}%` }} />
+                        </div>
+                    </div>
+                ) : (
+                    <button type="button" onClick={onPlay} title="Space" className="btn-smooth self-center h-10 px-4 flex items-center gap-2 rounded-full text-sm font-semibold text-muted-foreground hover:text-foreground touch-manipulation">
+                        {playing ? <Pause size={14} className="fill-current" aria-hidden="true" /> : <Play size={14} className="fill-current" aria-hidden="true" />}
+                        {playing ? 'Pause' : 'Play it again'}
                     </button>
-                    <Action onClick={main.run} off={main.off} className="flex flex-1 items-center justify-center gap-2 px-3 sm:px-4 text-sm sm:min-w-32 bg-foreground text-background hover:bg-white">
-                        {main.icon}{main.label}
-                    </Action>
-                </div>
+                )}
             </div>
-            {busy && (
-                <div role="progressbar" aria-label="Lining up" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="absolute inset-x-0 bottom-0 h-1 bg-white/15">
-                    <div className="h-full bg-foreground transition-[width] duration-300" style={{ width: `${percent}%` }} />
-                </div>
-            )}
+            <div className="flex items-center gap-2 sm:justify-end">
+                {phase === 'pick' && <>
+                    <Action onClick={onCancel} title="Close without sending anything">Cancel</Action>
+                    {state.canUndo && !fixes.length && <Action onClick={onUndoTheirs} title="Go back to the sync from before another visitor's fix">Undo their fix</Action>}
+                </>}
+                {phase === 'find' && <>
+                    <Action onClick={onBack}>Back</Action>
+                    {onNone && <Action onClick={onNone}>{!drawn ? 'No match' : still ? 'It\'s not there' : 'No drawing'}</Action>}
+                    <Action main onClick={onMatch} title="These two go together">Done</Action>
+                </>}
+                {phase === 'wait' && <Action onClick={onRetry}>Back</Action>}
+                {phase === 'result' && <>
+                    {fixes.length ? <Action onClick={onRetry} title="Undo this and keep looking">Try again</Action> : <Action onClick={onCancel}>Cancel</Action>}
+                    {onShot && <Action onClick={onShot} title="Nothing in this whole shot has a match">Whole shot</Action>}
+                    {/* Il ne part qu'une fois revu, sauf quand on a seulement défait la correction d'un autre. */}
+                    <Action main onClick={onSend} off={!state.seen && fixes.length > 0}>Send it</Action>
+                </>}
+            </div>
         </div>
     );
 }

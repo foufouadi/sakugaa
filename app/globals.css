@@ -142,6 +142,8 @@ dialog:has(.fit-stage) .compare-body { height: 100%; }
     .fit-bars { flex-flow: row wrap; justify-content: center; }
     .fit-bars > .w-full { flex: 1 1 12rem; width: auto; }
 }
+/* Outil de calage : la page derrière ne se voit plus au travers des textes. */
+dialog:has(.fix-stage) { background: var(--background); }
 /* Outil de calage sur téléphone : « Cancel » remplace la croix. */
 @media (width < 64rem) {
     dialog:has(.fix-stage) .compare-title { display: none; }

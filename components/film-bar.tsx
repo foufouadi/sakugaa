@@ -31,22 +31,16 @@ interface FilmBarProps {
     frames: () => Frames | null;
     /** Toutes ses images ; absentes tant qu'elles ne sont pas lues : la barre reste unie. */
     images: Gray[] | undefined;
+    /** Ce que la barre bouge. */
     label: string;
-    /** Ce côté est figé : sa bande s'efface un peu, mais la toucher suffit à le reprendre. */
-    still: boolean;
-    /** Barre de droite : au clavier, les flèches ne bougent alors qu'elle. */
-    second?: boolean;
     onMove: (order: number) => void;
     onStep: (direction: 1 | -1, repeated: boolean) => void;
     /** Numéro de l'image ; sur un grand écran, il est au-dessus de la vidéo. */
     count: ReactNode;
-    /** Dit que l'image affichée n'a rien en face ; null tant qu'il n'y a pas de calage. */
-    none: { label: string; title: string } | null;
-    onNone: () => void;
 }
 
-/** Les commandes d'un côté, sous son image : une bande de petites images à parcourir, et deux flèches pour aller à l'image près. */
-export function FilmBar({ player, frames, images, label, still, second = false, onMove, onStep, count, none, onNone }: FilmBarProps) {
+/** Une bande de petites images à parcourir, et deux flèches pour aller à l'image près. */
+export function FilmBar({ player, frames, images, label, onMove, onStep, count }: FilmBarProps) {
     const input = useRef<HTMLInputElement>(null);
     const strip = useRef<HTMLCanvasElement>(null);
     const head = useRef<HTMLDivElement>(null);
@@ -97,8 +91,12 @@ export function FilmBar({ player, frames, images, label, still, second = false, 
     };
 
     return (
-        <div role="group" aria-label={label} className="mt-1.5 lg:mt-2">
-            <div className={`flex items-center gap-1 transition-opacity ${still ? 'opacity-40' : ''}`}>
+        <div role="group" aria-label={label}>
+            <div className="mb-1.5 flex items-center justify-center gap-3 text-[13px] text-muted-foreground">
+                {label}
+                <span aria-hidden="true" className="flex lg:hidden">{count}</span>
+            </div>
+            <div className="flex items-center gap-1">
                 <HoldButton className={iconButton} onStep={repeated => onStep(-1, repeated)} aria-label={`Previous frame, ${label}`} title="Previous frame">
                     <ChevronLeft size={24} aria-hidden="true" />
                 </HoldButton>
@@ -106,21 +104,12 @@ export function FilmBar({ player, frames, images, label, still, second = false, 
                     className="relative flex-1 min-w-0 h-9 rounded-lg bg-white/10 cursor-pointer touch-none select-none has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-foreground">
                     <canvas ref={strip} aria-hidden="true" className="absolute inset-0 w-full h-full rounded-lg opacity-70" />
                     <div ref={head} aria-hidden="true" className="absolute -inset-y-1 w-1 -ml-0.5 rounded-full bg-foreground shadow-[0_0_0_2px_rgba(0,0,0,0.7)]" />
-                    <input ref={input} type="range" min={1} max={1} step={1} defaultValue={1} aria-label={`Frame, ${label}`} {...(second && { 'data-drawings': true })}
+                    <input ref={input} type="range" min={1} max={1} step={1} defaultValue={1} aria-label={`Frame, ${label}`}
                         onInput={event => onMove(Number(event.currentTarget.value) - 1)} className="absolute inset-0 w-full h-full opacity-0 pointer-events-none" />
                 </div>
                 <HoldButton className={iconButton} onStep={repeated => onStep(1, repeated)} aria-label={`Next frame, ${label}`} title="Next frame">
                     <ChevronRight size={24} aria-hidden="true" />
                 </HoldButton>
-            </div>
-            <div className="mt-1 flex h-8 items-center justify-between gap-2 lg:justify-center">
-                {none ? (
-                    <button type="button" onClick={onNone} title={none.title}
-                        className="btn-smooth h-8 px-3 rounded-full border border-white/15 text-[13px] text-muted-foreground whitespace-nowrap hover:border-white/35 hover:text-foreground touch-manipulation">
-                        {none.label}
-                    </button>
-                ) : <span />}
-                <div aria-hidden="true" className="flex lg:hidden">{count}</div>
             </div>
         </div>
     );

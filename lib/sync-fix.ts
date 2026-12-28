@@ -11,7 +11,6 @@ import { MAX_FIXES, type SentFix } from '@/lib/match-record';
 import { applyFixes, pieceAt, placeFor, replacePart, type Piece } from '@/lib/pieces';
 import { cutsIn, linksOf, wholeFraming } from '@/lib/poses';
 import type { Scene } from '@/lib/part-search';
-import { prepareGuesses, type Guess } from '@/lib/guess';
 import { realign, shotOf } from '@/lib/realign';
 
 /** Les deux vidéos lues en entier, et les plans de chacune. */
@@ -107,7 +106,6 @@ export class SyncFix {
     #reading: Promise<Drawn | null>;
     #images: [Gray[], Gray[]] | null = null;
     #read = 0;
-    #guesses: Promise<Guess> | undefined;
     #life = new AbortController();
     #work = new AbortController();
 
@@ -163,43 +161,19 @@ export class SyncFix {
     /** Ce résultat vient de partir : l'outil est prêt pour une autre image. */
     sent() {
         this.#sent = this.state.fixed;
+        this.#frame = 0;
         this.#tell('start');
     }
 
+    /** Remet le calage d'avant cette image, même si le visiteur y a répondu deux fois ; sinon, celui d'avant la correction d'un autre. */
     undo() {
-        const before = this.#earlier.pop();
+        const start = this.#frame ? this.#earlier.indexOf(this.#base) : this.#earlier.length - 1;
+        const before = this.#earlier[start];
         if (!before) return;
+        this.#earlier.length = start;
         this.#stop();
         this.#frame = 0;
         this.#tell('undone', { fixed: before });
-    }
-
-    /** Dessins les plus probables pour cette image, tous deux comptés à partir de 0 ; aucun si les vidéos ne se lisent pas. */
-    async guess(image: number): Promise<number[]> {
-        const scene = await this.#reading;
-        if (!scene || this.#life.signal.aborted) return [];
-        this.#guesses ??= this.#prepare(scene);
-        try {
-            return (await this.#guesses)(image);
-        } catch (error) {
-            if (!this.#life.signal.aborted) console.error('Propositions', error);
-            return [];
-        }
-    }
-
-    async #prepare(scene: Drawn): Promise<Guess> {
-        const pool = createPool(this.#life.signal);
-        try {
-            const { pieces } = this.state.fixed;
-            const { a, b } = scene;
-            const drawn = !pieces ? [] : a.starts.slice(0, -1).flatMap((_, image) => {
-                const place = placeFor(pieces, middleOf(a, image));
-                return place.held || place.time < 0 || middleOf(a, image) < pieces[0]!.from ? [] : [{ image, drawing: imageAt(b, place.time) }];
-            });
-            return await prepareGuesses({ ...scene, run: runWith(pool) }, drawn.filter((_, at) => at % Math.ceil(drawn.length / 3) === 0));
-        } finally {
-            pool.close();
-        }
     }
 
     /** Du début à la fin du plan corrigé en dernier, pour le revoir en entier ; null si on ne connaît pas les plans. */
