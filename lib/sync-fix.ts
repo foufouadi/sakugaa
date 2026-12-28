@@ -18,7 +18,7 @@ export type Drawn = Omit<Scene, 'run'>;
 /** Images de l'animation regardées à la fois pour trouver ses plans : toutes ensemble, elles prendraient trop de mémoire. */
 const PART = 240;
 
-const runWith = ({ run }: ReturnType<typeof createPool>) => ({ describe: run, score: run, search: run });
+const runWith = ({ run }: ReturnType<typeof createPool>) => ({ describe: run, score: run, search: run, frame: run });
 
 /** Lit les deux vidéos ; null si ce navigateur ne sait pas sortir les images. « onRead » : part déjà lue. */
 export type ReadScene = (signal: AbortSignal, onRead: (share: number) => void) => Promise<Drawn | null>;

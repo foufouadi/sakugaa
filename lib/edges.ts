@@ -5,7 +5,7 @@
 import type { Table } from '@/lib/align-shots';
 import { contoursFor } from '@/lib/contours';
 import { products } from '@/lib/dot';
-import { frameImage, H, W, type Framing, type Gray } from '@/lib/framing';
+import { bestFraming, frameImage, H, W, type Fit, type Framing, type Gray } from '@/lib/framing';
 
 export const MIN_OVERLAP = 8;
 /** Seuils mesurés sur de vrais clips : au-dessous, deux clips sans rapport peuvent se ressembler. */
@@ -60,6 +60,17 @@ function similarities(a: Float32Array[], b: Float32Array[]): Float32Array {
 }
 
 export const describeAll = (images: Gray[], framing: Framing, ratio: number) => images.map(image => describe(frameImage(image, framing, ratio)));
+
+/** Contours d'images de l'animation, et le dessin de chacune ; « likely » : cadrages les plus probables. */
+export interface FramingJob { kind: 'framing'; own: Float32Array[]; drawings: Gray[]; likely: Framing[]; ratio: number }
+/** Ressemblance avec chaque cadrage probable, puis le cadrage exact. */
+export interface FoundFraming { likely: number[]; exact: Fit }
+
+/** Cadrage pour lequel ces dessins tombent sur leur image. */
+export function searchFraming({ own, drawings, likely, ratio }: FramingJob): FoundFraming {
+    const score = (framing: Framing) => drawings.reduce((sum, drawing, at) => sum + similarity(own[at]!, describe(frameImage(drawing, framing, ratio))), 0);
+    return { likely: likely.map(score), exact: bestFraming(score) };
+}
 
 export interface Found {
     /** Meilleur décalage de « b » par rapport à « a », en nombre d'échantillons. */

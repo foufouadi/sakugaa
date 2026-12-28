@@ -294,39 +294,43 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
             put(part, drawingsOf(found, isFree()));
             return found.straight?.ends ?? [from.offset, from.offset];
         };
-        // En s'éloignant de cette image ; chaque morceau reprend l'écart de son voisin.
+        // En s'éloignant de cette image, des deux côtés à la fois ; chaque morceau reprend l'écart de son voisin.
         const middle = parts.findIndex(part => within(part, shown));
-        const ends = await follow(parts[middle]!, { offset: middleOf(b, drawing!) - middleOf(a, shown) });
-        for (let far = 1; far < parts.length; far++) {
-            const [next, previous] = [parts[middle + far], parts[middle - far]];
-            if (next) ends[1] = (await follow(next, { offset: ends[1]!, side: 'before' }))[1]!;
-            if (previous) ends[0] = (await follow(previous, { offset: ends[0]!, side: 'after' }))[0]!;
-        }
+        const [start, end] = await follow(parts[middle]!, { offset: middleOf(b, drawing!) - middleOf(a, shown) });
+        const onward = async (toward: 1 | -1, offset: number) => {
+            for (let at = middle + toward; parts[at]; at += toward) offset = (await follow(parts[at]!, { offset, side: toward > 0 ? 'before' : 'after' }))[toward > 0 ? 1 : 0]!;
+        };
+        await Promise.all([onward(1, end!), onward(-1, start!)]);
         for (const { part, found } of done) put(part, drawingsOf(found, isFree()));
     }
 
     const used = new Set(own ? now.slice(own.first, own.last + 1) : []);
+    /** Un autre morceau a-t-il la même erreur, ou irait-il nettement mieux ailleurs ? */
+    const isWrong = (images: number[], same: boolean, { offset }: Line) => {
+        const old = images.filter(image => before[image]! >= 0);
+        if (!old.length && !within(shot, images[0]!)) return false;
+        const target = (image: number) => imageAt(b, middleOf(a, image) + offset);
+        const gaps = old.map(image => Math.abs(before[image]! - target(image))).sort((x, y) => x - y);
+        if (old.length > images.length / 2 && gaps[gaps.length >> 1]! <= (same ? CLOSE : REACH)) return false;
+        if (same) return true;
+        const fit = (image: number, other: number) => route.fit(sampleOf(a, image), sampleOf(b, other));
+        return images.reduce((sum, image) => sum + fit(image, target(image)) - (before[image]! < 0 ? EXPECTED : Math.max(EXPECTED, fit(image, before[image]!))), 0) * FRAME / STEP >= JUMP_COST;
+    };
     const far = ([first, last]: Shot) => Math.max(first - shown, shown - last);
-    for (const { part, line } of others.sort((x, y) => far(x.part) - far(y.part))) {
+    // Tous à la fois, en commençant par les plus proches.
+    await Promise.all(others.sort((x, y) => far(x.part) - far(y.part)).map(async ({ part, line }) => {
         const images = all.slice(part[0], part[1] + 1);
         const same = passages[part[0]] === passages[shown] || within(shot, part[0]);
-        const old = images.filter(image => before[image]! >= 0);
         if (!line) {
             // Sans dessin d'après tout le clip : le même passage que l'image montrée, ou des dessins qui viennent de trouver leur vraie place.
+            const old = images.filter(image => before[image]! >= 0);
             if (old.length && (same || old.every(image => used.has(before[image]!)))) put(part, images.map(() => -1));
-            continue;
+            return;
         }
-        onStep(step++ / steps);
-        if (!old.length && !within(shot, part[0])) continue;
-        const target = (image: number) => imageAt(b, middleOf(a, image) + line.offset);
-        const gaps = old.map(image => Math.abs(before[image]! - target(image))).sort((x, y) => x - y);
-        if (old.length > images.length / 2 && gaps[gaps.length >> 1]! <= (same ? CLOSE : REACH)) continue;
-        if (!same) {
-            const fit = (image: number, other: number) => route.fit(sampleOf(a, image), sampleOf(b, other));
-            const gain = images.reduce((sum, image) => sum + fit(image, target(image)) - (before[image]! < 0 ? EXPECTED : Math.max(EXPECTED, fit(image, before[image]!))), 0) * FRAME / STEP;
-            if (gain < JUMP_COST) continue;
+        if (isWrong(images, same, line)) {
+            const found = await followIn(scene, part, line.sure, { offset: line.offset }, points);
+            put(part, drawingsOf(found, isLively([found])));
         }
-        const found = await followIn(scene, part, line.sure, { offset: line.offset }, points);
-        put(part, drawingsOf(found, isLively([found])));
-    }
+        onStep(++step / steps);
+    }));
 }

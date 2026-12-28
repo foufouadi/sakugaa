@@ -96,21 +96,23 @@ export function likelyFramings(drawings: number, animation: number): Framing[] {
     return [...[1, 0.92, 0.85, 0.78].map(crop), ...[1, 0.85, 0.7].map(whole)];
 }
 
+export interface Fit { framing: Framing; value: number }
+
 /** Cherche le cadrage exact, un réglage après l'autre. */
-export async function bestFraming(score: (framing: Framing) => Promise<number>): Promise<{ framing: Framing; value: number }> {
-    let best = { framing: crop(1), value: -Infinity };
-    const tryAll = async (options: Framing[]) => {
+export function bestFraming(score: (framing: Framing) => number): Fit {
+    let best: Fit = { framing: crop(1), value: -Infinity };
+    const tryAll = (options: Framing[]) => {
         for (const framing of options) {
-            const value = await score(framing);
+            const value = score(framing);
             if (value > best.value) best = { framing, value };
         }
     };
     const around = (name: 'zoom' | 'dx' | 'dy', steps: number[]) => tryAll(steps.map(step => ({ ...best.framing, [name]: best.framing[name] + step })));
-    await tryAll([0.6, 0.67, 0.74, 0.8, 0.86, 0.92, 1, 1.08].map(crop));
-    await around('dy', [-0.12, -0.08, -0.04, 0.04, 0.08, 0.12]);
-    await around('dx', [-0.08, -0.04, 0.04, 0.08]);
-    await around('zoom', [-0.04, 0.04]);
-    await around('dy', [-0.02, 0.02]);
-    await around('dx', [-0.02, 0.02]);
+    tryAll([0.6, 0.67, 0.74, 0.8, 0.86, 0.92, 1, 1.08].map(crop));
+    around('dy', [-0.12, -0.08, -0.04, 0.04, 0.08, 0.12]);
+    around('dx', [-0.08, -0.04, 0.04, 0.08]);
+    around('zoom', [-0.04, 0.04]);
+    around('dy', [-0.02, 0.02]);
+    around('dx', [-0.02, 0.02]);
     return best;
 }

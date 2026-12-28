@@ -7,7 +7,7 @@
 import { decodeFrames } from '@/lib/decode-frames';
 import { alignShots, type Shot, type Table } from '@/lib/align-shots';
 import type { Source } from '@/lib/frame-reader';
-import { bestFraming, fitRect, frameImage, H, likelyFramings, ratioOf, stretch, W, type Framing, type Gray } from '@/lib/framing';
+import { fitRect, frameImage, H, likelyFramings, ratioOf, stretch, W, type Framing, type Gray } from '@/lib/framing';
 import { gifToVideo } from '@/lib/gif-video';
 import { receive } from '@/lib/incoming';
 import { describe, MIN_OVERLAP, similarity } from '@/lib/edges';
@@ -72,9 +72,12 @@ interface Samples {
 const recent = new Map<string, Samples>();
 const MAX_RECENT = 3;
 
-/** Contenu d'une vidéo déjà téléchargée, d'après l'adresse donnée au lecteur ; null sinon. */
+/** Clip déjà lu, d'après l'adresse donnée au lecteur. */
+const readAt = (url: string) => [...recent.values()].find(known => known.url === url);
+
+/** Contenu d'une vidéo déjà téléchargée ; null sinon. */
 export async function downloaded(url: string): Promise<Uint8Array<ArrayBuffer> | null> {
-    const samples = [...recent.values()].find(known => known.url === url);
+    const samples = readAt(url);
     return samples ? new Uint8Array(await samples.blob.arrayBuffer()) : null;
 }
 
@@ -170,7 +173,12 @@ function createShrinker(videoWidth: number, videoHeight: number, scale = 1) {
     };
 }
 
-const toBytes = ({ data, width, height }: Gray): Gray => ({ data: Uint8Array.from(data, value => Math.round(value * 255)), width, height });
+/** Avec une boucle : pour chaque image lue, Uint8Array.from et sa fonction prendraient presque autant de temps que le décodage. */
+function toBytes({ data, width, height }: Gray): Gray {
+    const bytes = new Uint8Array(data.length);
+    for (let i = 0; i < data.length; i++) bytes[i] = Math.round(data[i]! * 255);
+    return { data: bytes, width, height };
+}
 
 /** Version deux fois plus petite, pour la première recherche. */
 function halve({ data, width, height }: Gray): Gray {
@@ -226,7 +234,7 @@ async function decodeSamples(source: Source, signal: AbortSignal, report: Report
 
 /** Toutes les images d'une vidéo déjà ouverte ; null si ce navigateur ne sait pas les sortir. « onRead » : part déjà lue. */
 export async function readFilm(src: string, source: Source, signal: AbortSignal, onRead: (share: number) => void): Promise<Film | null> {
-    const known = recent.get(src)?.film;
+    const known = readAt(src)?.film;
     if (known) return known;
     const side = { read: 0, total: 0 };
     const samples = await decodeSamples(source, signal, change => {
@@ -391,6 +399,8 @@ async function readBoth(srcA: string, srcB: string, signal: AbortSignal, onProgr
     return { a, b };
 }
 
+type Pool = ReturnType<typeof createPool>;
+
 async function findPieces(a: Samples, b: Samples, signal: AbortSignal, onProgress: (progress: MatchProgress) => void): Promise<Piece[] | null> {
     const pool = createPool(signal);
     try {
@@ -400,7 +410,7 @@ async function findPieces(a: Samples, b: Samples, signal: AbortSignal, onProgres
     }
 }
 
-async function findWith(run: ReturnType<typeof createPool>['run'], a: Samples, b: Samples, signal: AbortSignal, onProgress: (progress: MatchProgress) => void): Promise<Piece[] | null> {
+async function findWith(run: Pool['run'], a: Samples, b: Samples, signal: AbortSignal, onProgress: (progress: MatchProgress) => void): Promise<Piece[] | null> {
     if (Math.min(a.images.length, b.images.length) < MIN_OVERLAP) return null;
 
     const ratio = ratioOf(a.images[0]!);
@@ -441,7 +451,7 @@ async function findWith(run: ReturnType<typeof createPool>['run'], a: Samples, b
     let finest = tables[0]!;
     let shots = await alignShots(featuresA, plain, tables, pauseFrom(0), snap);
     if (shots.length) {
-        const exact = await findFraming(featuresA, b, shots, framings, ratio, signal);
+        const exact = await findFraming(run, featuresA, b, shots, framings, ratio);
         if (exact) {
             const { features: featuresB, found } = await run({ images: b.images, framing: exact, ratio, against: featuresA });
             const { table } = found!;
@@ -525,20 +535,15 @@ const FRAMING_SHOTS = 4;
 const FRAMING_IMAGES = 6;
 
 /** Cadrage exact des dessins, d'après les plans déjà reconnus ; null si on ne gagne presque rien. */
-async function findFraming(featuresA: Float32Array[], b: Samples, shots: Shot[], framings: Framing[], ratio: number, signal: AbortSignal): Promise<Framing | null> {
+async function findFraming(run: Pool['run'], featuresA: Float32Array[], b: Samples, shots: Shot[], framings: Framing[], ratio: number): Promise<Framing | null> {
     const longest = [...shots].sort((x, y) => y.last - y.first - (x.last - x.first)).slice(0, FRAMING_SHOTS);
     const pairs = longest.flatMap(shot => Array.from({ length: FRAMING_IMAGES }, (_, k) => {
         const i = shot.first + Math.round(((shot.last - shot.first) * k) / (FRAMING_IMAGES - 1));
         return { feature: featuresA[i]!, image: b.images[i + shot.shift]!, framing: framings[shot.zoom]! };
     }));
-    const score = async (framing?: Framing) => {
-        await breathe();
-        signal.throwIfAborted();
-        return pairs.reduce((sum, pair) => sum + similarity(pair.feature, describe(frameImage(pair.image, framing ?? pair.framing, ratio))), 0);
-    };
-    const now = await score();
-    const { framing, value } = await bestFraming(score);
-    return value > now * MIN_GAIN ? framing : null;
+    const now = pairs.reduce((sum, { feature, image, framing }) => sum + similarity(feature, describe(frameImage(image, framing, ratio))), 0);
+    const { exact } = await run({ kind: 'framing', own: pairs.map(({ feature }) => feature), drawings: pairs.map(({ image }) => image), likely: [], ratio });
+    return exact.value > now * MIN_GAIN ? exact.framing : null;
 }
 
 const REFINE_IMAGES = 24;
