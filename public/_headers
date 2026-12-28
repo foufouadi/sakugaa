@@ -1,6 +1,10 @@
 /_next/static/*
   Cache-Control: public,max-age=31536000,immutable
 
+# Listes de la recherche. Une journée dans le navigateur : si leur format change, leur nom doit changer aussi.
+/*.json
+  Cache-Control: public,max-age=86400
+
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
