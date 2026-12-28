@@ -36,28 +36,27 @@ export function fitRect(ratio: number, { width: W, height: H } = COARSE): Rect {
 }
 
 /** Dessine la partie « from » de l'image dans la partie « to » de la grille ; le reste est noir. */
-function draw(image: Gray, from: Rect, to: Rect, { width: W, height: H } = COARSE): Float32Array {
-    const { data, width, height } = image;
+function draw({ data, width, height }: Gray, from: Rect, to: Rect, { width: W, height: H } = COARSE): Float32Array {
     const output = new Float32Array(W * H);
     const unit = data instanceof Uint8Array ? 1 / 255 : 1;
-    const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value));
-    for (let y = 0; y < H; y++) {
-        const v = (y + 0.5 - to.y) / to.height;
-        if (v < 0 || v > 1) continue;
-        const sourceY = clamp(from.y + v * from.height - 0.5, height - 1);
-        const top = Math.floor(sourceY);
-        const bottom = Math.min(height - 1, top + 1);
-        const partY = sourceY - top;
-        for (let x = 0; x < W; x++) {
-            const u = (x + 0.5 - to.x) / to.width;
-            if (u < 0 || u > 1) continue;
-            const sourceX = clamp(from.x + u * from.width - 0.5, width - 1);
-            const left = Math.floor(sourceX);
-            const right = Math.min(width - 1, left + 1);
-            const partX = sourceX - left;
-            const above = data[top * width + left]! * (1 - partX) + data[top * width + right]! * partX;
-            const below = data[bottom * width + left]! * (1 - partX) + data[bottom * width + right]! * partX;
-            output[y * W + x] = (above * (1 - partY) + below * partY) * unit;
+    /** Les deux points de l'image les plus proches de chaque point de la grille, et la part du second. */
+    const along = (count: number, start: number, length: number, first: number, size: number, last: number) => {
+        const spots: { at: number; low: number; high: number; part: number }[] = [];
+        for (let at = 0; at < count; at++) {
+            const share = (at + 0.5 - start) / length;
+            if (share < 0 || share > 1) continue;
+            const place = Math.min(last, Math.max(0, first + share * size - 0.5));
+            const low = Math.floor(place);
+            spots.push({ at, low, high: Math.min(last, low + 1), part: place - low });
+        }
+        return spots;
+    };
+    const columns = along(W, to.x, to.width, from.x, from.width, width - 1);
+    for (const { at: y, low: top, high: bottom, part } of along(H, to.y, to.height, from.y, from.height, height - 1)) {
+        for (const { at: x, low: left, high: right, part: side } of columns) {
+            const above = data[top * width + left]! * (1 - side) + data[top * width + right]! * side;
+            const below = data[bottom * width + left]! * (1 - side) + data[bottom * width + right]! * side;
+            output[y * W + x] = (above * (1 - part) + below * part) * unit;
         }
     }
     return output;
