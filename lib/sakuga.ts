@@ -142,15 +142,19 @@ const DRAWING_PAGES = 10;
 /** Le résultat est gardé : sinon chaque page de recherche, même vue par un robot, relit des centaines de clips. */
 const COMPARABLE_SECONDS = 21_600;
 
-/** Ce que le filtre cherche : les dessins d'une recherche, et ce qu'on demande aux clips qu'ils accompagnent. */
+/**
+ * Ce que le filtre cherche : les dessins d'une recherche, et ce qu'on demande aux clips qu'ils accompagnent. On n'en lit que
+ * les premiers : ils arrivent donc déjà dans l'ordre voulu, sinon un clip récent, encore peu noté, n'y serait jamais.
+ */
 function comparableQuery(search: string) {
     const list = search.split(' ').filter(Boolean);
     const { season, others } = splitSeason(list.filter(tag => tag !== COMPARABLE && tag !== NEWEST && !/^-?production_materials$/.test(tag)).join(' '));
     const wanted = withoutOrder(others);
+    const newest = list.includes(NEWEST);
     return {
-        newest: list.includes(NEWEST),
+        newest,
         since: /date:>=(\S+)/.exec(wanted)?.[1],
-        drawings: `${season && season > 1 ? withSource(wanted, season) : wanted} production_materials order:score`,
+        drawings: `${season && season > 1 ? withSource(wanted, season) : wanted} production_materials${newest ? '' : ' order:score'}`,
     };
 }
 
@@ -168,7 +172,7 @@ async function getFinished(drawings: SakugabooruPost[]) {
  * Clips qu'on peut comparer à leurs dessins, les mieux notés ou les plus récents d'abord. On part
  * des dessins, puisque Sakugabooru ne sait pas chercher ça.
  */
-const getComparableIds = cache((search: string) => remembered(`comparable-ids ${search}`, COMPARABLE_SECONDS, async (): Promise<number[]> => {
+const getComparableIds = cache((search: string) => remembered(`comparable-list ${search}`, COMPARABLE_SECONDS, async (): Promise<number[]> => {
     const { newest, since, drawings } = comparableQuery(search);
     const read = (page: number) => getPosts(drawings, 100, page, 21_600).then(result => result.posts);
     const first = await read(1);
