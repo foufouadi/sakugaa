@@ -659,7 +659,7 @@ export async function saveSnapshot(env: AnalyticsEnv): Promise<void> {
 
 /* ---------- Alertes ---------- */
 
-const ALERT_PAUSE = 6 * 3_600;
+const ALERT_PAUSE = 3_600;
 /** Au-delà, une erreur chez les vrais visiteurs mérite un mail. */
 const HUMAN_ERRORS = 10;
 const HUMAN_ERROR_RATE = 0.05;
@@ -671,7 +671,7 @@ const SURGE_HISTORY = 8;
 /** Requêtes coupées par Cloudflare en 15 minutes (calcul ou mémoire). */
 const CPU_KILLS = 40;
 
-/** Toutes les 15 minutes : un mail s'il se passe quelque chose d'anormal, au plus un toutes les 6 heures par sujet. */
+/** Toutes les 15 minutes : un mail s'il se passe quelque chose d'anormal, au plus un par heure et par sujet. */
 export async function checkAlerts(env: AnalyticsEnv): Promise<void> {
     if (!env.CF_ANALYTICS_TOKEN || !env.CF_ACCOUNT_ID || !env.DB || !env.EMAIL || !env.CONTACT_EMAIL) return;
     const recent = `index1 = 'req' AND timestamp > NOW() - INTERVAL '15' MINUTE`;
@@ -738,7 +738,7 @@ export async function checkAlerts(env: AnalyticsEnv): Promise<void> {
             to: env.CONTACT_EMAIL,
             from: { email: 'contact@sakugaa.com', name: 'Sakugaa' },
             subject: `[Sakugaa] Alerte : ${alert.subject}`,
-            text: [...alert.lines, '', 'Le détail : https://sakugaa.com/admin', '', 'Tu ne recevras pas d\'autre mail sur ce sujet pendant 6 heures.'].join('\n'),
+            text: [...alert.lines, '', 'Le détail : https://sakugaa.com/admin', '', 'Tu ne recevras pas d\'autre mail sur ce sujet pendant une heure.'].join('\n'),
         });
         await env.DB.prepare('INSERT INTO alerts (kind, sent_at) VALUES (?, ?) ON CONFLICT(kind) DO UPDATE SET sent_at = excluded.sent_at').bind(alert.kind, nowSeconds).run();
     }
