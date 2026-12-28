@@ -17,6 +17,8 @@ export interface Scene {
     b: Film;
     /** Première image de chaque plan de l'animation. */
     cuts: number[];
+    /** Premier dessin de chaque plan : les dessins ne changent pas toujours de scène en même temps que l'animation. */
+    drawnCuts: number[];
     run: Run & { search: (job: SearchJob) => Promise<SearchAnswer>; frame: (job: FramingJob) => Promise<FoundFraming> };
 }
 
@@ -127,7 +129,7 @@ export const awayFrom = (held: Shot, drawing: number) => Math.max(0, held[0] - d
 const topOf = (values: number[]) => values.reduce((best, value, at) => (value > values[best]! ? at : best), 0);
 
 /** Chemin droit d'un morceau ; null si une image montrée est trop loin de l'écart attendu. */
-export function straightPath({ a, b, cuts }: Omit<Scene, 'run'>, [first, last]: Shot, { offset, firm, side }: Start, noteOf: NoteOf, drawnCuts: number[], poses: Pose[] = []): Followed['straight'] {
+export function straightPath({ a, b, cuts }: Pick<Scene, 'a' | 'b' | 'cuts'>, [first, last]: Shot, { offset, firm, side }: Start, noteOf: NoteOf, drawnCuts: number[], poses: Pose[] = []): Followed['straight'] {
     const costAt = (image: number, drawing = -1) => (cuts.includes(image) || drawnCuts.includes(drawing) ? CUT_COST : SHIFT_COST);
     // Du plus proche au plus loin : à égalité, l'écart attendu gagne.
     const shifts = Array.from({ length: 2 * REACH + 1 }, (_, at) => (at % 2 ? 1 : -1) * Math.ceil(at / 2) * FRAME);

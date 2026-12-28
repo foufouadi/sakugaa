@@ -13,10 +13,12 @@ import { cutsIn, linksOf, wholeFraming } from '@/lib/poses';
 import type { Scene } from '@/lib/part-search';
 import { realign, shotOf } from '@/lib/realign';
 
-/** Les deux vidéos lues en entier, et les plans de l'animation. */
+/** Les deux vidéos lues en entier, et les plans de chacune. */
 export type Drawn = Omit<Scene, 'run'>;
 /** Images de l'animation regardées à la fois pour trouver ses plans : toutes ensemble, elles prendraient trop de mémoire. */
 const PART = 240;
+/** Deux croquis de scènes différentes se ressemblent plus que deux images finies : même papier clair, même cadre. */
+const DRAWN_CUT = 0.8;
 
 const runWith = ({ run }: ReturnType<typeof createPool>) => ({ describe: run, score: run, search: run, frame: run });
 
@@ -32,13 +34,16 @@ export async function openScene(films: [FrameReader, FrameReader], sources: [str
         })));
         if (!a || !b) return null;
         const look = lookAt(a, b, wholeFraming, ratioOf(a.images[0]!), runWith(pool));
-        const links: number[] = [];
-        while (links.length < a.images.length) {
-            // La dernière image du morceau d'avant est relue : chacune se compare à celle qui la précède.
-            const first = Math.max(0, links.length - 1);
-            links.push(...linksOf(await look('a', first, links.length + PART - 1)).slice(links.length - first));
-        }
-        return { a, b, cuts: [0, ...cutsIn(links, true)] };
+        const cutsFor = async (side: 'a' | 'b') => {
+            const links: number[] = [];
+            while (links.length < { a, b }[side].images.length) {
+                // La dernière image du morceau d'avant est relue : chacune se compare à celle qui la précède.
+                const first = Math.max(0, links.length - 1);
+                links.push(...linksOf(await look(side, first, links.length + PART - 1)).slice(links.length - first));
+            }
+            return [0, ...cutsIn(links, true, side === 'b' ? DRAWN_CUT : undefined)];
+        };
+        return { a, b, cuts: await cutsFor('a'), drawnCuts: await cutsFor('b') };
     } finally {
         pool.close();
     }

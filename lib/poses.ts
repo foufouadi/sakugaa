@@ -157,10 +157,10 @@ export function resemblance(a: Float32Array, b: Float32Array): number {
 /** Ressemblance de chaque image avec celle d'avant. */
 export const linksOf = (features: Float32Array[]): number[] => features.map((feature, index) => (index ? resemblance(features[index - 1]!, feature) : 1));
 
-/** Premières images de chaque plan. « shy » : trouve aussi un changement moins net, quand rien n'y ressemble à côté (des dessins ont souvent un même cadre). */
+/** Premières images de chaque plan. « shy » : trouve aussi un changement moins net, quand rien n'y ressemble à côté (des dessins ont souvent un même cadre). « below » : ressemblance au-dessous de laquelle il compte. */
 export const cutsOf = (features: Float32Array[], shy = false): number[] => cutsIn(linksOf(features), shy);
-export function cutsIn(same: number[], shy = false): number[] {
-    const alone = (value: number, index: number) => shy && value < SHY_CUT && value < Math.min(...same.slice(Math.max(0, index - 12), index), ...same.slice(index + 1, index + 13)) - APART;
+export function cutsIn(same: number[], shy = false, below = SHY_CUT): number[] {
+    const alone = (value: number, index: number) => shy && value < below && value < Math.min(...same.slice(Math.max(0, index - 12), index), ...same.slice(index + 1, index + 13)) - APART;
     return same.flatMap((value, index) => ((value < CUT && value === Math.min(...same.slice(Math.max(0, index - 3), index + 4))) || alone(value, index) ? [index] : []));
 }
 

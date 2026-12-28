@@ -219,6 +219,10 @@ function emptyAround([first, last]: Shot, { image, whole }: Mark, points: Point[
 
 /** Écart, en images, au-dessous duquel un calage est déjà le bon. */
 const CLOSE = 2;
+/** Un dessin ne sert pas à deux endroits : moins d'images que ça en double, c'est seulement un bord qui a glissé. */
+const TWICE = 6;
+/** Sauf si l'animation se répète : l'autre endroit lui ressemble alors presque autant. */
+const AS_GOOD = 0.7;
 /** Images d'un calage regardées pour retrouver le cadrage de ses dessins. */
 const SAMPLED = 3;
 
@@ -269,12 +273,15 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
     const lineAt = (image: number) => lines.findIndex(({ first, last }) => within([first, last], image));
     const elsewhere = points.map(({ image }): Shot => (within(shot, image) ? [image, image] : shotOf(scene, image)));
     const touched = (image: number) => (own && within([own.first, own.last], image)) || elsewhere.some(other => within(other, image));
+    // « Aucun dessin ici » ne vaut que pour les dessins de cette scène : ceux d'une autre, dans le même plan, sont peut-être bons.
+    const sceneOf = (image: number) => (before[image]! < 0 ? -1 : scene.drawnCuts.findLastIndex(cut => cut <= before[image]!));
+    const isOther = (image: number) => drawing === null && sceneOf(shown) >= 0 && sceneOf(image) >= 0 && sceneOf(image) !== sceneOf(shown);
     const empty = drawing === null ? emptyAround(shot, marks.at(-1)!, points) : null;
     const others: { part: Shot; line: Line | undefined; key: string }[] = [];
     for (const image of all) {
         if (touched(image)) continue;
-        const at = empty && within(empty, image) ? -1 : lineAt(image);
-        const key = `${at} ${passages[image]} ${within(shot, image)}`;
+        const at = empty && within(empty, image) && !isOther(image) ? -1 : lineAt(image);
+        const key = `${at} ${passages[image]} ${within(shot, image)} ${isOther(image)}`;
         const last = others.at(-1);
         if (last && last.key === key && last.part[1] === image - 1) last.part[1] = image;
         else others.push({ part: [image, image], line: lines[at], key });
@@ -316,11 +323,35 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
         const fit = (image: number, other: number) => route.fit(sampleOf(a, image), sampleOf(b, other));
         return images.reduce((sum, image) => sum + fit(image, target(image)) - (before[image]! < 0 ? EXPECTED : Math.max(EXPECTED, fit(image, before[image]!))), 0) * FRAME / STEP >= JUMP_COST;
     };
+    /** Les dessins du plan montré quittent les autres endroits qui leur ressemblent moins ; le reste de ces passages ne bouge pas. */
+    const dropTwice = () => {
+        const fit = (image: number, other: number) => route.fit(sampleOf(a, image), sampleOf(b, other));
+        const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+        const inOwn = (image: number) => within([own!.first, own!.last], image);
+        const home = new Map(all.filter(image => inOwn(image) && now[image]! >= 0).map(image => [now[image]!, image]));
+        const places = passagesOf(scene, now);
+        const isTwice = (image: number) => !inOwn(image) && !elsewhere.some(other => within(other, image)) && home.has(now[image]!);
+        for (let first = 0; first < all.length; first++) {
+            if (!isTwice(first)) continue;
+            let last = first;
+            while (isTwice(last + 1) && places[last + 1] === places[first]) last++;
+            const run = all.slice(first, last + 1);
+            const [here, there] = [mean(run.map(image => fit(image, now[image]!))), mean(run.map(image => fit(home.get(now[image]!)!, now[image]!)))];
+            if (run.length >= TWICE && here < Math.max(EXPECTED, there * AS_GOOD)) {
+                // Quelques images qui resteraient seules après elles sont du même plan de dessins.
+                let end = last;
+                while (all[end + 1] !== undefined && !inOwn(end + 1) && places[end + 1] === places[first] && now[end + 1]! >= 0) end++;
+                if (end - last < HOLE) last = end;
+                put([first, last], all.slice(first, last + 1).map(() => -1));
+            }
+            first = last;
+        }
+    };
     const far = ([first, last]: Shot) => Math.max(first - shown, shown - last);
     // Tous à la fois, en commençant par les plus proches.
     await Promise.all(others.sort((x, y) => far(x.part) - far(y.part)).map(async ({ part, line }) => {
         const images = all.slice(part[0], part[1] + 1);
-        const same = passages[part[0]] === passages[shown] || within(shot, part[0]);
+        const same = !isOther(part[0]) && (passages[part[0]] === passages[shown] || within(shot, part[0]));
         if (!line) {
             // Sans dessin d'après tout le clip : le même passage que l'image montrée, ou des dessins qui viennent de trouver leur vraie place.
             const old = images.filter(image => before[image]! >= 0);
@@ -333,4 +364,5 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
         }
         onStep(++step / steps);
     }));
+    if (own) dropTwice();
 }
