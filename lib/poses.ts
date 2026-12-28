@@ -58,17 +58,18 @@ const within = (sums: Float64Array, x: number, y: number, width: number, height:
 interface Zone { ax: number; ay: number; bx: number; by: number; width: number; height: number }
 const zoneOf = (dx: number, dy: number): Zone => ({ ax: Math.max(0, -dx), ay: Math.max(0, -dy), bx: Math.max(0, dx), by: Math.max(0, dy), width: COLS - Math.abs(dx), height: ROWS - Math.abs(dy) });
 const ZONES = Array.from({ length: SLIDES }, (_, s) => zoneOf(s % WIDE - SLIDE_X, Math.floor(s / WIDE) - SLIDE_Y));
-const WHOLE = zoneOf(0, 0);
 
-/** Ressemblance de -1 à 1 de deux images rangées à ces places (voir lib/dot.ts), sur leur zone commune. */
+/** Ressemblance de -1 à 1 de deux zones de même taille, d'après la somme de leurs produits, leurs sommes et celles de leurs carrés. */
+function cosine(product: number, count: number, sumA: number, squareA: number, sumB: number, squareB: number): number {
+    return (product - sumA * sumB / count) / (Math.sqrt(Math.max(0, (squareA - sumA * sumA / count) * (squareB - sumB * sumB / count))) + 1e-3);
+}
+
+/** Ressemblance de deux images rangées à ces places (voir lib/dot.ts), sur leur zone commune. */
 function alike(a: number, sumsA: Sums, b: number, sumsB: Sums, { ax, ay, bx, by, width, height }: Zone): number {
     const product = products().dot(a + (ay * COLS + ax) * ANGLES, b + (by * COLS + bx) * ANGLES, width * ANGLES, height, (COLS - width) * ANGLES);
-    const count = width * height * ANGLES;
-    const sumA = within(sumsA.plain, ax, ay, width, height);
-    const sumB = within(sumsB.plain, bx, by, width, height);
-    const spreadA = within(sumsA.square, ax, ay, width, height) - sumA * sumA / count;
-    const spreadB = within(sumsB.square, bx, by, width, height) - sumB * sumB / count;
-    return (product - sumA * sumB / count) / (Math.sqrt(Math.max(0, spreadA * spreadB)) + 1e-3);
+    return cosine(product, width * height * ANGLES,
+        within(sumsA.plain, ax, ay, width, height), within(sumsA.square, ax, ay, width, height),
+        within(sumsB.plain, bx, by, width, height), within(sumsB.square, bx, by, width, height));
 }
 
 export interface ScoreJob {
@@ -132,9 +133,25 @@ export function bestOf(scores: Float32Array, size: number): number[] {
 
 const CUT = 0.35;
 const still = SLIDE_Y * WIDE + SLIDE_X;
+/** Une image se compare à plusieurs voisines : ses deux sommes ne sont faites qu'une fois. */
+const knownTotals = new WeakMap<Float32Array, [number, number]>();
+function totalsOf(feature: Float32Array): [number, number] {
+    const known = knownTotals.get(feature);
+    if (known) return known;
+    let [plain, square] = [0, 0];
+    // Ligne par ligne, comme dans « sumsOf » : l'arrondi est le même.
+    for (let start = 0; start < LENGTH; start += COLS * ANGLES) {
+        let [line, lineSquare] = [0, 0];
+        for (let k = start; k < start + COLS * ANGLES; k++) { line += feature[k]!; lineSquare += feature[k]! ** 2; }
+        plain += line;
+        square += lineSquare;
+    }
+    knownTotals.set(feature, [plain, square]);
+    return [plain, square];
+}
 export function resemblance(a: Float32Array, b: Float32Array): number {
     const [placeA, placeB] = products().load([a, b]) as [number, number];
-    return alike(placeA, sumsOf(a), placeB, sumsOf(b), WHOLE);
+    return cosine(products().dot(placeA, placeB, COLS * ANGLES, ROWS, 0), LENGTH, ...totalsOf(a), ...totalsOf(b));
 }
 
 /** Ressemblance de chaque image avec celle d'avant. */
