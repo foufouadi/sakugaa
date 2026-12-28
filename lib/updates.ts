@@ -15,7 +15,7 @@ export const UPDATES: { date: string; items: Update[] }[] = [
         items: [
             {
                 title: 'Fix a comparison yourself',
-                text: 'Drawings that don\'t match the animation? Hit No under the videos, stop on a frame that\'s off and find its drawing: the rest of the clip follows. Check the result, then send it. The next person gets your fix, and if they say it\'s right, everyone keeps it.',
+                text: 'Drawings that don\'t match the animation? Hit No under the videos and I\'ll check it. If you feel like it, you can also fix it yourself: stop on a frame that\'s off and find its drawing, the rest of the clip follows. The next person gets your fix, and if they say it\'s right, everyone keeps it.',
                 link: { href: '/clips/220741?compare=1', label: 'Open a comparison' },
             },
             {
