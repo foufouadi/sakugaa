@@ -7,9 +7,10 @@
 import next from './.open-next/worker.js';
 import { errorNote } from './lib/error-note';
 import { askedExcerpt, excerptResponse, partOf } from './lib/excerpt';
-import { frameKey, frameResponse, frameStoreKey, frameTime, type FrameStore } from './lib/frame-key';
+import { frameKey, frameResponse, frameStoreKey, frameTime } from './lib/frame-key';
 import { isIncomplete } from './lib/incomplete';
-import { isRemovedFile, keepRemoved } from './lib/removed';
+import { keepPosting, type Posting } from './lib/posting';
+import { isRemovedFile, keepRemoved, type Removed } from './lib/removed';
 import { damagedState, ROUTER_STATE } from './lib/router-state';
 import { smallKey, smallResponse, smallStoreKey, stillId } from './lib/small-image';
 import { accountResponse } from './server/accounts';
@@ -19,13 +20,13 @@ import { isReady } from './server/env';
 import { cleanMatches, matchResponse } from './server/matches';
 import { isPage, readRequest, withoutTracking } from './server/page-address';
 import { tooFast, type PageLimits } from './server/page-limit';
+import { cleanPosts, currentPosting } from './server/posts';
 import { prepareResponse } from './server/prepare';
 import { removedClips } from './server/removed';
 import { currentUser } from './server/session';
 
 interface Env extends AnalyticsEnv, PageLimits {
     WORKER_SELF_REFERENCE?: { fetch(request: Request): Promise<Response> };
-    FRAMES?: FrameStore;
 }
 interface Context { waitUntil(task: Promise<unknown>): void }
 /** Note laissée par une route pour les statistiques (« overloaded »…), retirée avant l'envoi. */
@@ -48,6 +49,8 @@ const PAGE_CACHE_CONTROL = 'private, no-cache, no-store, max-age=0, must-revalid
 const ADMIN_PAGE = '/admin';
 const FRAME = /^\/api\/frame\/([a-f0-9]{32}\.mp4)$/i;
 const SMALL = '/api/small/';
+/** Pages des clips proposés par les visiteurs. */
+const POSTS = /^\/(posts|clips\/9\d{8})(\/|$)/;
 /** Robots qui cherchent des failles WordPress ou des fichiers secrets. */
 const SCANNER = /\/(wp-|wordpress|xmlrpc|\.env|\.git)|\.php$/i;
 /**
@@ -141,11 +144,17 @@ async function servePage(request: Request, url: URL, version: string, env: Env, 
     return response;
 }
 
+/** Ce qui change les pages sans nouvelle mise en ligne. Les autres n'ont qu'un lien de plus quand il y a des clips de visiteurs. */
+function changes(url: URL, removed: Removed, { open, count, version }: Posting): string {
+    return removed.version + (POSTS.test(url.pathname) ? version : open || count ? '-posts' : '');
+}
+
 async function handle(request: Request, url: URL, env: Env, ctx: Context): Promise<Response> {
     if (SCANNER.test(url.pathname)) return new Response('Not found', { status: 404 });
-    const removed = await removedClips(env.DB, ctx);
+    const [removed, posting] = await Promise.all([removedClips(env.DB, ctx), currentPosting(env.DB, ctx)]);
     if (url.pathname.startsWith('/api/') && isRemovedFile(removed, url.href)) return new Response('Not found', { status: 404 });
     keepRemoved(ctx, removed);
+    keepPosting(ctx, posting);
     const match = await matchResponse(request, url, env);
     if (match) return match;
     const account = await accountResponse(request, url, env, ctx);
@@ -179,7 +188,7 @@ async function handle(request: Request, url: URL, env: Env, ctx: Context): Promi
         return isPlainRobot(request) ? new Response(null, { status: 204 }) : next.fetch(request, env, ctx);
     }
 
-    return isPage(url) && env.VERSION?.id ? servePage(request, url, env.VERSION.id + removed.version, env, ctx) : next.fetch(request, env, ctx);
+    return isPage(url) && env.VERSION?.id ? servePage(request, url, env.VERSION.id + changes(url, removed, posting), env, ctx) : next.fetch(request, env, ctx);
 }
 
 const worker = {
@@ -244,6 +253,7 @@ const worker = {
     async scheduled(_controller: unknown, env: Env, ctx: Context) {
         ctx.waitUntil(checkAlerts(env).catch(error => console.error('Alertes', error instanceof Error ? error.message : error)));
         ctx.waitUntil(cleanMatches(env).catch(error => console.error('Calages', error instanceof Error ? error.message : error)));
+        ctx.waitUntil(cleanPosts(env).catch(error => console.error('Clips des visiteurs', error instanceof Error ? error.message : error)));
         ctx.waitUntil(cleanBudgets(env).catch(error => console.error('Parts du jour', error instanceof Error ? error.message : error)));
         ctx.waitUntil(saveSnapshot(env).catch(error => console.error('Résumé', error instanceof Error ? error.message : error)));
     },

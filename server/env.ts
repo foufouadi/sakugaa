@@ -1,3 +1,5 @@
+import type { FrameStore } from '../lib/frame-key';
+
 export interface Statement {
     bind(...values: unknown[]): Statement;
     first<T>(): Promise<T | null>;
@@ -25,6 +27,8 @@ export interface AccountEnv {
     COMMENT_LIMIT?: Limiter;
     EMAIL?: { send(message: { to: string; from: { email: string; name: string }; subject: string; text: string }): Promise<unknown> };
     CONTACT_EMAIL?: string;
+    /** Stockage R2 : images et extraits fabriqués par le site, et clips proposés par les visiteurs. */
+    FRAMES?: FrameStore;
 }
 
 /** Les mêmes réglages, une fois leur présence vérifiée. */

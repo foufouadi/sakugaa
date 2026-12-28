@@ -40,3 +40,9 @@ export function parseComment(value: unknown): string | null {
     const text = value.replace(/\r\n?/g, '\n').replace(HIDDEN, '').replace(/\n{3,}/g, '\n\n').trim();
     return text && text.length <= COMMENT_MAX ? text : null;
 }
+
+/** Texte d'une seule ligne, vide s'il n'y a rien à garder ; null s'il est trop long. */
+export function parseLine(value: unknown, max: number): string | null {
+    const text = typeof value === 'string' ? value.replace(/\s+/g, ' ').replace(HIDDEN, '').trim() : '';
+    return text.length <= max ? text : null;
+}

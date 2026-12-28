@@ -18,10 +18,12 @@ export const frameStoreKey = (file: string, time?: string) =>
 
 /** Le stockage R2 des images extraites (binding FRAMES), absent tant qu'il n'est pas créé. */
 export interface FrameStore {
-    get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
-    put(key: string, value: ArrayBuffer, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
-    /** Au plus mille à la fois ; « truncated » dit s'il en reste. */
-    list(options: { prefix: string }): Promise<{ objects: { key: string }[]; truncated: boolean }>;
+    /** « range » : seulement cette partie du fichier. */
+    get(key: string, options?: { range: { offset: number; length: number } }): Promise<{ body: ReadableStream; arrayBuffer(): Promise<ArrayBuffer> } | null>;
+    /** « etag » : empreinte du contenu. */
+    put(key: string, value: ArrayBuffer | ArrayBufferView | ReadableStream, options?: { httpMetadata?: { contentType?: string } }): Promise<{ size: number; etag: string }>;
+    /** Au plus mille à la fois ; « truncated » dit s'il en reste, à partir de « cursor ». */
+    list(options: { prefix: string; cursor?: string }): Promise<{ objects: { key: string; uploaded: Date }[]; truncated: boolean; cursor?: string }>;
     delete(keys: string[]): Promise<void>;
 }
 
