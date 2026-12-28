@@ -88,6 +88,8 @@ export class SyncFix {
     #earlier: Fixed[];
     /** Image du dernier choix, numérotée à partir de 1. */
     #frame = 0;
+    /** Images dont il a déjà vu le résultat. */
+    #tried = new Set<number>();
     /** Remet tout comme avant le dernier choix, s'il est refusé. */
     #refuse = () => {};
     /** undefined tant que les vidéos ne sont pas lues. */
@@ -195,11 +197,14 @@ export class SyncFix {
         this.#tell('working');
         const pool = createPool(signal);
         try {
-            const marks = fixes.map(({ frame, drawing, none }) => ({ image: frame - 1, drawing: none ? null : drawing - 1 }));
+            const marks = fixes.map(({ frame, drawing, none }) => ({ image: frame - 1, drawing: none ? null : drawing - 1, sure: this.#tried.has(frame) }));
             let [fixed, more] = [chosen, false];
-            await realign({ ...scene, run: runWith(pool) }, before.pieces && chosen.pieces, marks, (share, change) => {
+            await realign({ ...scene, run: runWith(pool) }, before.pieces, marks, (share, change) => {
                 if (signal.aborted) return;
-                if (change) [fixed, more] = [{ fixes, pieces: change.pieces }, change.more];
+                if (change) {
+                    [fixed, more] = [{ fixes, pieces: change.pieces }, change.more];
+                    this.#tried.add(fixes.at(-1)!.frame);
+                }
                 // Chaque plan se montre dès qu'il est prêt ; un calage vide un instant n'est pas encore un refus.
                 this.#tell('working', { share, more, ...(fixed.pieces?.length && { fixed }) });
             });
