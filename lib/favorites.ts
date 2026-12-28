@@ -29,6 +29,15 @@ function read(): ClipCardData[] {
     return cache;
 }
 
+/** Numéros de la liste en cours : chaque carte demande si son clip y est. */
+let ids: ReadonlySet<number> = new Set();
+let idsOf: ClipCardData[] | null = null;
+export function savedIds(): ReadonlySet<number> {
+    const clips = read();
+    if (clips !== idsOf) [idsOf, ids] = [clips, new Set(clips.map(clip => clip.id))];
+    return ids;
+}
+
 function notify() {
     for (const listener of listeners) listener();
 }
@@ -110,7 +119,7 @@ export async function toggleFavorite({ id, title, animators, score, isVideo, vid
     // Relu avant d'écrire : un autre onglet a pu changer la liste entre-temps.
     cache = null;
     const clip = { id, title, animators, score, isVideo, videoSrc, frame, poster, explicit, comparable };
-    const removing = read().some(saved => saved.id === id);
+    const removing = savedIds().has(id);
     const apply = (remove: boolean) => save(remove ? without(id) : [clip, ...without(id)]);
     apply(removing);
     if (!removing) track('favorite');
@@ -126,8 +135,6 @@ export async function toggleFavorite({ id, title, animators, score, isVideo, vid
         apply(!removing);
     }
 }
-
-export const savedIds = (): ReadonlySet<number> => new Set(read().map(clip => clip.id));
 
 /** Ajoute plusieurs clips d'un coup, dans la limite de la liste ; rend les numéros ajoutés. */
 export async function addFavorites(clips: ClipCardData[]): Promise<number[]> {
@@ -171,4 +178,4 @@ export function forgetFavorites() {
 export const useFavorites = () => useSyncExternalStore<ClipCardData[] | null>(subscribe, read, () => null);
 
 export const useIsFavorite = (id: number) =>
-    useSyncExternalStore(subscribe, () => read().some(clip => clip.id === id), () => false);
+    useSyncExternalStore(subscribe, () => savedIds().has(id), () => false);
