@@ -18,6 +18,8 @@ interface FixSyncProps {
     state: FixState;
     /** Chaque côté bouge seul : le visiteur cherche deux images qui vont ensemble. */
     free: boolean;
+    /** Côté figé, à gauche (0) ou à droite (1). */
+    frozen: 0 | 1 | null;
     /** Les dessins qu'il vient de retirer ne servaient déjà nulle part. */
     unused: boolean;
     /** Première et dernière image restées sans dessin après son dernier choix ; null après un autre choix. */
@@ -37,20 +39,24 @@ interface FixSyncProps {
 }
 
 /** Ce qu'il y a à faire maintenant, en une phrase. */
-function messageOf({ state: { step, more, seen, unsent }, free, unused, emptied, drawings, playing, guesses }: Pick<FixSyncProps, 'state' | 'free' | 'unused' | 'emptied' | 'drawings' | 'playing' | 'guesses'>): string {
-    const pick = guesses ? 'tap the match' : 'move the other side';
+function messageOf({ state: { step, more, seen, unsent }, free, frozen, unused, emptied, drawings, playing, guesses }: Pick<FixSyncProps, 'state' | 'free' | 'frozen' | 'unused' | 'emptied' | 'drawings' | 'playing' | 'guesses'>): string {
+    const start = guesses ? 'Stop where it\'s off. Tap the match, or freeze a side and move the other.' : 'Stop where it\'s off, freeze one side, then move the other.';
     if (unused) return drawings ? 'These drawings are already left out.' : 'This part is already left out.';
-    if (free) return guesses ? 'Tap the match, or move a side until both agree.' : 'Move either side until both show the same moment.';
+    if (frozen !== null) {
+        if (!drawings) return 'One side is frozen. Move the other until they match.';
+        return frozen ? 'Drawings frozen. Move the animation to match.' : 'Animation frozen. Move the drawings to match.';
+    }
+    if (free) return 'Both move together again. Do they match?';
     switch (step) {
-        case 'start': return `Stop where it's off, then ${pick}.`;
+        case 'start': return start;
         case 'reading': return 'Reading both videos…';
         case 'working': return more ? 'Lining up the other shots…' : 'Lining up the rest…';
         case 'empty': return 'That would leave nothing to compare.';
-        case 'undone': return unsent ? 'Undone.' : `Undone. Stop where it's off, then ${pick}.`;
+        case 'undone': return unsent ? 'Undone.' : `Undone. ${start}`;
     }
     const none = emptied();
     if (none) return none[0] === none[1] ? `Frame ${none[0]} now has nothing next to it. Right?` : `Frames ${none[0]} to ${none[1]} now have nothing next to them. Right?`;
-    return playing && !seen ? 'Here\'s the result.' : `Does it line up now? ${guesses ? 'If not, tap another one.' : 'If not, move a side again.'}`;
+    return playing && !seen ? 'Here\'s the result.' : `Does it line up now? ${guesses ? 'If not, tap another one.' : 'If not, freeze a side and move the other.'}`;
 }
 
 /**
@@ -79,7 +85,7 @@ export function FixSync(props: FixSyncProps) {
                 <div className="flex items-center gap-1.5 sm:gap-2">
                     <Action onClick={onCancel} title="Close without sending anything" className={plain}>Cancel</Action>
                     <Action onClick={onUndo} off={!state.canUndo && !(free && state.fixed.pieces)} className={plain}>{theirs ? 'Undo their fix' : 'Undo'}</Action>
-                    <button type="button" onClick={onPlay} aria-label={playing ? 'Pause both' : 'Play both'} title="Play or pause both (space)" className="btn-smooth w-10 h-10 shrink-0 flex items-center justify-center rounded-full border border-white/15 text-foreground hover:border-white/35 touch-manipulation">
+                    <button type="button" onClick={onPlay} aria-label={`${playing ? 'Pause' : 'Play'} ${props.frozen === null ? 'both' : 'the side that moves'}`} title={props.frozen === null ? 'Play or pause both (space)' : 'Play or pause the side that moves (space)'} className="btn-smooth w-10 h-10 shrink-0 flex items-center justify-center rounded-full border border-white/15 text-foreground hover:border-white/35 touch-manipulation">
                         {playing ? <Pause size={16} className="fill-current" aria-hidden="true" /> : <Play size={16} className="fill-current" aria-hidden="true" />}
                     </button>
                     <Action onClick={main.run} off={main.off} className="flex flex-1 items-center justify-center gap-2 px-3 sm:px-4 text-sm sm:min-w-32 bg-foreground text-background hover:bg-white">

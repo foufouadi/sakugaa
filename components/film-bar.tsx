@@ -32,6 +32,8 @@ interface FilmBarProps {
     /** Toutes ses images ; absentes tant qu'elles ne sont pas lues : la barre reste unie. */
     images: Gray[] | undefined;
     label: string;
+    /** Ce côté est figé : sa bande s'efface un peu, mais la toucher suffit à le reprendre. */
+    still: boolean;
     /** Barre de droite : au clavier, les flèches ne bougent alors qu'elle. */
     second?: boolean;
     onMove: (order: number) => void;
@@ -44,7 +46,7 @@ interface FilmBarProps {
 }
 
 /** Les commandes d'un côté, sous son image : une bande de petites images à parcourir, et deux flèches pour aller à l'image près. */
-export function FilmBar({ player, frames, images, label, second = false, onMove, onStep, count, none, onNone }: FilmBarProps) {
+export function FilmBar({ player, frames, images, label, still, second = false, onMove, onStep, count, none, onNone }: FilmBarProps) {
     const input = useRef<HTMLInputElement>(null);
     const strip = useRef<HTMLCanvasElement>(null);
     const head = useRef<HTMLDivElement>(null);
@@ -96,7 +98,7 @@ export function FilmBar({ player, frames, images, label, second = false, onMove,
 
     return (
         <div role="group" aria-label={label} className="mt-1.5 lg:mt-2">
-            <div className="flex items-center gap-1">
+            <div className={`flex items-center gap-1 transition-opacity ${still ? 'opacity-40' : ''}`}>
                 <HoldButton className={iconButton} onStep={repeated => onStep(-1, repeated)} aria-label={`Previous frame, ${label}`} title="Previous frame">
                     <ChevronLeft size={24} aria-hidden="true" />
                 </HoldButton>
