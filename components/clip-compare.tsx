@@ -645,25 +645,41 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         if (a && b) offset.current = b.time() - a.time();
         // Sans calage, il n'y a rien à suivre : les deux côtés sont libres dès le départ.
         setSides(!pieces);
+        setUnused(false);
         match.open();
     };
-    /** Les deux images affichées vont ensemble ; « none » : celle de gauche n'a pas de dessin. */
-    const choose = (none = false) => {
+    /** « Not in the clip », pour des dessins qui ne servaient déjà nulle part. */
+    const [unused, setUnused] = useState(false);
+    /** Les deux images affichées vont ensemble ; « none » : le côté qui n'a rien en face. */
+    const choose = (none?: 'animation' | 'drawings') => {
         const [a, b, images, drawings] = [leftRef.current, rightRef.current, framesOf(0), framesOf(1)];
         if (!a || !b || !images || !drawings) return;
         pause();
-        const image = images.at(a.time());
         const drawing = drawings.at(b.time());
+        let image = images.at(a.time());
+        setUnused(false);
+        if (none === 'drawings') {
+            // Ces dessins se retirent de l'endroit où ils servent, le plus proche s'il y en a plusieurs.
+            const pieces = liveRef.current ?? [];
+            const uses = Array.from({ length: pieces.length ? images.count : 0 }, (_, order) => order).filter(order => {
+                const place = placeAnywhere(pieces, images.middle(order), b.video.duration);
+                return !place.held && drawings.at(place.time) === drawing;
+            });
+            if (!uses.length) return setUnused(true);
+            image = uses.reduce((best, order) => (Math.abs(order - image) < Math.abs(best - image) ? order : best));
+            a.seek(images.middle(image));
+        }
         const [time, other] = [images.middle(image), drawings.middle(drawing)];
         if (!none) offset.current = other - time;
         setSides(false);
-        toolRef.current?.choose({ time, other, frame: image + 1, drawing: drawing + 1 }, { from: images.start(image), to: images.start(image + 1) }, none);
+        toolRef.current?.choose({ time, other, frame: image + 1, drawing: drawing + 1 }, { from: images.start(image), to: images.start(image + 1) }, none ? (none === 'drawings' ? 'dropped' : 'none') : null);
     };
     /** Dès qu'on touche aux dessins, chaque côté bouge seul, jusqu'à « These match ». */
     const moveDrawing = (order: number) => {
         const [b, drawings] = [rightRef.current, framesOf(1)];
         if (!b || !drawings) return;
         pause();
+        setUnused(false);
         setSides(true);
         b.seek(drawings.middle(order));
     };
@@ -675,6 +691,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     };
     const undo = () => {
         const a = leftRef.current;
+        setUnused(false);
         if (freeRef.current && liveRef.current && a) {
             // Rien n'a encore été choisi : le dessin revient simplement à sa place.
             setSides(false);
@@ -973,6 +990,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
                     <FixSync
                         state={state}
                         free={free}
+                        unused={unused}
                         emptied={emptied}
                         drawings={Boolean(rightClip.stage && !leftClip.stage)}
                         playing={playing}
@@ -985,7 +1003,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
                         onMove={moveDrawing}
                         onStepDrawings={stepDrawing}
                         onMatch={() => choose()}
-                        onNone={() => choose(true)}
+                        onNone={choose}
                         onUndo={undo}
                         onCancel={match.cancel}
                         onSend={match.send}

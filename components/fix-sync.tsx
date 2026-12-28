@@ -25,6 +25,8 @@ interface RowProps {
     name: string;
     /** Numéro de l'image ; sur un grand écran, il est au-dessus de la vidéo. */
     count: ReactNode;
+    /** Dit que ce côté n'a rien en face ; null tant qu'il n'y a pas de calage. */
+    none: { label: string; title: string; run: () => void } | null;
     /** Bouton posé devant la barre. */
     first?: ReactNode;
     onStep: Step;
@@ -32,10 +34,18 @@ interface RowProps {
 }
 
 /** Une barre et ses flèches, sous ce qu'il y a à faire avec. */
-function Row({ title, name, count, first, onStep, children }: RowProps) {
+function Row({ title, name, count, none, first, onStep, children }: RowProps) {
     return (
         <div role="group" aria-label={title} className="grid grid-cols-[1fr_auto] items-center gap-x-3 sm:grid-cols-[13rem_1fr_auto] lg:grid-cols-[13rem_1fr]">
-            <p aria-hidden="true" className="text-sm font-semibold text-foreground">{title}</p>
+            <div className="flex min-h-8 items-center gap-2.5">
+                <p aria-hidden="true" className="text-sm font-semibold text-foreground">{title}</p>
+                {none && (
+                    <button type="button" onClick={none.run} title={none.title} aria-label={`${title}: ${none.label}`}
+                        className="btn-smooth h-8 px-3 rounded-full border border-white/15 text-[13px] text-muted-foreground whitespace-nowrap hover:border-white/35 hover:text-foreground touch-manipulation">
+                        {none.label}
+                    </button>
+                )}
+            </div>
             <div aria-hidden="true" className="flex sm:order-last sm:min-w-28 lg:hidden">{count}</div>
             <div className="col-span-2 sm:col-span-1 flex items-center gap-1">
                 <span className="w-9 shrink-0">{first}</span>
@@ -100,13 +110,13 @@ function messageOf({ step, more, seen }: FixState, emptied: [number, number] | n
 }
 
 /** Où en est la correction ; pendant un calcul, une barre avance. */
-function Status({ state, free, emptied }: Pick<FixSyncProps, 'state' | 'free' | 'emptied'>) {
+function Status({ state, free, unused, emptied }: Pick<FixSyncProps, 'state' | 'free' | 'unused' | 'emptied'>) {
     const busy = !free && isPending(state);
     const percent = Math.round(state.share * 100);
     return (
         <div className="flex min-h-10 flex-col justify-center gap-1.5 sm:min-w-52 sm:flex-1">
             <div className={`flex items-center gap-2 text-sm ${busy || free ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>
-                <p role="status">{free ? 'Move either side until both images match.' : messageOf(state, emptied())}</p>
+                <p role="status">{unused ? 'These drawings are already left out.' : free ? 'Move either side until both images match.' : messageOf(state, emptied())}</p>
                 {busy && <span aria-hidden="true" className="ml-auto tabular-nums">{percent}%</span>}
             </div>
             {busy && (
@@ -122,7 +132,9 @@ interface FixSyncProps extends DrawingBarProps {
     state: FixState;
     /** Chaque côté bouge seul : le visiteur cherche deux images qui vont ensemble. */
     free: boolean;
-    /** Première et dernière image restées sans dessin après « This shot isn't drawn » ; null après un autre choix. */
+    /** Les dessins qu'il vient de retirer ne servaient déjà nulle part. */
+    unused: boolean;
+    /** Première et dernière image restées sans dessin après « Not drawn » ou « Not in the clip » ; null après un autre choix. */
     emptied: () => [number, number] | null;
     /** À droite, une autre version terminée et non des dessins. */
     drawings: boolean;
@@ -136,8 +148,8 @@ interface FixSyncProps extends DrawingBarProps {
     onStepDrawings: Step;
     /** Les deux images affichées vont ensemble. */
     onMatch: () => void;
-    /** Le plan affiché n'a pas de dessins. */
-    onNone: () => void;
+    /** Le plan affiché de ce côté n'a rien en face. */
+    onNone: (side: 'animation' | 'drawings') => void;
     onUndo: () => void;
     onCancel: () => void;
     /** Envoie ce qui vient d'être revu, et ferme l'outil. */
@@ -148,13 +160,14 @@ interface FixSyncProps extends DrawingBarProps {
  * Corriger le calage : on s'arrête sur une image décalée, puis on bouge un côté ou l'autre jusqu'à ce que les deux images
  * aillent ensemble. Rien n'est calculé avant « These match » ; le résultat se revoit avant de partir, et rien ne part si l'on annule.
  */
-export function FixSync({ state, free, emptied, drawings, playing, onPlay, bothBar, counts, onStepBoth, onStepDrawings, onMatch, onNone, onUndo, onCancel, onSend, ...bar }: FixSyncProps) {
+export function FixSync({ state, free, unused, emptied, drawings, playing, onPlay, bothBar, counts, onStepBoth, onStepDrawings, onMatch, onNone, onUndo, onCancel, onSend, ...bar }: FixSyncProps) {
     // La correction d'un autre visiteur, tant qu'on n'y a pas touché : la défaire ramène le calage d'avant elle.
     const theirs = !free && state.canUndo && !state.fixed.fixes.length;
     // Tout est défait : il n'y a rien à revoir.
     const isBack = state.unsent && !state.fixed.fixes.length;
     const isReady = isBack || (state.unsent && state.seen);
     const other = drawings ? 'Drawings' : 'Other version';
+    const noneOf = (side: 'animation' | 'drawings', label: string, title: string) => (state.fixed.pieces ? { label: drawings ? label : 'No match', title, run: () => onNone(side) } : null);
     /** Un seul bouton à la fois, celui de l'étape en cours. */
     const main = free || (!state.unsent && !isPending(state)) ? { label: 'These match', run: onMatch, off: !free }
         : isPending(state) ? { label: 'Please wait…', icon: <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />, run: onPlay, off: true }
@@ -163,7 +176,8 @@ export function FixSync({ state, free, emptied, drawings, playing, onPlay, bothB
     return (
         <div role="group" aria-label="Fix the sync" className="relative w-full max-w-3xl px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl sm:rounded-3xl bg-surface-muted border border-white/15">
             <Row
-                title={free ? 'Animation' : 'Both sides'}
+                title="Animation"
+                none={noneOf('animation', 'Not drawn', 'This shot has nothing to go with it on the other side')}
                 name={free ? 'animation only' : 'both sides'}
                 count={counts[0]}
                 onStep={onStepBoth}
@@ -175,15 +189,14 @@ export function FixSync({ state, free, emptied, drawings, playing, onPlay, bothB
             >
                 {bothBar}
             </Row>
-            <Row title={free ? other : `${other} only`} name="drawings only" count={counts[1]} onStep={onStepDrawings}>
+            <Row title={other} none={noneOf('drawings', 'Not in the clip', 'This part is not in the animation')} name="drawings only" count={counts[1]} onStep={onStepDrawings}>
                 <DrawingBar {...bar} />
             </Row>
             <div className="mt-1 flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
-                <Status state={state} free={free} emptied={emptied} />
+                <Status state={state} free={free} unused={unused} emptied={emptied} />
                 <div className="flex flex-wrap justify-between gap-1.5 sm:gap-2">
                     <Action onClick={onCancel} title="Close without sending anything" className={plain}>Cancel</Action>
                     <Action onClick={onUndo} off={!state.canUndo && !(free && state.fixed.pieces)} className={plain}>{theirs ? 'Undo their fix' : 'Undo'}</Action>
-                    <Action onClick={onNone} off={!state.fixed.pieces} title="Take the drawings away from the whole shot you see" className="px-1.5 text-[13px] sm:text-sm font-normal! text-muted-foreground underline underline-offset-4 hover:text-foreground">This shot isn&apos;t drawn</Action>
                 </div>
                 <Action onClick={main.run} off={main.off} className="flex items-center justify-center gap-2 px-4 text-sm sm:min-w-32 bg-foreground text-background hover:bg-white">
                     {main.icon}{main.label}

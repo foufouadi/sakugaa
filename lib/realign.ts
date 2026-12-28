@@ -12,8 +12,8 @@ import { placeFor, replacePart, type Piece } from '@/lib/pieces';
 import { REACH, wholeFraming } from '@/lib/poses';
 import { EXPECTED, JUMP_COST, routeThrough, sampleOf, samplesOf, STEP, type Route } from '@/lib/route';
 
-/** Cette image de l'animation va avec ce dessin ; null : elle n'en a pas. « sure » : il a déjà vu un résultat pour elle, et il y revient. */
-export interface Mark { image: number; drawing: number | null; sure?: boolean }
+/** Cette image de l'animation va avec ce dessin ; null : elle n'en a pas. « sure » : il a déjà vu un résultat pour elle, et il y revient. « whole » : sans dessin pour tout le plan, même si l'image est tout près d'un bord. */
+export interface Mark { image: number; drawing: number | null; sure?: boolean; whole?: boolean }
 
 /** Plan de l'animation où se trouve cette image. */
 export const shotOf = ({ a, cuts }: Pick<Scene, 'a' | 'cuts'>, image: number): Shot => [cuts.findLast(cut => cut <= image) ?? 0, (cuts.find(cut => cut > image) ?? a.images.length) - 1];
@@ -209,9 +209,9 @@ function disagree(scene: Scene, one: Point, other: Point): boolean {
  * « Aucun dessin ici » vaut pour tout le plan : sur de vrais clips, les dessins manquent par plans entiers. Tout près d'un bord, ils
  * commencent seulement un peu après l'animation, ou finissent un peu avant.
  */
-function emptyAround([first, last]: Shot, image: number, points: Point[]): Shot {
+function emptyAround([first, last]: Shot, { image, whole }: Mark, points: Point[]): Shot {
     const [before, after] = [points.some(point => within([first, image], point.image)), points.some(point => within([image, last], point.image))];
-    const near = Math.min(HOLE, (last - first + 1) / 4);
+    const near = whole ? 0 : Math.min(HOLE, (last - first + 1) / 4);
     if (image - first < near) return [first, image];
     if (last - image < near) return [image, last];
     return [before ? image : first, after ? image : last];
@@ -269,7 +269,7 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
     const lineAt = (image: number) => lines.findIndex(({ first, last }) => within([first, last], image));
     const elsewhere = points.map(({ image }): Shot => (within(shot, image) ? [image, image] : shotOf(scene, image)));
     const touched = (image: number) => (own && within([own.first, own.last], image)) || elsewhere.some(other => within(other, image));
-    const empty = drawing === null ? emptyAround(shot, shown, points) : null;
+    const empty = drawing === null ? emptyAround(shot, marks.at(-1)!, points) : null;
     const others: { part: Shot; line: Line | undefined; key: string }[] = [];
     for (const image of all) {
         if (touched(image)) continue;

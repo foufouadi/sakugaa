@@ -88,6 +88,8 @@ export class SyncFix {
     #base: Fixed;
     /** Images dont il a déjà vu le résultat. */
     #tried = new Set<number>();
+    /** Choix qui retirent des dessins : tout le plan part avec eux. */
+    #dropped = new WeakSet<SentFix>();
     /** Remet tout comme avant le dernier choix, s'il est refusé. */
     #refuse = () => {};
     /** undefined tant que les vidéos ne sont pas lues. */
@@ -109,8 +111,8 @@ export class SyncFix {
         }).catch(() => null).then(scene => (this.#scene = scene));
     }
 
-    /** L'image et son dessin sont justes : le reste du plan est cherché tout de suite ; « none » : l'image n'a pas de dessin. « image » : du début à la fin de cette image. */
-    choose(fix: SentFix, image: Span, none = false) {
+    /** L'image et son dessin sont justes : le reste du plan est cherché tout de suite ; « none » : l'image n'a pas de dessin. « dropped » : ce sont ses dessins qui ne vont nulle part. « image » : du début à la fin de cette image. */
+    choose(fix: SentFix, image: Span, none: 'none' | 'dropped' | null = null) {
         // Un autre choix pour la même image remplace le premier, et tout ce qu'il avait entraîné ; « Undo » y ramène quand même.
         const before = this.#frame === fix.frame ? this.#base : this.state.fixed;
         const pieces = replacePart(before.pieces ?? [], image, none ? [] : [{ ...image, offset: fix.other - image.from, rate: 0 }]);
@@ -127,6 +129,7 @@ export class SyncFix {
         this.#frame = fix.frame;
         this.#base = before;
         const fixes = [...before.fixes.filter(({ frame }) => frame !== fix.frame), none ? { ...fix, none: image } : fix].slice(-MAX_FIXES);
+        if (none === 'dropped') this.#dropped.add(fixes.at(-1)!);
         const chosen = { fixes, pieces };
         this.#tell('working', { fixed: chosen });
         void this.#follow(chosen, before);
@@ -186,7 +189,7 @@ export class SyncFix {
         this.#tell('working');
         const pool = createPool(signal);
         try {
-            const marks = fixes.map(({ frame, drawing, none }) => ({ image: frame - 1, drawing: none ? null : drawing - 1, sure: this.#tried.has(frame) }));
+            const marks = fixes.map(fix => ({ image: fix.frame - 1, drawing: fix.none ? null : fix.drawing - 1, sure: this.#tried.has(fix.frame), whole: this.#dropped.has(fix) }));
             let [fixed, more] = [chosen, false];
             await realign({ ...scene, run: runWith(pool) }, before.pieces, marks, (share, change) => {
                 if (signal.aborted) return;
