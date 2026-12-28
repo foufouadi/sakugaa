@@ -52,6 +52,10 @@ const OWN_PACE = 0.055;
 const LASTING = 12;
 const SHORTEST = 4;
 const PROOF = 0.4;
+/** Écart d'un seul dessin : sous TIE, deux dessins se valent ; au moins deux images doivent les départager, toutes dans le même sens. */
+const TIE = 0.05;
+const CLEAR = 0.15;
+const SURE = 6;
 /** Une pose tenue interrompt souvent l'écart, le temps d'une ou deux images. */
 const PAUSE = 3;
 /** Un passage s'arrête souvent à quelques images du changement de plan : ses dessins vont jusque-là. */
@@ -107,7 +111,10 @@ function keepRight(a: Film, b: Film, { drawings: before, noteOf, cuts }: Exact, 
             }
             for (const image of run) left.delete(image);
             const gain = gainOf(run);
-            if (gain >= 0 && run.length >= LASTING || gain >= PROOF && run.length >= SHORTEST) for (const image of run) kept.add(image);
+            // Un dessin tenu se note comme son voisin : seules les images où la pose change les départagent.
+            const wins = run.map(image => gainOf([image])).filter(own => Math.abs(own) > TIE);
+            const clear = run.length >= SURE && run.every(image => Math.abs(before[image]! - straight[image]!) === 1) && wins.length >= 2 && wins.every(own => own > 0) && gain >= CLEAR;
+            if (gain >= 0 && run.length >= LASTING || (gain >= PROOF || clear) && run.length >= SHORTEST) for (const image of run) kept.add(image);
         }
     }
     for (const image of kept) now[image] = before[image]!;
