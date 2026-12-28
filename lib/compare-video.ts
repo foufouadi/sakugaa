@@ -65,13 +65,16 @@ interface Options {
     onProgress: (done: number) => void;
 }
 
-async function imagesAt(finished: FrameReader, drawings: FrameReader, order: number, other: number, signal: AbortSignal) {
+async function imagesAt(finished: FrameReader, drawings: FrameReader, order: number, other: number, ask: () => void, signal: AbortSignal) {
     const limit = Date.now() + PATIENCE_MS;
+    ask();
     for (;;) {
         signal.throwIfAborted();
         const [image, drawing] = [finished.get(order), drawings.get(other)];
         if (image && drawing) return [image, drawing] as const;
         if (Date.now() > limit) throw new Error('Images indisponibles');
+        // Un lecteur qui n'a pas encore montré son image a pu la demander entre-temps.
+        if (!finished.wants(order) || !drawings.wants(other)) ask();
         await new Promise(resolve => setTimeout(resolve, 8));
     }
 }
@@ -154,9 +157,10 @@ export async function makeCompareVideo({ finished, drawings, pieces, signal, onP
         let time = 0;
         for (const [index, { order, other, held }] of frames.entries()) {
             const next = frames.slice(index, index + finished.ahead);
-            finished.want(next.map(frame => frame.order));
-            drawings.want([...new Set(next.map(frame => frame.other))].slice(0, drawings.ahead));
-            const [image, drawing] = await imagesAt(finished, drawings, order, other, signal);
+            const [image, drawing] = await imagesAt(finished, drawings, order, other, () => {
+                finished.want(next.map(frame => frame.order));
+                drawings.want([...new Set(next.map(frame => frame.other))].slice(0, drawings.ahead));
+            }, signal);
 
             context.fillStyle = '#000';
             context.fillRect(0, 0, WIDTH, HEIGHT);

@@ -131,8 +131,9 @@ export class FilmVideo extends EventTarget {
         }
 
         if (this.paused || this.seeking) {
-            // Redemandée aussi si la lecture à deux a demandé autre chose entre-temps : sinon on attendrait toujours.
-            if (order !== this.#asked || (!film.get(order) && !film.wants(order))) {
+            // Pas encore à l'écran : redemandée si un autre a demandé autre chose entre-temps, sinon on attendrait toujours.
+            // Une fois à l'écran, plus rien n'est demandé : la vidéo que l'on fabrique se sert des mêmes images.
+            if (order !== this.#asked || (order !== this.#drawn && !film.get(order) && !film.wants(order))) {
                 this.#asked = order;
                 const around = [...Array.from({ length: AFTER + 1 }, (_, i) => order + i), ...Array.from({ length: BEFORE }, (_, i) => order - i - 1)];
                 film.want(around.filter(wanted => wanted >= 0 && wanted < film.count));
@@ -149,9 +150,9 @@ export class FilmVideo extends EventTarget {
             }
         }
 
-        const image = film.get(order);
-        if (!image) return;
         if (order !== this.#drawn) {
+            const image = film.get(order);
+            if (!image) return;
             this.#drawn = order;
             this.#told = -1;
             draw(image);
