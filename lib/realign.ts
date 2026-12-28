@@ -83,7 +83,7 @@ const MIN_PART = 48;
 const MAX_PART = 160;
 
 /** Un passage coupé en morceaux, entre deux changements de plan si possible. */
-function partsOf({ cuts }: Scene, { first, last }: Pick<Line, 'first' | 'last'>, keeps: (image: number) => boolean): Shot[] {
+export function partsOf({ cuts }: Pick<Scene, 'cuts'>, { first, last }: Pick<Line, 'first' | 'last'>, keeps: (image: number) => boolean): Shot[] {
     const parts: Shot[] = [];
     let start = first;
     for (let end = first; end <= last; end++) {
@@ -99,7 +99,7 @@ function partsOf({ cuts }: Scene, { first, last }: Pick<Line, 'first' | 'last'>,
 
 /** Écart d'une image à la suivante, et trou, en images, au-delà desquels ce n'est plus le même passage. */
 const SLIP = 3;
-const HOLE = 12;
+export const HOLE = 12;
 
 /** Le passage de cette image, avec ceux qui le suivent ou le précèdent à presque le même écart. */
 function passageAt(lines: Line[], image: number): Line | null {
@@ -118,7 +118,7 @@ function passageAt(lines: Line[], image: number): Line | null {
 }
 
 /** Numéro du passage de chaque image : les dessins y avancent sans sauter, ou bien il n'y en a pas. */
-function passagesOf({ a, b }: Scene, drawings: number[]): number[] {
+export function passagesOf({ a, b }: Pick<Scene, 'a' | 'b'>, drawings: number[]): number[] {
     const passages: number[] = [];
     let [count, drawn] = [0, -1];
     const offsetOf = (image: number) => middleOf(b, drawings[image]!) - middleOf(a, image);

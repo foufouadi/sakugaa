@@ -1,0 +1,100 @@
+/**
+ * Redresse un calage trouvé tout seul. Image par image, la recherche hésite souvent entre deux dessins voisins ; presque toujours, ils
+ * avancent pourtant comme l'animation : on suit chaque passage comme si un visiteur en avait montré le milieu.
+ */
+import { FRAME } from '@/lib/exact-edges';
+import { imageAt, middleOf, type Exact, type Film } from '@/lib/exact-poses';
+import { CAREFUL, straightPath, type Shot, type Start } from '@/lib/part-search';
+import { REACH } from '@/lib/poses';
+import { HOLE, partsOf, passagesOf } from '@/lib/realign';
+
+/** Images qui avancent ensemble, et leur avance habituelle en secondes. */
+interface Span { first: number; last: number; count: number; offset: number }
+/** Plus court, un passage ne sert pas de repère. */
+const LEAST = 8;
+
+function spansOf(a: Film, b: Film, drawings: number[]): Span[] {
+    const passages = passagesOf({ a, b }, drawings);
+    const own = new Map<number, number[]>();
+    drawings.forEach((drawing, image) => {
+        if (drawing < 0) return;
+        const images = own.get(passages[image]!);
+        if (images) images.push(image); else own.set(passages[image]!, [image]);
+    });
+    return [...own.values()].map(images => {
+        const offsets = images.map(image => middleOf(b, drawings[image]!) - middleOf(a, image)).sort((x, y) => x - y);
+        return { first: images[0]!, last: images.at(-1)!, count: images.length, offset: offsets[offsets.length >> 1]! };
+    });
+}
+
+/** Le plus long passage avec ceux d'à côté qui ont presque la même avance ; puis pareil avec ce qui reste. */
+function groupsOf(spans: Span[]): { base: Span; spans: Span[] }[] {
+    const left = new Set(spans);
+    return [...spans].sort((x, y) => y.count - x.count).flatMap(base => {
+        if (base.count < LEAST || !left.has(base)) return [];
+        const follows = (next: Span | undefined, before: Span | undefined, after: Span | undefined) =>
+            next && left.has(next) && before && after && after.first - before.last - 1 <= HOLE && Math.abs(next.offset - base.offset) <= (REACH + 0.5) * FRAME;
+        let [from, to] = [spans.indexOf(base), spans.indexOf(base)];
+        while (follows(spans[from - 1], spans[from - 1], spans[from])) from--;
+        while (follows(spans[to + 1], spans[to], spans[to + 1])) to++;
+        const group = spans.slice(from, to + 1);
+        for (const span of group) left.delete(span);
+        return [{ base, spans: group }];
+    });
+}
+
+/** Ce que la recherche gagne, par image, à ne pas suivre l'animation : au-dessus, les dessins ont leur propre rythme. Mesuré : au plus 0,05 sur de vrais clips qui la suivent. */
+const OWN_PACE = 0.055;
+/** Un passage s'arrête souvent à quelques images du changement de plan : ses dessins vont jusque-là. */
+const EXTEND = 16;
+
+/** Dessin de chaque image, redressé, d'après ce que la recherche a trouvé. */
+export function straighten(a: Film, b: Film, { drawings: before, noteOf, cuts }: Exact): number[] {
+    const scene = { a, b, cuts: cuts.a };
+    const now = [...before];
+    const ends = [...cuts.a, a.images.length];
+    const shotOf = (drawing: number) => cuts.b.findLastIndex(cut => cut <= drawing);
+    const extend = (image: number, toward: 1 | -1, offset: number) => {
+        const edge = toward > 0 ? ends.find(cut => cut > image)! - 1 : ends.findLast(cut => cut <= image)!;
+        if (Math.abs(edge - image) > EXTEND) return;
+        for (let next = image + toward; (edge - next) * toward >= 0 && now[next]! < 0; next += toward) {
+            const time = middleOf(a, next) + offset;
+            if (time < 0 || time >= b.starts.at(-1)!) return;
+            const [from, to] = [now[next - toward]!, imageAt(b, time)];
+            if (shotOf(from) !== shotOf(to)) return;
+            now[next] = to;
+        }
+    };
+    const redone = groupsOf(spansOf(a, b, before)).map(({ base, spans }) => {
+        const [first, last] = [spans[0]!.first, spans.at(-1)!.last];
+        const parts = partsOf(scene, { first, last }, () => true);
+        const straight = new Map<number, number>();
+        const follow = (part: Shot, from: Start) => {
+            const { drawings, ends } = straightPath(scene, part, from, (index, drawing) => noteOf(part[0] + index, drawing), cuts.b)!;
+            drawings.forEach((drawing, index) => straight.set(part[0] + index, drawing));
+            return ends;
+        };
+        // Du milieu du plus long passage vers les deux bords : chaque morceau reprend l'avance de son voisin.
+        const center = (base.first + base.last) >> 1;
+        const middle = parts.findIndex(([, end]) => center <= end);
+        let [early, late] = follow(parts[middle]!, { offset: base.offset });
+        for (const part of parts.slice(middle + 1)) late = follow(part, { offset: late, side: 'before' })[1];
+        for (const part of parts.slice(0, middle).reverse()) early = follow(part, { offset: early, side: 'after' })[0];
+        return { first, last, spans, straight, early, late };
+    });
+    for (const { first, last, spans, straight } of redone) {
+        const gain = [...straight].reduce((sum, [image, drawing]) => {
+            const old = before[image]!;
+            return old < 0 || Math.abs(old - drawing) <= CAREFUL ? sum : sum + (noteOf(image, old) ?? 0) - (noteOf(image, drawing) ?? 0);
+        }, 0);
+        if (gain >= OWN_PACE * (last - first + 1)) continue;
+        // Entre deux passages réunis, les dessins continuent ; ce qui n'en avait pas au milieu d'un passage n'en reçoit pas.
+        const between = (image: number) => spans.some((span, at) => image > span.last && image < (spans[at + 1]?.first ?? 0));
+        for (const [image, drawing] of straight) if (before[image]! >= 0 || between(image)) now[image] = drawing;
+    }
+    for (const { first, last, early, late } of redone) {
+        extend(first, -1, early);
+        extend(last, 1, late);
+    }
+    return now;
+}

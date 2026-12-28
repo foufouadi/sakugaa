@@ -2,7 +2,7 @@
 import { describe, type FoundFraming, type FramingJob } from '@/lib/edges';
 import type { SearchAnswer, SearchJob } from '@/lib/edges-solve';
 import { FRAME } from '@/lib/exact-edges';
-import { drawingsOf, imageAt, lookAt, middleOf, remember, type Film, type Look, type Run } from '@/lib/exact-poses';
+import { drawingsOf, imageAt, lookAt, middleOf, remember, type Film, type Look, type NoteOf, type Run } from '@/lib/exact-poses';
 import { frameImage, likelyFramings, ratioOf, type Framing, type Gray } from '@/lib/framing';
 import { cutsOf, REACH, wholeFraming, type Fixed } from '@/lib/poses';
 
@@ -96,11 +96,7 @@ export type Open = [before: boolean, after: boolean];
 export type Knot = [a: number, b: number];
 /** Image et dessin montrés, les images identiques à chacun, et les dessins possibles s'il s'est un peu trompé. */
 interface Pose extends Shown { own: Shot; held: Shot; near: Shot }
-interface Aligned {
-    drawings: number[];
-    /** Note d'une image avec ce dessin. */
-    noteOf: (index: number, drawing: number) => number | null;
-}
+interface Aligned { drawings: number[]; noteOf: NoteOf }
 /** Écart attendu, en secondes. « firm » : montré avec soin. « side » : de ce côté, le morceau voisin a déjà cet écart. */
 export interface Start { offset: number; firm?: boolean; side?: 'before' | 'after' }
 export interface Followed {
@@ -130,6 +126,54 @@ export function placeOf(knots: Knot[], time: number): number {
 export const awayFrom = (held: Shot, drawing: number) => Math.max(0, held[0] - drawing, drawing - held[1]);
 const topOf = (values: number[]) => values.reduce((best, value, at) => (value > values[best]! ? at : best), 0);
 
+/** Chemin droit d'un morceau ; null si une image montrée est trop loin de l'écart attendu. */
+export function straightPath({ a, b, cuts }: Omit<Scene, 'run'>, [first, last]: Shot, { offset, firm, side }: Start, noteOf: NoteOf, drawnCuts: number[], poses: Pose[] = []): Followed['straight'] {
+    const costAt = (image: number, drawing = -1) => (cuts.includes(image) || drawnCuts.includes(drawing) ? CUT_COST : SHIFT_COST);
+    // Du plus proche au plus loin : à égalité, l'écart attendu gagne.
+    const shifts = Array.from({ length: 2 * REACH + 1 }, (_, at) => (at % 2 ? 1 : -1) * Math.ceil(at / 2) * FRAME);
+    const drift = shifts.map(shift => Math.min(MAX_DRIFT, (firm ? FIRM_COST : DRIFT_COST) * Math.abs(shift) / FRAME));
+    // Le premier et le dernier dessin vont jusqu'au bord, à une image près.
+    const drawingAt = (image: number, shift: number) => {
+        const time = middleOf(a, image) + offset + shift;
+        return time < -FRAME || time >= b.starts.at(-1)! + FRAME ? -1 : imageAt(b, time);
+    };
+    const changed = (known: boolean, image: number) => shifts.map(shift => (known && shift ? -costAt(image) : 0));
+    let totals = changed(side === 'before', first);
+    const back: number[][] = [];
+    for (let image = first; image <= last; image++) {
+        const best = topOf(totals);
+        const shown = poses.find(pose => pose.image === image);
+        const from: number[] = [];
+        totals = totals.map((total, at) => {
+            const drawing = drawingAt(image, shifts[at]!);
+            const least = totals[best]! - costAt(image, drawing);
+            from.push(total >= least ? at : best);
+            if (shown && awayFrom(shown.near, drawing)) return -Infinity;
+            const doubt = shown && shown.slack <= CAREFUL ? AWAY_COST * awayFrom(shown.held, drawing) : 0;
+            return Math.max(total, least) + ((drawing < 0 ? null : noteOf(image - first, drawing)) ?? UNKNOWN) - drift[at]! - doubt;
+        });
+        back.push(from);
+    }
+    const end = changed(side === 'after', last + 1);
+    let at = topOf(totals.map((total, index) => total + end[index]!));
+    if (totals[at] === -Infinity) return null;
+    const path: number[] = [];
+    for (let image = last; image >= first; image--) {
+        path.unshift(shifts[at]!);
+        at = back[image - first]![at]!;
+    }
+    const drawings = path.map((shift, index) => drawingAt(first + index, shift));
+    // Une image montrée avec soin garde son dessin, même si le reste du plan n'est pas tout à fait à cet écart.
+    for (const { image: shown, slack, own, held } of poses) {
+        if (slack > CAREFUL || !awayFrom(held, drawings[shown - first]!)) continue;
+        for (let image = own[0]; image <= own[1]; image++) {
+            const drawing = drawings[image - first]!;
+            if (awayFrom(held, drawing) <= CAREFUL) drawings[image - first] = Math.min(held[1], Math.max(held[0], drawing));
+        }
+    }
+    return { drawings, ends: [offset + path[0]!, offset + path.at(-1)!] };
+}
+
 /** Tout ce qu'il faut pour chercher les dessins d'un morceau. */
 export class PartSearch {
     #scene: Scene;
@@ -145,7 +189,7 @@ export class PartSearch {
         const { a, b, run } = this.#scene;
         let middle = Array.from({ length: last - first + 1 }, (_, index) => imageAt(b, placeOf(knots, middleOf(a, first + index))));
         const [low, high] = await this.#limits(middle, knots, open);
-        const known: Aligned['noteOf'][] = [];
+        const known: NoteOf[] = [];
         for (let turn = 1; ; turn++) {
             middle = middle.map(drawing => Math.min(high, Math.max(low, drawing)));
             const [min, max] = [Math.max(low, Math.min(...middle) - REACH), Math.min(high, Math.max(...middle) + REACH)];
@@ -226,55 +270,6 @@ export class PartSearch {
         return [whole, alone];
     }
 
-    /** null si une image montrée est trop loin de l'écart attendu. */
-    #straight([first, last]: Shot, { offset, firm, side }: Start, poses: Pose[], noteOf: Aligned['noteOf'], drawnCuts: number[]): Followed['straight'] {
-        const { a, b, cuts } = this.#scene;
-        const costAt = (image: number, drawing = -1) => (cuts.includes(image) || drawnCuts.includes(drawing) ? CUT_COST : SHIFT_COST);
-        // Du plus proche au plus loin : à égalité, l'écart attendu gagne.
-        const shifts = Array.from({ length: 2 * REACH + 1 }, (_, at) => (at % 2 ? 1 : -1) * Math.ceil(at / 2) * FRAME);
-        const drift = shifts.map(shift => Math.min(MAX_DRIFT, (firm ? FIRM_COST : DRIFT_COST) * Math.abs(shift) / FRAME));
-        // Le premier et le dernier dessin vont jusqu'au bord, à une image près.
-        const drawingAt = (image: number, shift: number) => {
-            const time = middleOf(a, image) + offset + shift;
-            return time < -FRAME || time >= b.starts.at(-1)! + FRAME ? -1 : imageAt(b, time);
-        };
-        const changed = (known: boolean, image: number) => shifts.map(shift => (known && shift ? -costAt(image) : 0));
-        let totals = changed(side === 'before', first);
-        const back: number[][] = [];
-        for (let image = first; image <= last; image++) {
-            const best = topOf(totals);
-            const shown = poses.find(pose => pose.image === image);
-            const from: number[] = [];
-            totals = totals.map((total, at) => {
-                const drawing = drawingAt(image, shifts[at]!);
-                const least = totals[best]! - costAt(image, drawing);
-                from.push(total >= least ? at : best);
-                if (shown && awayFrom(shown.near, drawing)) return -Infinity;
-                const doubt = shown && shown.slack <= CAREFUL ? AWAY_COST * awayFrom(shown.held, drawing) : 0;
-                return Math.max(total, least) + ((drawing < 0 ? null : noteOf(image - first, drawing)) ?? UNKNOWN) - drift[at]! - doubt;
-            });
-            back.push(from);
-        }
-        const end = changed(side === 'after', last + 1);
-        let at = topOf(totals.map((total, index) => total + end[index]!));
-        if (totals[at] === -Infinity) return null;
-        const path: number[] = [];
-        for (let image = last; image >= first; image--) {
-            path.unshift(shifts[at]!);
-            at = back[image - first]![at]!;
-        }
-        const drawings = path.map((shift, index) => drawingAt(first + index, shift));
-        // Une image montrée avec soin garde son dessin, même si le reste du plan n'est pas tout à fait à cet écart.
-        for (const { image: shown, slack, own, held } of poses) {
-            if (slack > CAREFUL || !awayFrom(held, drawings[shown - first]!)) continue;
-            for (let image = own[0]; image <= own[1]; image++) {
-                const drawing = drawings[image - first]!;
-                if (awayFrom(held, drawing) <= CAREFUL) drawings[image - first] = Math.min(held[1], Math.max(held[0], drawing));
-            }
-        }
-        return { drawings, ends: [offset + path[0]!, offset + path.at(-1)!] };
-    }
-
     /** Les dessins d'un morceau où ils sont sûrement là, avec cet écart à peu près. */
     async follow(part: Shot, from: Start, points: Shown[], open: Open): Promise<Followed> {
         const { a, b } = this.#scene;
@@ -286,8 +281,8 @@ export class PartSearch {
         const { drawings: fine, noteOf } = poses.length ? await this.#through(part, poses, open) : await this.#along(part, [[start, start + from.offset]], open);
         const [low, high] = [part[0], part[1]].map(image => imageAt(b, middleOf(a, image) + from.offset)) as [number, number];
         const cuts = await this.#cutsAround([low, high]);
-        const straight = this.#straight(part, from, poses, noteOf, cuts);
-        const level = (straight ?? this.#straight(part, from, [], noteOf, cuts)!).drawings;
+        const straight = straightPath(this.#scene, part, from, noteOf, cuts, poses);
+        const level = (straight ?? straightPath(this.#scene, part, from, noteOf, cuts)!).drawings;
         let [gain, ahead] = [0, 0];
         fine.forEach((drawing, index) => {
             // Un écart qui ne ressemble pas mieux, du début à la fin, ne prouve rien.

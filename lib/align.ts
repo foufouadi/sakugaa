@@ -5,6 +5,7 @@
  * c'est assez sûr, sinon avec un seul décalage. Tout se passe dans le navigateur.
  */
 import { decodeFrames } from '@/lib/decode-frames';
+import { piecesOf } from '@/lib/drawings';
 import { alignShots, type Shot, type Table } from '@/lib/align-shots';
 import type { Source } from '@/lib/frame-reader';
 import { fitRect, frameImage, H, likelyFramings, ratioOf, stretch, W, type Framing, type Gray } from '@/lib/framing';
@@ -17,6 +18,7 @@ import { exactPoses, type Film } from '@/lib/exact-poses';
 import { joinPieces, type Piece } from '@/lib/pieces';
 import type { Rates } from '@/lib/match-record';
 import { createShrinker, shrinkFrame, type ShrinkJob } from '@/lib/shrink';
+import { straighten } from '@/lib/straighten';
 
 /** Une image sur deux suffit pour la recherche ; le réglage final se fait à l'image près. */
 const STEP = 2 * FRAME;
@@ -425,6 +427,13 @@ async function findPieces(run: Pool['run'], a: Samples, b: Samples, signal: Abor
         break;
     }
 
+    /** Calage à l'image près à partir de ces passages ; vide si rien ne va, ou sans toutes les images. */
+    const exactPieces = async (passages: Passage[]): Promise<Piece[]> => {
+        if (!a.film || !b.film) return [];
+        const exact = await exactPoses(passages, a.film, b.film, framings, ratio, { describe: run, score: run });
+        return piecesOf(straighten(a.film, b.film, exact), a.film.starts, b.film.starts);
+    };
+
     // Plan par plan : les dessins n'ont pas toujours tous les plans, ni le même rythme.
     const pauseFrom = (start: number) => async (done: number) => {
         advance(LOADING + READING + COMPARING + (start + done / 2) * ALIGNING);
@@ -466,10 +475,8 @@ async function findPieces(run: Pool['run'], a: Samples, b: Samples, signal: Abor
             return count > 0 && sum / count > MIN_ALIKE;
         };
         const exact = snap ? passages : exactEdges(passages, framesOf(allFrames(a)), framesOf(allFrames(b)), alike);
-        if (a.film && b.film) {
-            const pieces = await exactPoses(exact, a.film, b.film, framings, ratio, { describe: run, score: run });
-            if (pieces.length) return pieces;
-        }
+        const pieces = await exactPieces(exact);
+        if (pieces.length) return pieces;
         return joinPieces(exact.map(({ first, last, shift, strayStart, strayEnd }) => {
             const piece: Piece = { from: first * FRAME, to: (last + 1) * FRAME, offset: shift * FRAME };
             if (strayStart) piece.earliest = (first + shift + 1.5) * FRAME;
@@ -479,16 +486,12 @@ async function findPieces(run: Pool['run'], a: Samples, b: Samples, signal: Abor
     }
     if (!single) {
         // Rien de sûr sur la durée : on cherche encore plan par plan.
-        const pieces = a.film && b.film ? await exactPoses([], a.film, b.film, framings, ratio, { describe: run, score: run }) : [];
+        const pieces = await exactPieces([]);
         return pieces.length ? pieces : null;
     }
     const offset = await refine(featuresA, b, single, framings[single.zoom]!, ratio, signal);
-    if (a.film && b.film) {
-        const whole: Passage = { first: single.first * 2, last: single.last * 2 + 1, shift: Math.round(offset / FRAME), zoom: single.zoom };
-        const pieces = await exactPoses([whole], a.film, b.film, framings, ratio, { describe: run, score: run });
-        if (pieces.length) return pieces;
-    }
-    return [{ from: 0, to: Infinity, offset }];
+    const pieces = await exactPieces([{ first: single.first * 2, last: single.last * 2 + 1, shift: Math.round(offset / FRAME), zoom: single.zoom }]);
+    return pieces.length ? pieces : [{ from: 0, to: Infinity, offset }];
 }
 
 /** Toutes les images dans l'ordre. */
