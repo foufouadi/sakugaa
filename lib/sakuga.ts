@@ -7,7 +7,7 @@ import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { cache } from 'react';
 import hiddenAnime from '@/data/hidden-anime.json';
 import { readCredits, unknownNames, type Credit, type Nicknames } from '@/lib/credits';
-import { cachedFetch, fetchWithRetry, remembered } from '@/lib/edge-cache';
+import { cachedFetch, fetchWithRetry, PAUSED, remembered } from '@/lib/edge-cache';
 import { keepIncomplete } from '@/lib/incomplete';
 import { prettyTag } from '@/lib/pretty-tag';
 import { frameUrl, imageUrl, smallUrl, videoUrl } from '@/lib/proxy';
@@ -56,7 +56,7 @@ async function api<T>(path: string, params: Record<string, string | number>, rev
     const res = await (revalidate ? cachedFetch(url, revalidate, { headers: SOURCE_HEADERS }) : fetchWithRetry(url, { headers: SOURCE_HEADERS })).catch((error: unknown) => { markIncomplete(); throw error; });
     if (!res.ok) {
         markIncomplete();
-        throw new Error(`Sakugabooru ${path}: HTTP ${res.status}`);
+        throw new Error(`Sakugabooru ${path}: HTTP ${res.status}${res.statusText === PAUSED ? ` (${PAUSED})` : ''}`);
     }
     return res.json() as Promise<T>;
 }

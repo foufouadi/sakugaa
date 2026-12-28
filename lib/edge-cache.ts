@@ -21,6 +21,15 @@ const PAUSE_MS = 2_500;
 const MAX_PAUSE_MS = 60_000;
 /** Une pause plus courte que ça est attendue ; une plus longue, et on renonce tout de suite. */
 const PATIENCE_MS = 3_000;
+/** Adresses différentes en panne, sans une seule réussite entre elles, avant de faire une pause : une erreur isolée ne bloque personne. */
+const FAILURES = 3;
+/** Cette pause-là double tant que Sakugabooru ne va pas mieux, jusqu'à : */
+const MAX_FAILURE_PAUSE_MS = 30_000;
+/** Pause finie, un seul essai part. Les autres attendent sa réponse, au plus ce temps-là, en regardant de temps en temps. */
+const TRIAL_MS = 2_500;
+const CHECK_MS = 250;
+/** Attente totale d'une demande pendant une panne, pause et essai compris. */
+const MAX_WAIT_MS = 5_500;
 /** Un rafraîchissement qui n'a rien donné après ce temps ne bloque plus les suivants. */
 const REFRESH_MS = 30_000;
 
@@ -50,14 +59,37 @@ export async function fetchWithTimeout(url: string, init: RequestInit = {}, time
 
 /** Fin de la pause demandée par Sakugabooru, commune à toutes les demandes : insister prolongerait le blocage. */
 let pausedUntil = 0;
-const pauseLeft = () => Math.max(0, pausedUntil - Date.now());
+
+/** Sakugabooru débordé ou en panne (502, 503, 504) : les adresses qui ont échoué de suite, et la pause qui en découle. */
+const outage = { failing: new Set<string>(), until: 0, pause: 0 };
+/** Ses images et ses vidéos sont servies à part : elles marchent souvent quand la recherche est en panne, et ne disent rien d'elle. */
+const isSearch = (url: string) => !url.includes('/data/');
+const isDown = () => outage.failing.size >= FAILURES;
+
+function noteOutage(url: string, trial: boolean) {
+    outage.failing.add(url);
+    // Parties avant la pause, les autres réponses en erreur ne l'allongent pas.
+    if (!isDown() || (!trial && Date.now() < outage.until)) return;
+    outage.pause = Math.min(MAX_FAILURE_PAUSE_MS, outage.pause * 2 || PAUSE_MS);
+    outage.until = Date.now() + outage.pause;
+}
+function endOutage() {
+    outage.failing.clear();
+    outage.until = outage.pause = 0;
+}
+
+const pauseLeft = (url: string) => Math.max(0, Math.max(pausedUntil, isSearch(url) ? outage.until : 0) - Date.now());
+/** Marque une réponse rendue sans avoir rien demandé à Sakugabooru, à part des siennes dans les statistiques. */
+export const PAUSED = 'paused';
+const pausedResponse = () => new Response(null, { status: Date.now() < pausedUntil ? 429 : 503, statusText: PAUSED });
 
 /**
  * Jusqu'à trois essais, le premier qui réussit gagne. Une connexion restée bloquée ne répondra
  * jamais : on n'attend pas sa fin pour réessayer, mais on la garde au cas où elle serait juste lente.
  */
 export function fetchWithRetry(url: string, init?: RequestInit): Promise<Response> {
-    if (pauseLeft() > PATIENCE_MS) return Promise.resolve(new Response(null, { status: 429 }));
+    if (pauseLeft(url) > PATIENCE_MS) return Promise.resolve(pausedResponse());
+    const giveUpWaiting = Date.now() + MAX_WAIT_MS;
     return new Promise((resolve, reject) => {
         const running = new Set<AbortController>();
         let tries = 0;
@@ -91,6 +123,13 @@ export function fetchWithRetry(url: string, init?: RequestInit): Promise<Respons
             else if (!running.size) finish(refused, error);
         };
         const attempt = () => {
+            const left = pauseLeft(url);
+            if (left) {
+                if (running.size || (left <= PATIENCE_MS && Date.now() < giveUpWaiting)) return plan(Math.min(left, CHECK_MS));
+                return finish(refused ?? pausedResponse());
+            }
+            const trial = isSearch(url) && isDown();
+            if (trial) outage.until = Date.now() + TRIAL_MS;
             tries++;
             const controller = new AbortController();
             running.add(controller);
@@ -101,11 +140,13 @@ export function fetchWithRetry(url: string, init?: RequestInit): Promise<Respons
                 if (response.status === 429) {
                     const asked = Number(response.headers.get('retry-after')) * 1000;
                     pausedUntil = Date.now() + Math.min(MAX_PAUSE_MS, asked > 0 ? asked : PAUSE_MS);
-                    if (waited || tries > RETRY_DELAYS_MS.length || pauseLeft() > PATIENCE_MS) return finish(response);
+                    if (waited || tries > RETRY_DELAYS_MS.length || pauseLeft(url) > PATIENCE_MS) return finish(response);
                     waited = true;
                     refuse(response);
-                    return plan(pauseLeft());
+                    return plan(pauseLeft(url));
                 }
+                if (isSearch(url) && response.status < 500) endOutage();
+                if (isSearch(url) && response.status > 501 && response.status < 505) noteOutage(url, trial);
                 if (response.status < 500) return finish(response);
                 refuse(response);
                 failed();
@@ -115,8 +156,7 @@ export function fetchWithRetry(url: string, init?: RequestInit): Promise<Respons
             });
         };
         const end = setTimeout(() => finish(refused, new Error('The operation was aborted: no answer in time')), GIVE_UP_MS);
-        if (pauseLeft()) plan(pauseLeft());
-        else attempt();
+        attempt();
     });
 }
 
