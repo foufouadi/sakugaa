@@ -57,6 +57,27 @@ const PAUSE = 3;
 /** Un passage s'arrête souvent à quelques images du changement de plan : ses dessins vont jusque-là. */
 const EXTEND = 16;
 
+/**
+ * Un plan des dessins souvent plus court que celui de l'animation : tant que celle-ci n'a pas changé de plan, et que la recherche non
+ * plus, le chemin droit reste sur le dernier dessin du plan.
+ */
+function stayInShot({ drawings: before, noteOf, cuts }: Exact, now: number[]): Set<number> {
+    const held = new Set<number>();
+    const ends = [...cuts.a, before.length];
+    for (const [at, start] of cuts.a.entries()) {
+        const over = cuts.b.find(cut => cut > now[start]!);
+        if (now[start]! < 0 || over === undefined) continue;
+        const images = Array.from({ length: ends[at + 1]! - start }, (_, index) => start + index).filter(image => now[image]! >= over);
+        const known = images.filter(image => before[image]! >= 0);
+        const gain = known.reduce((sum, image) => sum + (noteOf(image, over - 1) ?? 0) - (noteOf(image, now[image]!) ?? 0), 0);
+        if (known.length > CAREFUL && known.every(image => before[image]! < over) && gain > 0) for (const image of images) {
+            now[image] = over - 1;
+            held.add(image);
+        }
+    }
+    return held;
+}
+
 /** Rend à la recherche, plan par plan, les images où elle avait raison contre le chemin droit. */
 function keepRight(a: Film, b: Film, { drawings: before, noteOf, cuts }: Exact, now: number[]) {
     const straight = [...now];
@@ -110,12 +131,17 @@ function keepRight(a: Film, b: Film, { drawings: before, noteOf, cuts }: Exact, 
 export function straighten(a: Film, b: Film, { drawings: before, noteOf, cuts }: Exact): number[] {
     const scene = { a, b, cuts: cuts.a };
     const now = [...before];
+    let held = new Set<number>();
     const ends = [...cuts.a, a.images.length];
     const shotOf = (drawing: number) => cuts.b.findLastIndex(cut => cut <= drawing);
     const extend = (image: number, toward: 1 | -1, offset: number) => {
         const edge = toward > 0 ? ends.find(cut => cut > image)! - 1 : ends.findLast(cut => cut <= image)!;
         if (Math.abs(edge - image) > EXTEND) return;
         for (let next = image + toward; (edge - next) * toward >= 0 && now[next]! < 0; next += toward) {
+            if (held.has(image)) {
+                now[next] = now[image]!;
+                continue;
+            }
             const time = middleOf(a, next) + offset;
             if (time < 0 || time >= b.starts.at(-1)!) return;
             const [from, to] = [now[next - toward]!, imageAt(b, time)];
@@ -151,6 +177,7 @@ export function straighten(a: Film, b: Film, { drawings: before, noteOf, cuts }:
         const between = (image: number) => spans.some((span, at) => image > span.last && image < (spans[at + 1]?.first ?? 0));
         for (const [image, drawing] of straight) if (before[image]! >= 0 || between(image)) now[image] = drawing;
     }
+    held = stayInShot({ drawings: before, noteOf, cuts }, now);
     keepRight(a, b, { drawings: before, noteOf, cuts }, now);
     for (const { first, last, early, late } of redone) {
         extend(first, -1, now[first] === before[first] ? offsetOf(first) : early);

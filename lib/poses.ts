@@ -163,6 +163,12 @@ export function cutsIn(same: number[], shy = false): number[] {
     const alone = (value: number, index: number) => shy && value < SHY_CUT && value < Math.min(...same.slice(Math.max(0, index - 12), index), ...same.slice(index + 1, index + 13)) - APART;
     return same.flatMap((value, index) => ((value < CUT && value === Math.min(...same.slice(Math.max(0, index - 3), index + 4))) || alone(value, index) ? [index] : []));
 }
+
+const FLASH = 3;
+const SAME_SHOT = 0.7;
+/** Vrai si le plan reprend juste après : une à trois images de flash ne sont pas un changement de plan. */
+export const isFlash = (features: Float32Array[], cut: number): boolean => cut > 0
+    && features.slice(cut + 1, cut + 1 + FLASH).some(feature => resemblance(features[cut - 1]!, feature) >= SAME_SHOT);
 const SHY_CUT = 0.7;
 const APART = 0.1;
 

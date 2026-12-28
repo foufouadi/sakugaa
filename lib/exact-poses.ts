@@ -2,7 +2,7 @@
 import type { Passage } from '@/lib/exact-edges';
 import { FRAME } from '@/lib/frame-rate';
 import type { Framing, Gray } from '@/lib/framing';
-import { bestOf, cutsOf, followPoses, LOOSE, motionOf, noteIn, paceOf, REACH, resemblance, slidesOf, STEADY, TOGETHER, wholeFraming, type DescribeJob, type Fixed, type Pose, type ScoreJob } from '@/lib/poses';
+import { bestOf, cutsOf, isFlash, followPoses, LOOSE, motionOf, noteIn, paceOf, REACH, resemblance, slidesOf, STEADY, TOGETHER, wholeFraming, type DescribeJob, type Fixed, type Pose, type ScoreJob } from '@/lib/poses';
 
 /** Toutes les images d'une vidéo, à sa vraie cadence. */
 export interface Film {
@@ -510,5 +510,5 @@ export async function exactPoses(passages: Passage[], a: Film, b: Film, framings
         add(part);
     }
     fillShortGaps(result, a, b);
-    return { drawings: result, noteOf: (image, drawing) => notes[image]?.(drawing) ?? null, cuts: { a: [0, ...cutsOf(wholes[0], true)], b: [0, ...cutsB] } };
+    return { drawings: result, noteOf: (image, drawing) => notes[image]?.(drawing) ?? null, cuts: { a: [0, ...cutsOf(wholes[0], true).filter(cut => !isFlash(wholes[0], cut))], b: [0, ...cutsB] } };
 }
