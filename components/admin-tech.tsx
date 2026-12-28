@@ -31,6 +31,7 @@ const REASONS: [RegExp, string][] = [
     [/extraction refused/i, 'Cloudflare n\'a pas réussi à lire cette vidéo.'],
     [/moment not found/i, 'Instant demandé introuvable dans la vidéo.'],
     [/aborted|timed? ?out/i, 'Sakugabooru a mis trop de temps à répondre (plus de 8 secondes).'],
+    [/Sakugabooru .*\(paused\)/i, 'Pause : Sakugabooru venait de répondre par plusieurs erreurs de suite, le site ne lui a rien demandé.'],
     [/Sakugabooru .*HTTP 429/i, 'Sakugabooru nous limite : trop de demandes.'],
     [/Sakugabooru .*HTTP/i, 'Sakugabooru a répondu par une erreur, même après plusieurs essais.'],
     [/JSON/i, 'Réponse de Sakugabooru illisible ou coupée.'],
