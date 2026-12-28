@@ -48,7 +48,8 @@ async function findTags(title: string, animators: string): Promise<ClipDetail['t
     ]);
     // Deux façons d'écrire un nom peuvent mener à la même page.
     const people = new Set(artists.flatMap(artist => artist?.tag ?? []));
-    return [...(anime ? [{ name: anime.tag, type: 'copyright' }] : []), ...[...people].map(name => ({ name, type: 'artist' }))];
+    const tags: ClipDetail['tags'] = [...people].map(name => ({ name, type: 'artist' }));
+    return anime ? [{ name: anime.tag, type: 'copyright' }, ...tags] : tags;
 }
 
 const getPost = cache(async (id: number): Promise<ClipDetail | null> => {

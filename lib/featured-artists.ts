@@ -1,4 +1,3 @@
-import { prettyTag } from '@/lib/pretty-tag';
 
 export interface FeaturedArtist {
     slug: string;
@@ -27,9 +26,4 @@ export function artistHref(tag: string): string {
 /** black_clover → /anime/black-clover */
 export function animeHref(tag: string): string {
     return `/anime/${tagSlug(tag)}`;
-}
-
-/** black_clover → Black Clover. « _series » (toute la franchise) reste affiché : la série seule a souvent sa propre étiquette. */
-export function animeName(tag: string): string {
-    return prettyTag(tag);
 }

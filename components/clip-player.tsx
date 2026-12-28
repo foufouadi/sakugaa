@@ -53,7 +53,7 @@ export interface Together {
 }
 
 /** Passage d'un clip et ses animateurs, à nommer pendant qu'il est à l'écran. */
-export interface PlayerCredit {
+interface PlayerCredit {
     from: number;
     to: number;
     people: { name: string; href: string }[];

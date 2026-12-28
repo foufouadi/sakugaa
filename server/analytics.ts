@@ -174,7 +174,7 @@ async function visitor(env: AnalyticsEnv, request: Request): Promise<string> {
     return [...new Uint8Array(mac, 0, 8)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-const EVENTS = new Set(['compare', 'empty', 'favorite', 'share', 'download', 'error', 'search', 'comparable', 'slider']);
+const EVENTS = new Set(['compare', 'empty', 'favorite', 'share', 'download', 'error', 'search', 'comparable']);
 /** Comptés, mais pas montrés dans le déroulé des visites. */
 const QUIET = new Set(['comparable']);
 /** Au-delà, la page est sans doute restée ouverte sans personne devant. */
@@ -312,7 +312,7 @@ const later = (a: string, b: string) => a > b ? a : b;
 
 /** Un problème est « en cours » s'il est revenu depuis la dernière mise en ligne, et il y a moins de 6 heures. */
 const CURRENT_HOURS = 6;
-export function currentSince(env: AnalyticsEnv): string {
+function currentSince(env: AnalyticsEnv): string {
     const recent = new Date(Date.now() - CURRENT_HOURS * HOUR * 1000).toISOString();
     const deployed = env.VERSION?.timestamp ? new Date(env.VERSION.timestamp) : null;
     return deployed && !Number.isNaN(deployed.getTime()) ? later(recent, deployed.toISOString()) : recent;
@@ -329,7 +329,7 @@ async function settle<T>(task: Promise<T>, fallback: T, problems: string[], labe
 
 export interface Share { name: string; count: number }
 /** La période d'avant, de même durée ; null tant qu'elle n'a pas été comptée en entier. « slots » : visiteurs par tranche, dans l'ordre de « daily ». */
-export interface Before extends Range { visitors: number; views: number; searches: number; visits: VisitStats | null; slots: number[] }
+interface Before extends Range { visitors: number; views: number; searches: number; visits: VisitStats | null; slots: number[] }
 /** Les champs en plus sont absents des anciens résumés. « small » : miniatures remplacées par celle de Sakugabooru. « first » et « last » : tranches, « active » : nombre de tranches où il est venu. */
 export interface Robot extends Share { pages?: number; distinct?: number; images?: number; small?: number; refused?: number; first?: string; last?: string; active?: number }
 
@@ -352,8 +352,8 @@ export interface Stats {
     /** Scènes les plus vues, recherches et ce qui monte ; absents des anciens résumés. */
     clips?: Watched[];
     rising?: Rising[] | null;
-    /** Comparateur : ouvert par un lien (accueil, Updates) ou depuis un clip, pages où il est proposé, image de l'accueil glissée. */
-    comparisons?: { link: number; clip: number; offered: number; slider: number };
+    /** Comparateur : ouvert par un lien (accueil, Updates) ou depuis un clip, et pages où il est proposé. */
+    comparisons?: { link: number; clip: number; offered: number };
     searches: (Omit<Searched, 'people'> & { people?: number })[];
     /** « last » : dernière fois, en secondes ; absent des anciens résumés. */
     empty: { query: string; count: number; last?: number }[];
@@ -583,7 +583,7 @@ export async function collectStats(env: AnalyticsEnv, id: PeriodId): Promise<Sta
         rising: rising(viewed, seen(earlier), 15),
         comparisons: {
             link: n(origins.find(row => row.origin === 'link')?.n), clip: origins.reduce((total, row) => total + (row.origin === 'link' ? 0 : n(row.n)), 0),
-            offered: event('comparable'), slider: event('slider'),
+            offered: event('comparable'),
         },
         searches: searched(viewed, MAX_LIST),
         empty: emptyList(empty, tidiedAt),

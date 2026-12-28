@@ -368,7 +368,6 @@ function Comparator({ stats: { comparisons: c } }: { stats: Stats }) {
                 ['Depuis l\'accueil ou Updates', fmt(c.link)],
                 ['Depuis la page d\'un clip', fmt(c.clip)],
                 ['Pages de clip vues où il était proposé', fmt(c.offered)],
-                ['Image de l\'accueil glissée', fmt(c.slider)],
             ]} />
         </Card>
     );

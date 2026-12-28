@@ -7,7 +7,7 @@ import { PendingLabel } from '@/components/link-pending';
 import { MediaCard } from '@/components/media-card';
 import { Pagination } from '@/components/pagination';
 import { ReadyFrames } from '@/components/ready-frames';
-import { animeHref, animeName, artistHref } from '@/lib/featured-artists';
+import { animeHref, artistHref } from '@/lib/featured-artists';
 import { getPopular, HIDDEN_SERIES, PERIODS, type Period } from '@/lib/sakuga';
 import { prettyTag } from '@/lib/pretty-tag';
 
@@ -17,7 +17,7 @@ const MAX_PAGE = 50;
 type Kind = 'anime' | 'artist';
 
 const KINDS = {
-    anime: { path: '/anime', title: 'Anime', what: 'anime', href: animeHref, name: animeName },
+    anime: { path: '/anime', title: 'Anime', what: 'anime', href: animeHref, name: prettyTag },
     artist: { path: '/artists', title: 'Animators', what: 'animators', href: artistHref, name: prettyTag },
 };
 

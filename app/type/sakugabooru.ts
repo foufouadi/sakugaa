@@ -11,7 +11,6 @@ export interface SakugabooruPost {
     file_url?: string;
     preview_url?: string;
     sample_url?: string;
-    jpeg_url?: string;
     rating: 's' | 'q' | 'e';
     width: number;
     height: number;
@@ -19,7 +18,7 @@ export interface SakugabooruPost {
     has_children?: boolean;
 }
 
-export type TagType = 'general' | 'artist' | 'copyright' | 'terminology' | 'meta' | string;
+export type TagType = 'general' | 'artist' | 'copyright' | 'terminology' | 'meta';
 
 /** Version allégée envoyée au navigateur pour les cartes. */
 export interface ClipCardData {

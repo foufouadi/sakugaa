@@ -28,7 +28,7 @@ export function edgeCache(): Cache | null {
     return (globalThis as { caches?: CacheStorage & { default?: Cache } }).caches?.default ?? null;
 }
 
-export function runInBackground(task: Promise<unknown>) {
+function runInBackground(task: Promise<unknown>) {
     const safe = task.catch(() => {});
     try {
         getCloudflareContext().ctx.waitUntil(safe);
