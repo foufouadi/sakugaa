@@ -53,8 +53,12 @@ const tooFastPage = () => smallPage('Slow down a little', 'You opened a lot of p
 /**
  * Pages pas encore prêtes que tout le site peut fabriquer par minute, tous visiteurs confondus : chacune fait jusqu'à
  * huit demandes à Sakugabooru. Comptées dans la base, donc ensemble pour toutes les villes.
+ * Du 18 au 28 décembre 2026, les visiteurs ont ouvert 3 pages différentes par minute en général, 29 au plus. Le robot
+ * du 28 décembre en demandait environ 75.
  */
-const NEW_PAGES = { visitors: { id: 1, limit: 30 }, robots: { id: 2, limit: 20 } } as const;
+const NEW_PAGES = { visitors: { id: 1, limit: 40 }, robots: { id: 2, limit: 20 } } as const;
+/** Pages qui ne demandent rien à Sakugabooru : elles s'ouvrent toujours, et ne sont pas comptées. */
+const OWN_PAGES = /^\/(?:about|updates|contact|privacy|legal|account|favorites|admin)\/?$/;
 /** Base lente ou en panne : la page n'attend pas plus longtemps, et passe. */
 const PATIENCE_MS = 1_000;
 const WAIT_SECONDS = 5;
@@ -84,7 +88,7 @@ async function isRush(db: Database, { id, limit }: typeof NEW_PAGES[keyof typeof
  */
 export async function mustWait(request: Request, db: Database | undefined, ctx: { waitUntil(task: Promise<unknown>): void }): Promise<Response | null> {
     // Une page préparée d'avance par le navigateur ne demande rien à Sakugabooru.
-    if (!db || isInternal(request) || isSearchEngine(request) || isPrefetch(request)) return null;
+    if (!db || isInternal(request) || isSearchEngine(request) || isPrefetch(request) || OWN_PAGES.test(new URL(request.url).pathname)) return null;
     const robot = isKnownRobot(request);
     const counting = isRush(db, robot ? NEW_PAGES.robots : NEW_PAGES.visitors).catch(() => false);
     if (!robot && (isRealBrowser(request.headers.get('cookie')) || isVerifiedPreview(request))) {
