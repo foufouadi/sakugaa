@@ -1,6 +1,6 @@
 # Calages vérifiés à l’œil
 
-Bons dessins à des moments où la comparaison s’est déjà trompée. À relire après chaque changement de `lib/exact-poses.ts` ou `lib/straighten.ts`.
+Bons dessins à des moments où la comparaison s’est déjà trompée. À relire après chaque changement de `lib/exact-poses.ts` ou `lib/straighten.ts`, dans Chrome et dans Firefox : ils ne réduisent pas les images de la même façon (`lib/shrink.ts`).
 
 Numéros comme sur la page (« Frame ») : image de l’animation → dessin. Temps de l’animation. Un dessin tenu plusieurs images a plusieurs numéros qui se valent.
 
@@ -14,7 +14,7 @@ Numéros comme sur la page (« Frame ») : image de l’animation → dessin. Te
 | 259237 / 259595 | 18,02 à 19,6 s | 434–471 → 444–481 | la recherche seule se perd dans le plan d’avant |
 | 259237 / 259595 | 41,6 à 42,4 s | 999–1016 → 1018–1035 ; 1017 → 1035 | |
 | 259237 / 259595 | 52,9 à 54,0 s | 1270 → 1297 ; 1271 → 1300 ; 1272–1284 → 1303–1315 ; 1285–1286 → 1315–1316 ; 1287–1289 → 1316 ; 1290–1295 → 1317–1322 | |
-| 281209 / 40688 | 24,75 à 25,05 s | 595–596 → 81–84 ; 597–600 → 85–87 ; 601 → 88 | la main ouverte va de l’image 597 à 600 ; la comparaison la quitte encore dès 599 |
+| 281209 / 40688 | 24,75 à 25,05 s | 595–596 → 81–84 ; 597–600 → 85–87 ; 601 → 88 | la main ouverte va de l’image 597 à 600 ; dans Chrome, la comparaison la quitte encore dès 599 |
 | 302395 / 303037 | 9,4 à 9,9 s | 227–228 → 593–594 ; 229 → 596 ; 230–236 → 598–604 ; 237–238 → 604 | |
 | 324545 / 324643 | 5,1 à 5,45 s | 124–131 → 124–131 | même numéro des deux côtés |
 | 308743 / 313812 | 4,88 s | 118 → 52 | |
