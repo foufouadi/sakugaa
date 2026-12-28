@@ -762,8 +762,10 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         const timer = setInterval(() => {
             const [a, part] = [leftRef.current, replay.current];
             if (!a || !loopRequest.current || !part) return;
-            began ||= a.time() < part.to - FRAME;
-            if (!began || a.time() < part.to - FRAME) return;
+            // Un peu avant la fin : au bout de la vidéo, la lecture s'arrêterait d'elle-même, ou repartirait du début.
+            const isOver = a.time() >= part.to - 2 * FRAME;
+            began ||= !isOver;
+            if (!began || !isOver) return;
             toolRef.current?.watched();
             moveBoth(part.back);
         }, 30);
