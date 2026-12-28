@@ -19,7 +19,7 @@ import { cleanBudgets } from './server/day-budget';
 import { isReady } from './server/env';
 import { cleanMatches, matchResponse } from './server/matches';
 import { isPage, readRequest, withoutTracking } from './server/page-address';
-import { tooFast, type PageLimits } from './server/page-limit';
+import { mustWait, tooFast, type PageLimits } from './server/page-limit';
 import { cleanPosts, currentPosting } from './server/posts';
 import { prepareResponse } from './server/prepare';
 import { removedClips } from './server/removed';
@@ -136,6 +136,11 @@ async function servePage(request: Request, url: URL, version: string, env: Env, 
         headers.set('Cache-Control', PAGE_CACHE_CONTROL);
         headers.set('Vary', VARY.join(', '));
         return new Response(hit.body, { headers });
+    }
+    const wait = refreshing ? null : await mustWait(request, env.DB, ctx);
+    if (wait) {
+        wait.headers.set(NOTE, 'waiting page: too many new pages');
+        return wait;
     }
     const response: Response = await next.fetch(request, env, ctx);
     if (response.status === 200 && !response.headers.has('set-cookie')) {

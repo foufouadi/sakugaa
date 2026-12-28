@@ -3,14 +3,12 @@
 import { useEffect } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { forgetGoogleAnalytics } from "@/lib/counting";
+import { realBrowserCookie } from "@/lib/real-browser";
 import { track, trackTime } from "@/lib/track";
 
-/**
- * Montre à la règle Cloudflare « copieur » que la page a tourné dans un vrai navigateur : sans lui, ouvrir un clip
- * dans un nouvel onglet demande de prouver qu'on est humain. La même valeur pour tout le monde, donc il n'identifie personne.
- */
+/** Sans ce cookie, la règle Cloudflare « copieur » demande de prouver qu'on est humain en ouvrant un clip dans un nouvel onglet. */
 function markRealBrowser() {
-    document.cookie = `real_browser=1; Max-Age=${30 * 86_400}; path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+    document.cookie = realBrowserCookie(location.protocol === 'https:');
 }
 
 /** Compte une page vue à chaque changement d'adresse. */
