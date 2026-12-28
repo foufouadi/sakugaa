@@ -40,7 +40,7 @@ export function useMatchFix({ pair, clips, found, fps, read }: MatchFixOptions) 
     const stored = useMemo(() => (pair && !reviewing ? readFix(pair) : null), [pair, reviewing]);
     const [changed, setChanged] = useState<{ pair: string; correction: Correction | null } | null>(null);
     const correction = changed?.pair === pair ? changed.correction : stored;
-    // Confirmée depuis par quelqu'un d'autre : elle est devenue le calage de tout le monde.
+    // Confirmée depuis par d'autres : elle est devenue le calage de tout le monde.
     const adopted = Boolean(correction && found?.checked && isSame(correction.result, found.result));
     const mine = adopted ? null : correction;
     useEffect(() => { if (adopted) saveFix(pair, null); }, [adopted, pair]);

@@ -18,7 +18,7 @@ function Images({ pair }: { pair: string }) {
 
 const GROUPS: Record<MatchState, { label: string; hint: string; none: string }> = {
     flagged: { label: 'Signalés', hint: 'Quelqu\'un a répondu « No », et aucune correction n\'attend un deuxième avis. À toi de décider.', none: 'Aucun clip signalé.' },
-    trial: { label: 'Corrigés', hint: 'Un visiteur a refait le calage. Il est montré aux suivants : le premier « Yes » le garde pour tout le monde, le premier « No » le retire. Rien à faire de ton côté.', none: 'Aucune correction en attente.' },
+    trial: { label: 'Corrigés', hint: 'Un visiteur a refait le calage. Il est montré aux suivants : deux « Yes » de connexions différentes le gardent pour tout le monde, un seul « No » le retire. Rien à faire de ton côté.', none: 'Aucune correction en attente.' },
     pending: { label: 'Pas encore vérifiés', hint: 'L\'analyse a été faite une fois et sert à tout le monde, mais moins de deux personnes ont répondu « Yes ».', none: 'Tout est vérifié.' },
     checked: { label: 'Vérifiés', hint: 'Deux personnes sont d\'accord, ou tu as décidé. Ces calages restent, même quand la recherche change.', none: 'Aucun clip vérifié pour l\'instant.' },
 };

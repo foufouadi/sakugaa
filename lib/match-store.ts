@@ -9,7 +9,7 @@ export interface StoredMatch {
     result: MatchRecord;
     /** Confirmé par d'autres visiteurs, ou dans /admin : on ne demande plus s'il est bon. */
     checked: boolean;
-    /** Correction d'un autre visiteur, qui attend un deuxième avis ; « before » : le calage sans elle. */
+    /** Correction d'un autre visiteur, qui attend l'avis des suivants ; « before » : le calage sans elle. */
     trial: { id: string; before: MatchRecord | null } | null;
 }
 

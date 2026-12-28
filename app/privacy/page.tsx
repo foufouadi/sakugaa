@@ -47,8 +47,8 @@ export default function PrivacyPage() {
                 </p>
                 <p>
                     If you fix it yourself, nothing is sent until you press the button. Your version is then shown to the next
-                    people who open that comparison, without your name, and it stays for everyone once one of them says it is
-                    right.
+                    people who open that comparison, without your name, and it stays for everyone once two of them say it
+                    is right.
                 </p>
             </LegalSection>
 

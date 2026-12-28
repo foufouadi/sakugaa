@@ -2,7 +2,7 @@
  * Calages de la comparaison, calculés dans le navigateur des visiteurs. L'algorithme donne toujours la
  * même réponse : la première analyse est gardée et sert à tout le monde. Ce sont les visiteurs, en
  * répondant « Yes » ou « No », puis /admin, qui disent si elle est juste. Un visiteur peut aussi la corriger :
- * sa correction est montrée aux suivants, et gardée pour de bon dès qu'une autre personne répond « Yes ».
+ * sa correction est montrée aux suivants, et gardée pour de bon quand deux autres personnes, de connexions différentes, répondent « Yes ».
  */
 import { MATCH_VERSION, PAIR, parseFixes, parseRecord, parseWrongFrame, sameRecord, type MatchRecord, type SentFix, type WrongFrame } from '../lib/match-record';
 import { rateLimitKey } from '../lib/rate-limit';
@@ -14,7 +14,7 @@ import { currentUser } from './session';
 
 const ROUTE = /^\/api\/match(\/feedback)?$/;
 const MAX_BODY = 400_000;
-/** Réponses « Yes », sans aucun « No », pour qu'un calage soit vérifié. */
+/** Réponses « Yes », de connexions différentes et sans aucun « No », pour qu'un calage soit vérifié, ou une correction gardée pour de bon. */
 const ENOUGH_GOOD = 2;
 /** Propositions gardées au plus pour une paire. */
 const MAX_PROPOSALS = 8;
@@ -53,6 +53,9 @@ function prepare(db: Database): Promise<unknown> {
             at INTEGER NOT NULL, PRIMARY KEY (pair, voter)) WITHOUT ROWID`),
         // Correction montrée en ce moment aux visiteurs suivants : une seule par paire, la dernière envoyée.
         db.prepare('CREATE TABLE IF NOT EXISTS match_trials (pair TEXT PRIMARY KEY, id TEXT NOT NULL, voter TEXT NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID'),
+        // Qui trouve bonne la correction montrée ; une réponse à une correction d'avant ne compte plus.
+        db.prepare(`CREATE TABLE IF NOT EXISTS match_agreed (pair TEXT NOT NULL, voter TEXT NOT NULL, trial TEXT NOT NULL, at INTEGER NOT NULL,
+            PRIMARY KEY (pair, voter)) WITHOUT ROWID`),
         // Qui a ouvert quelle comparaison : une ligne par connexion, pour compter des personnes.
         db.prepare(`CREATE TABLE IF NOT EXISTS match_opens (pair TEXT NOT NULL, voter TEXT NOT NULL, left_id INTEGER NOT NULL, right_id INTEGER NOT NULL,
             at INTEGER NOT NULL, PRIMARY KEY (pair, voter)) WITHOUT ROWID`),
@@ -110,7 +113,11 @@ async function read(voter: string, pair: string, clips: Clips | null, db: Databa
     // Analyse d'avant, qui attendait encore une deuxième personne.
     if (!row && result && clips && isServable(result)) await keep(db, pair, clips, result);
     // Son auteur, lui, a gardé sa correction dans son navigateur.
-    if (trial && trial.voter !== voter && row?.verified !== 1) return json({ result: JSON.parse(trial.result), trial: trial.id, before: result });
+    if (trial && trial.voter !== voter && row?.verified !== 1) {
+        // Déjà trouvée bonne par cette connexion : elle la revoit, sans la question.
+        const agreed = await db.prepare('SELECT 1 FROM match_agreed WHERE pair = ? AND voter = ? AND trial = ?').bind(pair, voter, trial.id).first();
+        return json({ result: JSON.parse(trial.result), ...(agreed ? { checked: true } : { trial: trial.id, before: result }) });
+    }
     return json({ result, ...(row?.verified && { checked: true }) });
 }
 
@@ -160,8 +167,13 @@ async function answer(request: Request, body: Record<string, unknown>, pair: str
     if (good && trial) {
         const current = await trialOf(db, pair);
         const record = current?.id === trial && current.voter !== voter && parseRecord(JSON.parse(current.result));
-        // Une autre personne la trouve bonne : elle est gardée pour de bon.
-        if (record) await db.batch([store(db, pair, clips, record, 2), ...forget(db, pair)]);
+        if (!record) return json({ ok: true });
+        if (!await withinBudget(request, env, 'match', ANSWER_BYTES)) return fail(429, 'full');
+        await db.prepare(`INSERT OR REPLACE INTO match_agreed (pair, voter, trial, at) SELECT ?1, ?2, ?3, ?4
+            WHERE EXISTS (SELECT 1 FROM match_trials WHERE pair = ?1 AND id = ?3)`).bind(pair, voter, trial, now()).run();
+        // Une ligne par connexion : la même personne ne compte pas deux fois.
+        const agreed = await db.prepare('SELECT COUNT(*) AS people FROM match_agreed WHERE pair = ? AND trial = ?').bind(pair, trial).first<{ people: number }>();
+        if ((agreed?.people ?? 0) >= ENOUGH_GOOD) await db.batch([store(db, pair, clips, record, 2), ...forget(db, pair)]);
         return json({ ok: true });
     }
     const fixes = good ? null : parseFixes(body.fixes);
@@ -288,7 +300,7 @@ export async function listMatches(db: Database): Promise<{ rows: MatchRow[] }> {
 }
 
 /** Ce qui s'efface avec le temps. Les ouvertures, elles, restent quand un calage est décidé. */
-const TEMPORARY = ['match_proposals', 'match_feedback', 'match_wrong', 'match_fixes', 'match_trials'];
+const TEMPORARY = ['match_proposals', 'match_feedback', 'match_wrong', 'match_fixes', 'match_trials', 'match_agreed'];
 const forget = (db: Database, pair: string) => TEMPORARY.map(table => db.prepare(`DELETE FROM ${table} WHERE pair = ?`).bind(pair));
 
 /** Décision prise à la main : ces deux vidéos ne vont pas ensemble. */
