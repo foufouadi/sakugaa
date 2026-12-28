@@ -42,6 +42,8 @@ function checkLocalLimit(key: string, max: number): boolean {
 }
 
 export async function GET(request: Request) {
+    // Réservé aux pages du site.
+    if (request.headers.get('sec-fetch-site') === 'cross-site') return NextResponse.json({ error: 'Not allowed' }, { status: 403 });
     const { searchParams } = new URL(request.url);
     const match = (searchParams.get('url') || '').match(ALLOWED);
     if (!match || !match[1]) return NextResponse.json({ error: 'Invalid URL' }, { status: 400 });

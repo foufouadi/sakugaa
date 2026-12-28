@@ -23,6 +23,8 @@ const LIMITS = {
     excerpt: { each: 60, all: 400 },
     /** Clips proposés par les visiteurs (voir posts.ts). */
     post: { each: 6, all: 60 },
+    /** Messages de la page de contact : chacun est un e-mail. */
+    contact: { each: 10, all: 100 },
 };
 
 const today = () => new Date().toISOString().slice(0, 10);

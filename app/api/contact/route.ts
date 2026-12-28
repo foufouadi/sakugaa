@@ -1,32 +1,26 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { contactEmail, parseContact } from '@/lib/contact';
 import { rateLimitKey } from '@/lib/rate-limit';
-import { recordServerEvent, type AnalyticsDataset } from '@/server/analytics';
+import { recordServerEvent, type AnalyticsEnv } from '@/server/analytics';
+import { withinBudget } from '@/server/day-budget';
+import type { Limiter } from '@/server/env';
 import { readText } from '@/server/http';
 
 const SENDER = 'contact@sakugaa.com';
 const MAX_BODY = 30_000;
 const ALLOWED_ORIGIN = 'https://sakugaa.com';
 
-type ContactEnv = {
+interface ContactEnv extends AnalyticsEnv {
     EMAIL?: { send(message: { to: string; from: { email: string; name: string }; replyTo: string; subject: string; text: string; html: string }): Promise<unknown> };
-    CONTACT_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
-    /** Adresse qui reçoit les messages : secret Cloudflare, le dépôt étant public. */
-    CONTACT_EMAIL?: string;
-    ANALYTICS?: AnalyticsDataset;
-};
+    CONTACT_LIMIT?: Limiter;
+}
 
 const reply = (status: number) => Response.json({ ok: status === 200 }, { status });
 
 function isAllowedOrigin(request: Request): boolean {
-    if (request.headers.get('sec-fetch-site') === 'cross-site') return false;
-    const origin = request.headers.get('origin');
-    if (!origin) return true;
-    if (origin === ALLOWED_ORIGIN) return true;
-    if (process.env.NODE_ENV !== 'production' && /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin)) {
-        return true;
-    }
-    return false;
+    // Un navigateur la donne toujours avec un envoi.
+    const origin = request.headers.get('origin') ?? '';
+    return origin === ALLOWED_ORIGIN || (process.env.NODE_ENV !== 'production' && /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin));
 }
 
 export async function POST(request: Request) {
@@ -57,6 +51,8 @@ export async function POST(request: Request) {
 
     const key = rateLimitKey(request);
     if (env.CONTACT_LIMIT && !(await env.CONTACT_LIMIT.limit({ key })).success) return reply(429);
+    // Base en panne : le message part quand même.
+    if (!await withinBudget(request, env, 'contact').catch(() => true)) return reply(429);
 
     try {
         await env.EMAIL.send({
