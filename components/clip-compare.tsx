@@ -13,6 +13,7 @@ import { CompareVideo } from "@/components/compare-video";
 import { FilmBar } from "@/components/film-bar";
 import { FixSync } from "@/components/fix-sync";
 import { FrameCount } from "@/components/frame-count";
+import { Guesses } from "@/components/guesses";
 import { FullImage } from "@/components/full-image";
 import { line, MatchQuestion, small } from "@/components/match-question";
 import { MatchPreview, MatchProgressBar, showProgress } from "@/components/match-progress";
@@ -662,12 +663,12 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     };
     /** « Not in the clip », pour des dessins qui ne servaient déjà nulle part. */
     const [unused, setUnused] = useState(false);
-    /** Les deux images affichées vont ensemble ; « none » : le côté qui n'a rien en face. */
-    const choose = (none?: 'animation' | 'drawings') => {
+    /** Les deux images affichées vont ensemble ; « none » : le côté qui n'a rien en face ; « picked » : le dessin touché parmi ceux proposés, à la place de celui affiché. */
+    const choose = (none?: 'animation' | 'drawings', picked?: number) => {
         const [a, b, images, drawings] = [leftRef.current, rightRef.current, framesOf(0), framesOf(1)];
         if (!a || !b || !images || !drawings) return;
         pause();
-        const drawing = drawings.at(b.time());
+        const drawing = picked ?? drawings.at(b.time());
         let image = images.at(a.time());
         setUnused(false);
         if (none === 'drawings') {
@@ -683,6 +684,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         }
         const [time, other] = [images.middle(image), drawings.middle(drawing)];
         if (!none) offset.current = other - time;
+        if (picked !== undefined) b.seek(other);
         setSides(false);
         // Le bouton touché va devenir « Send it » : la barre d'espace doit revoir le résultat, pas l'envoyer.
         areaRef.current?.focus({ preventScroll: true });
@@ -1054,6 +1056,10 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
                         emptied={emptied}
                         drawings={isDrawn}
                         playing={playing}
+                        guesses={filmA && filmB && (
+                            <Guesses player={leftRef} frames={() => framesOf(0)} images={state.images?.[1] ?? null} off={playing || (!free && isPending(state))}
+                                guess={image => toolRef.current?.guess(image) ?? Promise.resolve([])} onPick={drawing => choose(undefined, drawing)} />
+                        )}
                         onPlay={togglePlay}
                         onMatch={() => choose()}
                         onUndo={undo}

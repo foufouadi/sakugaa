@@ -6,6 +6,7 @@ import { iconButton, type ClipPlayerHandle } from "@/components/clip-player";
 import { HoldButton } from "@/components/hold-button";
 import type { Frames } from "@/lib/frame-reader";
 import type { Gray } from "@/lib/framing";
+import { paintGray } from "@/lib/paint-gray";
 
 /** Dessine des images de la vidéo bout à bout, chacune à sa place dans le temps. */
 function drawStrip(canvas: HTMLCanvasElement, images: Gray[]) {
@@ -18,15 +19,7 @@ function drawStrip(canvas: HTMLCanvasElement, images: Gray[]) {
     const small = document.createElement('canvas');
     for (let slot = 0; slot < count; slot++) {
         const image = images[Math.min(images.length - 1, Math.floor((slot + 0.5) / count * images.length))]!;
-        const scale = image.data instanceof Uint8Array ? 1 : 255;
-        const pixels = new ImageData(image.width, image.height);
-        for (let at = 0; at < image.data.length; at++) {
-            pixels.data.fill(image.data[at]! * scale, at * 4, at * 4 + 3);
-            pixels.data[at * 4 + 3] = 255;
-        }
-        small.width = image.width;
-        small.height = image.height;
-        small.getContext('2d')!.putImageData(pixels, 0, 0);
+        paintGray(small, image);
         const [from, to] = [Math.round(slot / count * canvas.width), Math.round((slot + 1) / count * canvas.width)];
         context.drawImage(small, from, 0, to - from, canvas.height);
     }
