@@ -57,7 +57,8 @@ export default function PrivacyPage() {
                     If your visit looks like it comes from a robot, Cloudflare may ask you to pass a quick check first. It then
                     remembers it for a day, so you don&apos;t have to do it again on every page. To ask less often, the site also
                     leaves a small cookie for 30 days that only says the page opened in a real browser. It&apos;s the same for
-                    everyone, so it can&apos;t tell who you are.
+                    everyone, so it can&apos;t tell who you are. It also spares you a short wait when too many pages are being
+                    opened at once.
                 </p>
             </LegalSection>
 
