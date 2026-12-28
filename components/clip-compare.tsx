@@ -663,15 +663,23 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     };
     /** « Not in the clip », pour des dessins qui ne servaient déjà nulle part. */
     const [unused, setUnused] = useState(false);
+    /** Une image vient d'être vidée : le même bouton propose de vider tout son plan. */
+    const [canEmptyShot, setCanEmptyShot] = useState(false);
     /** Les deux images affichées vont ensemble ; « none » : le côté qui n'a rien en face ; « picked » : le dessin touché parmi ceux proposés, à la place de celui affiché. */
-    const choose = (none?: 'animation' | 'drawings', picked?: number) => {
+    const choose = (none?: 'image' | 'shot' | 'drawings', picked?: number) => {
         const [a, b, images, drawings] = [leftRef.current, rightRef.current, framesOf(0), framesOf(1)];
         if (!a || !b || !images || !drawings) return;
         pause();
         const drawing = picked ?? drawings.at(b.time());
         let image = images.at(a.time());
         setUnused(false);
-        if (none === 'drawings') {
+        setCanEmptyShot(none === 'image');
+        const last = toolRef.current?.state.fixed.fixes.at(-1);
+        if (none === 'shot' && last) {
+            // Le plan de l'image déjà vidée, même si la lecture s'est arrêtée plus loin.
+            image = last.frame - 1;
+            a.seek(images.middle(image));
+        } else if (none === 'drawings') {
             // Ces dessins se retirent de l'endroit où ils servent, le plus proche s'il y en a plusieurs.
             const pieces = liveRef.current ?? [];
             const uses = Array.from({ length: pieces.length ? images.count : 0 }, (_, order) => order).filter(order => {
@@ -688,7 +696,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         setSides(false);
         // Le bouton touché va devenir « Send it » : la barre d'espace doit revoir le résultat, pas l'envoyer.
         areaRef.current?.focus({ preventScroll: true });
-        toolRef.current?.choose({ time, other, frame: image + 1, drawing: drawing + 1 }, { from: images.start(image), to: images.start(image + 1) }, none ? (none === 'drawings' ? 'dropped' : 'none') : null);
+        toolRef.current?.choose({ time, other, frame: image + 1, drawing: drawing + 1 }, { from: images.start(image), to: images.start(image + 1) }, none ? (none === 'drawings' ? 'dropped' : none) : null);
     };
     /** Dès qu'on touche aux dessins, chaque côté bouge seul, jusqu'à « These match ». */
     const moveDrawing = (order: number) => {
@@ -708,6 +716,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     const undo = () => {
         const a = leftRef.current;
         setUnused(false);
+        setCanEmptyShot(false);
         if (freeRef.current && liveRef.current && a) {
             // Rien n'a encore été choisi : le dessin revient simplement à sa place.
             setSides(false);
@@ -923,12 +932,14 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     const timeline = <SharedTimeline player={leftRef} range={passage} onMove={moveBoth} />;
     const isDrawn = Boolean(rightClip.stage && !leftClip.stage);
     const noneOf = (label: string, title: string) => (pieces ? { label: isDrawn ? label : 'No match for this', title } : null);
+    const offersShot = canEmptyShot && state?.unsent;
     /** Les commandes de chaque côté pendant une correction. */
     const controls = fixing && linked && state ? [
         <FilmBar key="left" player={leftRef} frames={() => framesOf(0)} images={state.images?.[0]} label={free ? 'animation only' : 'both sides'}
-            onMove={order => { const images = framesOf(0); if (images) moveBoth(images.middle(order)); }} onStep={step}
+            onMove={order => { const images = framesOf(0); setCanEmptyShot(false); if (images) moveBoth(images.middle(order)); }} onStep={(...how) => { setCanEmptyShot(false); step(...how); }}
             count={<FrameCount player={leftRef} film={filmA ?? undefined} fps={fps?.[0]} />}
-            onNone={() => choose('animation')} none={noneOf('No drawing for this', 'This shot has nothing to go with it on the other side')} />,
+            onNone={() => choose(offersShot ? 'shot' : 'image')} none={offersShot ? { label: 'None in this shot', title: 'The whole shot has nothing to go with it on the other side' }
+                : noneOf('No drawing for this', 'This frame has nothing to go with it on the other side')} />,
         <FilmBar key="right" second player={rightRef} frames={() => framesOf(1)} images={state.images?.[1]} label={isDrawn ? 'drawings only' : 'other version only'}
             onMove={moveDrawing} onStep={stepDrawing}
             count={<FrameCount player={rightRef} film={filmB ?? undefined} fps={fps?.[1]} isEmpty={isEmpty} />}

@@ -12,8 +12,8 @@ import { placeFor, replacePart, type Piece } from '@/lib/pieces';
 import { REACH, wholeFraming } from '@/lib/poses';
 import { EXPECTED, JUMP_COST, routeThrough, sampleOf, samplesOf, STEP, type Route } from '@/lib/route';
 
-/** Cette image de l'animation va avec ce dessin ; null : elle n'en a pas. « sure » : il a déjà vu un résultat pour elle, et il y revient. « whole » : sans dessin pour tout le plan, même si l'image est tout près d'un bord. */
-export interface Mark { image: number; drawing: number | null; sure?: boolean; whole?: boolean }
+/** Cette image de l'animation va avec ce dessin ; null : elle n'en a pas. « sure » : il a déjà vu un résultat pour elle, et il y revient. « only » : elle seule n'a pas de dessin, le reste de son plan ne bouge pas. */
+export interface Mark { image: number; drawing: number | null; sure?: boolean; only?: boolean }
 
 /** Plan de l'animation où se trouve cette image. */
 export const shotOf = ({ a, cuts }: Pick<Scene, 'a' | 'cuts'>, image: number): Shot => [cuts.findLast(cut => cut <= image) ?? 0, (cuts.find(cut => cut > image) ?? a.images.length) - 1];
@@ -205,15 +205,9 @@ function disagree(scene: Scene, one: Point, other: Point): boolean {
     return Math.max(x[0], y[0]) - Math.min(x[1], y[1]) > FRAME;
 }
 
-/**
- * « Aucun dessin ici » vaut pour tout le plan : sur de vrais clips, les dessins manquent par plans entiers. Tout près d'un bord, ils
- * commencent seulement un peu après l'animation, ou finissent un peu avant.
- */
-function emptyAround([first, last]: Shot, { image, whole }: Mark, points: Point[]): Shot {
+/** Plan sans dessins, jusqu'aux images où le visiteur en a montré un. */
+function emptyAround([first, last]: Shot, { image }: Mark, points: Point[]): Shot {
     const [before, after] = [points.some(point => within([first, image], point.image)), points.some(point => within([image, last], point.image))];
-    const near = whole ? 0 : Math.min(HOLE, (last - first + 1) / 4);
-    if (image - first < near) return [first, image];
-    if (last - image < near) return [image, last];
     return [before ? image : first, after ? image : last];
 }
 
@@ -241,6 +235,16 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
     // Un calage peut continuer au-delà de la fin : ce bout resterait seul, et fausserait le passage à comparer.
     let pieces = replacePart(base ?? [], { from: a.starts.at(-1)!, to: Infinity }, []);
     const before = drawnBy(scene, pieces);
+    /** Images laissées sans dessin avec celle-ci : les mêmes, tant que l'animation ne bouge pas. */
+    const bareWith = ({ image, only }: Mark): number[] => {
+        const [first, last] = only ? heldAround(a, image, shotOf(scene, image)) : [image, image];
+        return Array.from({ length: last - first + 1 }, (_, at) => first + at);
+    };
+    if (marks.at(-1)!.only) {
+        const held = bareWith(marks.at(-1)!);
+        pieces = replacePart(pieces, { from: a.starts[held[0]!]!, to: a.starts[held.at(-1)! + 1]! }, []);
+        return onStep(1, { pieces, more: false });
+    }
     const points = shownBy(scene, chosen, before, marks.at(-1)!);
     const all = a.images.map((_, image) => image);
     const drawn = all.filter(image => before[image]! >= 0).map(image => ({ image, drawing: before[image]! }));
@@ -265,7 +269,7 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
     // Le passage de l'image montrée. Un plan voisin qui n'avait aucun dessin n'en reçoit pas : la recherche se trompe rarement là-dessus.
     const own = drawing === null ? null : passageAt(lines, shown) ?? { first: shot[0], last: shot[1], sure: shot };
     const had = ([first, last]: Shot) => before.slice(first, last + 1).some(other => other >= 0);
-    const bare = chosen.filter(mark => mark.drawing === null).map(({ image }) => image);
+    const bare = chosen.filter(mark => mark.drawing === null).flatMap(bareWith);
     const parts = own ? partsOf(scene, own, image => !bare.includes(image) && (!had(shot) || had(shotOf(scene, image)))) : [];
 
     // Les autres morceaux : ceux qui avaient la même erreur que l'image montrée, et ceux qui vont nettement mieux ailleurs.

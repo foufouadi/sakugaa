@@ -83,6 +83,8 @@ const SAME_MOMENT = 0.02;
 const READ_STEP = 0.05;
 
 interface Span { from: number; to: number }
+/** Sans dessin : cette image seule, tout son plan, ou tout le plan parce que ses dessins ne vont nulle part. */
+export type Without = 'image' | 'shot' | 'dropped';
 
 export class SyncFix {
     state: FixState;
@@ -96,8 +98,8 @@ export class SyncFix {
     #base: Fixed;
     /** Images dont il a déjà vu le résultat. */
     #tried = new Set<number>();
-    /** Choix qui retirent des dessins : tout le plan part avec eux. */
-    #dropped = new WeakSet<SentFix>();
+    /** Choix qui ne vident que leur image. */
+    #only = new WeakSet<SentFix>();
     /** Remet tout comme avant le dernier choix, s'il est refusé. */
     #refuse = () => {};
     /** undefined tant que les vidéos ne sont pas lues. */
@@ -127,11 +129,11 @@ export class SyncFix {
         });
     }
 
-    /** L'image et son dessin sont justes : le reste du plan est cherché tout de suite ; « none » : l'image n'a pas de dessin. « dropped » : ce sont ses dessins qui ne vont nulle part. « image » : du début à la fin de cette image. */
-    choose(fix: SentFix, image: Span, none: 'none' | 'dropped' | null = null) {
+    /** L'image et son dessin sont justes : le reste du plan est cherché tout de suite ; « without » : il n'y a pas de dessin. « image » : du début à la fin de cette image. */
+    choose(fix: SentFix, image: Span, without: Without | null = null) {
         // Un autre choix pour la même image remplace le premier, et tout ce qu'il avait entraîné ; « Undo » y ramène quand même.
         const before = this.#frame === fix.frame ? this.#base : this.state.fixed;
-        const pieces = replacePart(before.pieces ?? [], image, none ? [] : [{ ...image, offset: fix.other - image.from, rate: 0 }]);
+        const pieces = replacePart(before.pieces ?? [], image, without ? [] : [{ ...image, offset: fix.other - image.from, rate: 0 }]);
         if (!pieces.length) return this.#tell('empty');
         this.#stop();
         const [{ fixed }, count, frame, base] = [this.state, this.#earlier.length, this.#frame, this.#base];
@@ -144,8 +146,8 @@ export class SyncFix {
         this.#earlier.push(fixed);
         this.#frame = fix.frame;
         this.#base = before;
-        const fixes = [...before.fixes.filter(({ frame }) => frame !== fix.frame), none ? { ...fix, none: image } : fix].slice(-MAX_FIXES);
-        if (none === 'dropped') this.#dropped.add(fixes.at(-1)!);
+        const fixes = [...before.fixes.filter(({ frame }) => frame !== fix.frame), without ? { ...fix, none: image } : fix].slice(-MAX_FIXES);
+        if (without === 'image') this.#only.add(fixes.at(-1)!);
         const chosen = { fixes, pieces };
         this.#tell('working', { fixed: chosen });
         void this.#follow(chosen, before);
@@ -235,7 +237,7 @@ export class SyncFix {
         this.#tell('working');
         const pool = createPool(signal);
         try {
-            const marks = fixes.map(fix => ({ image: fix.frame - 1, drawing: fix.none ? null : fix.drawing - 1, sure: this.#tried.has(fix.frame), whole: this.#dropped.has(fix) }));
+            const marks = fixes.map(fix => ({ image: fix.frame - 1, drawing: fix.none ? null : fix.drawing - 1, sure: this.#tried.has(fix.frame), only: this.#only.has(fix) }));
             let [fixed, more] = [chosen, false];
             await realign({ ...scene, run: runWith(pool) }, before.pieces, marks, (share, change) => {
                 if (signal.aborted) return;
@@ -259,8 +261,10 @@ export class SyncFix {
     }
 
     /** Sans les images, on ne connaît pas les plans : tout le passage trouvé par la recherche suit, ou disparaît. */
-    #moveAround({ fixes }: Fixed, before: Fixed) {
+    #moveAround(chosen: Fixed, before: Fixed) {
+        const { fixes } = chosen;
         const last = fixes.at(-1)!;
+        if (this.#only.has(last)) return this.#tell('around', { fixed: chosen });
         // Ses autres choix ne bougent pas, sauf ceux d'un passage retiré depuis.
         const stays = ({ time, other, none }: SentFix) => !none && before.pieces && Math.abs(placeFor(before.pieces, time).time - other) < SAME_MOMENT;
         const pieces = last.none && before.pieces ? replacePart(before.pieces, pieceAt(before.pieces, last.time), [])
