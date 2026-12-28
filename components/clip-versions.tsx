@@ -130,6 +130,8 @@ export function ClipVersions({ versions, currentId }: { versions: ClipVersion[];
     const [failed, setFailed] = useState(false);
     /** Autre version demandée par le lien (« &with= »), depuis /admin. */
     const [wanted, setWanted] = useState(0);
+    /** Place des réglages de l'outil, entre le titre et la croix. */
+    const [bar, setBar] = useState<HTMLElement | null>(null);
     const resume = useRef<(() => void)[]>([]);
 
     useEffect(() => {
@@ -193,18 +195,23 @@ export function ClipVersions({ versions, currentId }: { versions: ClipVersion[];
                     setComparing(false);
                     resume.current.splice(0).forEach(run => run());
                 }}
-                className="fixed inset-0 m-0 w-full h-full max-w-none max-h-none overflow-y-auto bg-black/75 backdrop-blur-md text-foreground p-4 sm:p-6 lg:p-8"
+                className="fixed inset-0 m-0 w-full h-full max-w-none max-h-none overflow-y-auto bg-black/75 backdrop-blur-md text-foreground p-3 lg:p-8"
             >
                 {comparing && (
                     <div className="compare-body max-w-[2100px] min-h-full mx-auto flex flex-col">
-                        <div className="compare-title flex items-center justify-between gap-3 mb-6">
-                            <p className="min-w-0 text-lg sm:text-xl font-bold truncate">{current.title}</p>
-                            <button type="button" onClick={() => dialogRef.current?.close()} aria-label="Close" className={`${pill} w-10`}>
-                                <X size={18} aria-hidden="true" />
-                            </button>
+                        {/* Sur téléphone, le nom de l'anime laisse sa place aux vidéos. */}
+                        <div className="compare-title flex items-start gap-2 lg:gap-4 mb-2 lg:mb-6">
+                            <p className="flex-1 min-w-32 text-xl leading-10 font-bold truncate max-lg:sr-only">{current.title}</p>
+                            <div ref={setBar} className="contents" />
+                            <div className="flex lg:flex-1 justify-end max-lg:ml-auto">
+                                <button type="button" onClick={() => dialogRef.current?.close()} aria-label="Close" className={`${pill} w-10`}>
+                                    <X size={18} aria-hidden="true" />
+                                </button>
+                            </div>
                         </div>
                         {Tool ? (
                             <Tool
+                                bar={bar}
                                 left={{ title: mixed ? 'Finished animation' : 'This clip', versions: left, initial: pick(left) }}
                                 right={{ title: mixed ? 'Drawings' : 'Other version', versions: right, initial: pick(right) }}
                             />

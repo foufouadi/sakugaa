@@ -19,10 +19,10 @@ export function MatchQuestion({ status, said, still, onRate, onFix, onRemove }: 
     const asking = !said && (status === 'found' || status === 'trial');
     const text = {
         found: still ? 'Is this the right frame?' : 'Do both sides line up?',
-        trial: still ? 'Another visitor picked this frame. Is it the right one?' : 'Another visitor fixed this sync. Do both sides line up?',
+        trial: still ? 'Picked by a visitor. Is it the right frame?' : 'Fixed by a visitor. Does it line up?',
         checked: still ? 'Wrong frame?' : 'Something off?',
         mine: still ? 'You picked this frame.' : 'You fixed this sync.',
-        lost: still ? 'Know where it goes?' : 'No sure match. Show one frame and its drawing, and the rest follows.',
+        lost: still ? 'Know where it goes?' : 'No sure match. Line up one frame, the rest follows.',
     }[status];
     const answer = said && {
         yes: said.sent ? 'Thanks!' : 'That didn\'t go through. Please try again later.',

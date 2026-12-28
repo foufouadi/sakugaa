@@ -102,7 +102,7 @@ export function SpeedPicker({ speed, onChange, className = '' }: { speed: number
                     type="button"
                     aria-pressed={speed === value}
                     onClick={() => onChange(value)}
-                    className={`flex-1 px-2 @2xl:px-3 py-1.5 rounded-full text-xs font-semibold tabular-nums touch-manipulation transition-colors duration-200 ${
+                    className={`flex-1 px-1.5 min-[24.25rem]:px-2 @2xl:px-3 py-1.5 rounded-full text-xs font-semibold tabular-nums touch-manipulation transition-colors duration-200 ${
                         speed === value ? 'bg-white/15 text-foreground' : 'text-muted-foreground hover:text-foreground'
                     }`}
                 >

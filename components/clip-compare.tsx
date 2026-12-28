@@ -2,6 +2,7 @@
 
 import { ArrowLeftRight, ChevronLeft, ChevronRight, Columns2, Layers2, Pause, Play, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { ClipPlayer, iconButton, SpeedPicker, type ClipPlayerHandle, type Together } from "@/components/clip-player";
 import { LEFT_OF_CUT, moveCut, Reveal, RIGHT_OF_CUT } from "@/components/reveal";
 import { SharedTimeline } from "@/components/shared-timeline";
@@ -107,9 +108,12 @@ function ready(video: HTMLVideoElement): Promise<void> {
 function Side({ title, versions, selected, playable, onSelect, playerRef, searching, src, film, startTime, fps, stacked, bare, clip, fit, note, fixing, isEmpty, together, onMove }: SideProps) {
     return (
         <section className={`min-w-0 ${stacked ? '[grid-area:1/1]' : ''}`} style={clip ? { clipPath: clip, zIndex: 1 } : undefined}>
-            <h3 className={stacked ? 'sr-only' : `flex items-baseline gap-2 mb-2 font-bold text-foreground ${bare && fixing ? 'max-lg:sr-only' : ''}`}>
-                <span className="shrink-0">{title}</span>
-                <span className="min-w-0 text-sm font-normal text-muted-foreground truncate">{caption(selected) !== title && caption(selected)}</span>
+            <h3 className={stacked ? 'sr-only' : `flex items-baseline gap-2 mb-2 font-bold text-foreground ${!bare ? '' : fixing ? 'max-lg:sr-only' : 'max-lg:mb-1 max-lg:text-sm'}`}>
+                {/* Le détail passe à la ligne, et disparaît, s'il n'a plus la place d'être lu. */}
+                <span className={`min-w-0 flex flex-wrap items-baseline gap-x-2 overflow-hidden ${bare ? 'h-5 lg:h-6' : 'h-6'}`}>
+                    <span className="max-w-full truncate">{title}</span>
+                    <span className="flex-1 min-w-16 text-sm font-normal text-muted-foreground truncate">{caption(selected) !== title && caption(selected)}</span>
+                </span>
                 {bare && playable && !searching && <FrameCount player={playerRef} film={film} fps={fps} isEmpty={isEmpty} />}
             </h3>
             <div className={`relative rounded-2xl overflow-hidden border border-border ${playable || stacked ? 'bg-black' : ''}`}>
@@ -162,6 +166,8 @@ function VersionList({ versions, selected, onSelect, className = 'flex' }: Versi
 }
 
 interface ClipCompareProps {
+    /** En haut de la fenêtre, où placer le choix de la vue. */
+    bar: HTMLElement | null;
     left: { title: string; versions: ClipVersion[]; initial: ClipVersion };
     right: { title: string; versions: ClipVersion[]; initial: ClipVersion };
 }
@@ -173,7 +179,7 @@ interface Search { pair: string; found: StoredMatch | null; sources: [string, st
  * Deux versions côte à côte. Chaque lecteur garde ses commandes, pour caler les deux
  * côtés sur la même image ; la barre commune les pilote ensuite en gardant ce calage.
  */
-export function ClipCompare({ left, right }: ClipCompareProps) {
+export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     const leftRef = useRef<ClipPlayerHandle>(null);
     const rightRef = useRef<ClipPlayerHandle>(null);
     const [leftClip, setLeftClip] = useState(left.initial);
@@ -794,9 +800,11 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
         select(version);
     };
 
-    // Une fois calées, les barres du bas pilotent les deux vidéos. Sans calage sûr, chacune garde
-    // ses commandes. Pendant une correction, tout se passe dans l'outil (voir fix-sync.tsx).
-    const bare = linked && (stacked || fixing || (searching ? phone : locked));
+    // Une fois calées, les barres du bas pilotent les deux vidéos. Sans calage sûr, chacune garde ses commandes, sauf sur
+    // téléphone, où l'outil suffit. Pendant une correction, tout se passe dans l'outil (voir fix-sync.tsx).
+    const bare = linked && (stacked || fixing || (phone && (searching || status === 'lost')) || (!searching && locked));
+    /** Sur téléphone, les deux vidéos et leurs commandes tiennent sur un écran. */
+    const compact = phone && bare && !fixing;
     // Une image fixe passe au-dessus : les commandes de la vidéo, dessous, restent entières.
     const leftOnTop = !isPlayable(leftClip) && isPlayable(rightClip);
     // Avec un calage trouvé, ou quand un côté n'a plus ses commandes, lecture et pause valent pour
@@ -810,20 +818,18 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
     ];
     const timeline = <SharedTimeline player={leftRef} range={passage} onMove={moveBoth} />;
     const sides = { searching, stacked, bare, fixing, together, fit, onMove: cancelStart };
-
-    return (
-        <div ref={rootRef} className="flex-1 min-h-0 flex flex-col">
-            <div className={`self-center flex flex-wrap items-center justify-center gap-x-5 gap-y-3 mb-6 ${fixing && linked ? 'hidden' : ''}`}>
-            <div role="group" aria-label="View" className="flex p-1 rounded-full bg-surface-muted border border-border">
+    const settings = (
+        <div className={`min-w-0 flex flex-wrap items-center gap-2 lg:justify-center lg:gap-x-5 ${fixing && linked ? 'hidden' : ''}`}>
+            <div role="group" aria-label="View" className="flex h-10 p-1 rounded-full bg-surface-muted border border-border">
                 {views.map(({ label, icon: Icon, value }) => (
-                    <button key={label} type="button" aria-pressed={stacked === value} onClick={() => { moveCut(stageRef.current, 50); setStacked(value); }} className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold touch-manipulation transition-colors duration-200 ${stacked === value ? 'bg-white/15 text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
-                        <Icon size={16} aria-hidden="true" />
+                    <button key={label} type="button" aria-pressed={stacked === value} onClick={() => { moveCut(stageRef.current, 50); setStacked(value); }} className={`flex items-center gap-2 px-2.5 min-[24.25rem]:px-3 sm:px-4 rounded-full text-sm font-semibold whitespace-nowrap touch-manipulation transition-colors duration-200 ${stacked === value ? 'bg-white/15 text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+                        <Icon size={16} aria-hidden="true" className="max-[24rem]:hidden" />
                         {label}
                     </button>
                 ))}
             </div>
             {pieces && hasExtra(pieces) && (
-                <label className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground cursor-pointer touch-manipulation">
+                <label className="max-sm:order-last max-sm:w-full flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground cursor-pointer touch-manipulation">
                     <input type="checkbox" checked={gray} onChange={event => changeGray(event.target.checked)} className="w-4 h-4 accent-white" />
                     Black and white when there is no drawing
                 </label>
@@ -842,10 +848,25 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
                     }}
                 />
             )}
-            </div>
-            <div ref={stageRef} className={fixing && linked ? `fix-stage ${stacked ? 'fix-stacked' : ''}`
+        </div>
+    );
+    const switchRow = (
+        <div className={`w-full max-w-[min(100%,124vh)] mx-auto flex items-center justify-center gap-4 ${compact ? '' : 'mt-3 mb-auto'}`}>
+            {linked && !fixing && <div className="flex-1 min-w-0">{timeline}</div>}
+            <button type="button" onClick={swap} title="Switch between both versions (x)" className="btn-smooth shrink-0 flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-foreground text-background hover:bg-white">
+                <ArrowLeftRight size={16} aria-hidden="true" />
+                Switch
+            </button>
+        </div>
+    );
+    const others = compact && !stacked ? [{ side: left, clip: leftClip, select: setLeftClip }, { side: right, clip: rightClip, select: setRightClip }].filter(({ side }) => side.versions.length > 1) : [];
+
+    return (<>
+        <div ref={rootRef} className="flex-1 min-h-0 flex flex-col">
+            {bar && createPortal(settings, bar)}
+            <div ref={stageRef} className={(fixing && linked) || compact ? `fit-stage ${stacked ? 'fit-one' : ''} ${fixing ? 'fix-stage lg:[--title:2rem]' : '[--title:1.5rem]'}`
                 : stacked ? `grid grid-cols-1 w-full max-w-[min(100%,124vh)] mx-auto mt-auto ${searching ? 'mb-auto' : ''}`
-                    : `grid grid-cols-1 lg:grid-cols-2 ${bare ? 'gap-3' : 'gap-6'} my-auto`}>
+                    : `grid grid-cols-1 lg:grid-cols-2 my-auto ${bare ? 'gap-3 w-full max-w-[max(56rem,(100dvh-20.5rem)*32/9)] mx-auto' : 'gap-6'}`}>
                 <Side {...sides} title={left.title} versions={left.versions} selected={leftClip} playable={isPlayable(leftClip)} onSelect={pick(setLeftClip)} playerRef={leftRef} src={leftSrc} film={filmA ?? undefined} fps={fps?.[0]} startTime={openA} clip={stacked && leftOnTop ? LEFT_OF_CUT : undefined} />
                 <Side {...sides} title={right.title} versions={right.versions} selected={rightClip} playable={isPlayable(rightClip)} onSelect={pick(setRightClip)} playerRef={rightRef} src={rightSrc} film={filmB ?? undefined} fps={fps?.[1]} startTime={openB} clip={stacked && !leftOnTop ? RIGHT_OF_CUT : undefined} isEmpty={isEmpty} note={pieces && <NoMatchNote left={leftRef} placeAt={placeAt} silent={stacked} gray={gray} />} />
                 {stacked && !searching && (
@@ -854,29 +875,11 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
                     </div>
                 )}
             </div>
-            {/* Sur téléphone, les versions passent sous les deux vidéos : elles restent collées. */}
-            {bare && !stacked && !fixing && (left.versions.length > 1 || right.versions.length > 1) && (
-                <div className="lg:hidden mt-6 space-y-4">
-                    {[{ side: left, clip: leftClip, select: setLeftClip }, { side: right, clip: rightClip, select: setRightClip }].map(({ side, clip, select }) => side.versions.length > 1 && (
-                        <div key={side.title}>
-                            <h3 className="text-sm font-bold text-foreground">Other versions: <span className="font-normal text-muted-foreground">{side.title}</span></h3>
-                            <VersionList versions={side.versions} selected={clip} onSelect={pick(select)} />
-                        </div>
-                    ))}
-                </div>
-            )}
-            {stacked && !searching && (
-                <div className="w-full max-w-[min(100%,124vh)] mx-auto mt-3 mb-auto flex items-center justify-center gap-4">
-                    {linked && !fixing && <div className="flex-1 min-w-0">{timeline}</div>}
-                    <button type="button" onClick={swap} title="Switch between both versions (x)" className="btn-smooth shrink-0 flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-foreground text-background hover:bg-white">
-                        <ArrowLeftRight size={16} aria-hidden="true" />
-                        Switch
-                    </button>
-                </div>
-            )}
+            {stacked && !searching && !compact && switchRow}
 
-            <div ref={areaRef} tabIndex={-1} className={`${fixing && linked ? 'mt-2 lg:mt-3' : 'sticky bottom-0 z-10 mt-6'} flex flex-col items-center gap-2 !outline-none`}>
-                {!linked && !searching && (
+            {/* Un dessin fixe n'a pas de commandes à garder sous la main : sur téléphone, rien ne passe par-dessus lui. */}
+            <div ref={areaRef} tabIndex={-1} className={`${fixing && linked ? 'mt-2 lg:mt-3' : compact ? 'fit-bars mt-2' : linked || searching ? 'sticky bottom-0 z-10 mt-6' : 'mt-3 lg:sticky lg:bottom-0 lg:z-10 lg:mt-6'} flex flex-col items-center gap-2 !outline-none`}>
+                {!linked && !searching && !fixing && (
                     <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
                         <p role="status" className="px-3 py-1 rounded-full bg-black/70 text-sm text-center text-muted-foreground">
                             {still?.time != null ? (still.sure ? 'This is the matching frame.' : 'This is the closest frame we found.')
@@ -902,11 +905,12 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
                     </div>
                 )}
                 {searching && <div className={blocked === pair ? 'hidden' : 'contents'}><MatchProgressBar key={pair} /></div>}
+                {compact && stacked && !searching && switchRow}
                 {bare && !stacked && !searching && !fixing && (
                     <div className="w-full max-w-md px-5 py-1 rounded-full bg-surface-muted border border-white/15">{timeline}</div>
                 )}
                 {linked && !searching && !fixing && (
-                    <div role="group" aria-label="Both videos" className="flex items-center gap-1 p-1.5 rounded-full bg-surface-muted border border-white/15 shadow-[0_8px_30px_rgba(0,0,0,0.6)]">
+                    <div role="group" aria-label="Both videos" className="flex items-center min-[24.25rem]:gap-1 p-1 min-[24.25rem]:p-1.5 rounded-full bg-surface-muted border border-white/15 shadow-[0_8px_30px_rgba(0,0,0,0.6)]">
                         <span className="hidden sm:block pl-3 pr-1 text-sm font-semibold text-foreground">Both</span>
                         <HoldButton className={iconButton} onStep={repeated => step(-1, repeated)} aria-label="Previous frame on both" title="Previous frame on both (←)">
                             <ChevronLeft size={22} aria-hidden="true" />
@@ -923,7 +927,7 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
                         <HoldButton className={iconButton} onStep={repeated => step(1, repeated)} aria-label="Next frame on both" title="Next frame on both (→)">
                             <ChevronRight size={22} aria-hidden="true" />
                         </HoldButton>
-                        <SpeedPicker speed={speed} onChange={changeSpeed} className="mx-1" />
+                        <SpeedPicker speed={speed} onChange={changeSpeed} className="min-[24.25rem]:mx-1" />
                         <button type="button" onClick={restart} className={iconButton} aria-label="Back to the start" title="Back to the start, with both sides lined up">
                             <RotateCcw size={18} aria-hidden="true" />
                         </button>
@@ -958,5 +962,18 @@ export function ClipCompare({ left, right }: ClipCompareProps) {
                 ) : linked && !pieces && !match.reviewing && <p role="status" className={line}>No sure match. Line up both sides by hand.</p>}
             </div>
         </div>
-    );
+        {/* Sur téléphone, les autres versions sont sous l'écran : leur titre dépasse, pour qu'on descende les voir. */}
+        {others.length > 0 && (
+            <div className="shrink-0 h-9">
+                <div className="space-y-4 py-3">
+                    {others.map(({ side, clip, select }) => (
+                        <div key={side.title}>
+                            <h3 className="text-sm font-bold text-foreground">Other versions: <span className="font-normal text-muted-foreground">{side.title}</span></h3>
+                            <VersionList versions={side.versions} selected={clip} onSelect={pick(select)} />
+                        </div>
+                    ))}
+                </div>
+            </div>
+        )}
+    </>);
 }
