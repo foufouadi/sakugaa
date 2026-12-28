@@ -2,7 +2,7 @@
 import { describe, type FoundFraming, type FramingJob } from '@/lib/edges';
 import type { SearchAnswer, SearchJob } from '@/lib/edges-solve';
 import { FRAME } from '@/lib/exact-edges';
-import { drawingsOf, imageAt, lookAt, middleOf, type Film, type Look, type Run } from '@/lib/exact-poses';
+import { drawingsOf, imageAt, lookAt, middleOf, remember, type Film, type Look, type Run } from '@/lib/exact-poses';
 import { frameImage, likelyFramings, ratioOf, type Framing, type Gray } from '@/lib/framing';
 import { cutsOf, REACH, wholeFraming, type Fixed } from '@/lib/poses';
 
@@ -37,21 +37,6 @@ export async function framingOf({ a, b, run }: Scene, [first, last]: Shot, point
     });
     const best = topOf(likely);
     return exact.value > likely[best]! * MIN_GAIN ? exact.framing : framings[best]!;
-}
-
-/** Contours gardés d'un calcul à l'autre : le même morceau est relu plusieurs fois. */
-function remember({ a, b, run }: Scene, framing: Framing, ratio: number): Look {
-    const known = { a: new Map<number, Float32Array>(), b: new Map<number, Float32Array>() };
-    const look = lookAt(a, b, framing, ratio, run);
-    return async (side, first, last) => {
-        const all = Array.from({ length: last - first + 1 }, (_, index) => first + index);
-        const missing = all.filter(index => !known[side].has(index));
-        if (missing.length) {
-            const [from, to] = [missing[0]!, missing.at(-1)!];
-            (await look(side, from, to)).forEach((feature, index) => known[side].set(from + index, feature));
-        }
-        return all.map(index => known[side].get(index)!);
-    };
 }
 
 /** Différence locale, de 0 à 1, au-dessous de laquelle deux images sont la même : une bouche qui bouge dépasse déjà, le grain de la vidéo non. */
@@ -148,15 +133,11 @@ const topOf = (values: number[]) => values.reduce((best, value, at) => (value > 
 /** Tout ce qu'il faut pour chercher les dessins d'un morceau. */
 export class PartSearch {
     #scene: Scene;
-    #framing: Framing;
-    #ratio: number;
     #look: Look;
 
     constructor(scene: Scene, framing: Framing) {
         this.#scene = scene;
-        this.#framing = framing;
-        this.#ratio = ratioOf(scene.a.images[0]!);
-        this.#look = remember(scene, framing, this.#ratio);
+        this.#look = remember(lookAt(scene.a, scene.b, framing, ratioOf(scene.a.images[0]!), scene.run));
     }
 
     /** Dessins d'un morceau, d'après des moments connus ; « fixed » : ceux que le visiteur a montrés. */
@@ -168,7 +149,7 @@ export class PartSearch {
         for (let turn = 1; ; turn++) {
             middle = middle.map(drawing => Math.min(high, Math.max(low, drawing)));
             const [min, max] = [Math.max(low, Math.min(...middle) - REACH), Math.min(high, Math.max(...middle) + REACH)];
-            const { path, noteOf, drawings } = await drawingsOf({ first, middle, min, max, zoom: 0 }, a, b, [this.#framing], this.#ratio, run, { look: this.#look, shy: true, ...(fixed && { fixed, floor: FAINT }) });
+            const { path, noteOf, drawings } = await drawingsOf({ first, middle, min, max }, a, b, this.#look, run, { shy: true, ...(fixed && { fixed, floor: FAINT }) });
             known.push(noteOf);
             const stuck = path.some((drawing, index) => Math.abs(drawing - middle[index]!) >= REACH && drawing > low && drawing < high);
             if (turn === MAX_TURNS || !stuck) {
