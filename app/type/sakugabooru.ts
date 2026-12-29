@@ -72,6 +72,10 @@ export interface ClipVersion extends ClipCardData {
     fullSrc: string;
     /** Vidéo ou GIF animé, à lire dans la comparaison ; vide pour une image fixe. */
     movingSrc: string;
+    /** Ce que Download donne. */
+    fileUrl: string;
+    fileSize: number;
+    ext: string;
 }
 
 export interface ArtistTag {

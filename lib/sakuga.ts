@@ -477,6 +477,9 @@ async function getVersions(post: SakugabooruPost): Promise<ClipVersion[]> {
                 imageSrc: imageUrl(member.sample_url ?? member.file_url),
                 fullSrc: imageUrl(member.file_url),
                 movingSrc: card.videoSrc || (member.file_ext === 'gif' ? videoUrl(member.file_url) : ''),
+                fileUrl: member.file_url ?? '',
+                fileSize: member.file_size,
+                ext: member.file_ext,
             });
         }
     }

@@ -546,7 +546,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
                     aria-label={title}
                     onClick={togglePlay}
                     style={{ background: `center / contain no-repeat url("${poster}")`, ...(!fullscreen && { aspectRatio: width && height ? `${width} / ${height}` : '16 / 9' }) }}
-                    className={`block w-full object-contain cursor-pointer ${fullscreen ? 'h-full' : 'max-h-[72vh]'}`}
+                    className={`block w-full object-contain cursor-pointer ${fullscreen ? 'h-full' : 'max-h-[var(--screen,72vh)]'}`}
                 />
             ) : <video
                 ref={videoRef}
@@ -564,7 +564,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
                 onClick={togglePlay}
                 onError={onFailure}
                 style={fullscreen ? undefined : { aspectRatio: width && height ? `${width} / ${height}` : '16 / 9' }}
-                className={`block w-full object-contain cursor-pointer ${fullscreen ? 'h-full' : 'max-h-[72vh]'}`}
+                className={`block w-full object-contain cursor-pointer ${fullscreen ? 'h-full' : 'max-h-[var(--screen,72vh)]'}`}
             />}
             </div>
 

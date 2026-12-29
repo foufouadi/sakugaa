@@ -10,6 +10,8 @@ interface ClipImageViewerProps {
     alt: string;
     width: number;
     height: number;
+    /** Prend toute la place que lui donne la page, au lieu de la sienne. */
+    fill?: boolean;
 }
 
 interface Point { x: number; y: number }
@@ -32,7 +34,7 @@ const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const middle = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
 /** Dessin d'un clip, à agrandir pour le regarder en détail. */
-export function ClipImageViewer({ src, fullSrc, alt, width, height }: ClipImageViewerProps) {
+export function ClipImageViewer({ src, fullSrc, alt, width, height, fill = false }: ClipImageViewerProps) {
     const dialogRef = useRef<HTMLDialogElement>(null);
     /** Place de l'image à 100 % : elle grandit dedans, ce cadre garde sa taille. */
     const frameRef = useRef<HTMLDivElement>(null);
@@ -143,7 +145,7 @@ export function ClipImageViewer({ src, fullSrc, alt, width, height }: ClipImageV
                 type="button"
                 onClick={openViewer}
                 aria-label={`Click to zoom: ${alt}`}
-                className="group relative block w-full cursor-zoom-in -outline-offset-2!"
+                className={`group relative block w-full cursor-zoom-in -outline-offset-2! ${fill ? 'h-full' : ''}`}
             >
                 <FullImage
                     src={src}
@@ -151,7 +153,7 @@ export function ClipImageViewer({ src, fullSrc, alt, width, height }: ClipImageV
                     alt={alt}
                     width={width}
                     height={height}
-                    className="block w-full h-auto max-h-[78vh] object-contain mx-auto"
+                    className={`block w-full object-contain mx-auto ${fill ? 'h-full' : 'h-auto max-h-[78vh]'}`}
                 />
                 <span className="absolute bottom-3 right-3 px-3 py-1.5 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-xs font-medium text-foreground inline-flex items-center gap-1.5 opacity-80 group-hover:opacity-100 transition-opacity pointer-events-none">
                     <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { useShownVersion } from "@/lib/shown-version";
 import { track } from "@/lib/track";
 import { createPortal } from "react-dom";
 import { Clock, Download, X } from "lucide-react";
@@ -53,7 +54,10 @@ function saveAs(href: string, name: string) {
     anchor.remove();
 }
 
-export function DownloadButton({ fileUrl, clipId, fileSize, ext }: DownloadButtonProps) {
+export function DownloadButton(props: DownloadButtonProps) {
+    /** Étape à l'écran, quand ce n'est pas le clip de la page. */
+    const step = useShownVersion();
+    const { fileUrl, clipId, fileSize, ext } = step ? { ...step, clipId: step.id } : props;
     const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
     const [downloading, setDownloading] = useState(false);
     const [cooldown, setCooldown] = useState(0);
@@ -137,7 +141,7 @@ export function DownloadButton({ fileUrl, clipId, fileSize, ext }: DownloadButto
                     <Download size={18} className="transition-transform duration-200 group-hover:translate-y-0.5" aria-hidden="true" />
                 )}
                 {/* Dans un span : un texte nu à côté de l'icône qui change fait planter la page quand le navigateur la traduit. */}
-                <span>{downloading ? "Downloading…" : "Download"}</span>
+                <span>{downloading ? "Downloading…" : step ? `Download ${step.stage === '3D' ? '3D' : (step.stage ?? 'finished shot').toLowerCase()}` : "Download"}</span>
             </button>
 
             {isClient && showPopup && createPortal(

@@ -4,12 +4,11 @@ import { Columns2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ClipImage } from "@/components/clip-image";
-import { ClipSteps, groupSteps } from "@/components/clip-steps";
 import { Thumbnail, thumbnailClass } from "@/components/clip-thumbnail";
 import { LinkPending } from "@/components/link-pending";
 import type { ClipVersion } from "@/app/type/sakugabooru";
 import { knownPieces } from "@/lib/known-matches";
-import { bothStages } from "@/lib/stage";
+import { bothStages, groupSteps } from "@/lib/stage";
 import { track } from "@/lib/track";
 
 /** Milieu de la première image d'un passage, à 24 images par seconde. */
@@ -45,11 +44,11 @@ function Group({ title, versions, currentId, className = '' }: { title: string; 
 const loadTool = () => import('@/components/clip-compare').then(module => module.ClipCompare);
 type Tool = Awaited<ReturnType<typeof loadTool>>;
 /** Dès que la souris ou le doigt touche un bouton : la fenêtre s'ouvre alors sans attendre. */
-const prepareTool = () => void loadTool().catch(() => {});
+export const prepareTool = () => void loadTool().catch(() => {});
 
 const OPEN_COMPARE = 'sakugaa:compare';
 /** La fenêtre elle-même appartient à ClipVersions. */
-const openCompare = (id = 0) => window.dispatchEvent(new CustomEvent(OPEN_COMPARE, { detail: id }));
+export const openCompare = (id = 0) => window.dispatchEvent(new CustomEvent(OPEN_COMPARE, { detail: id }));
 const opener = { type: 'button', onClick: () => openCompare(), onPointerEnter: prepareTool, onFocus: prepareTool } as const;
 
 const pickFrom = (side: ClipVersion[], ...ids: number[]) => ids.map(id => side.find(version => version.id === id)).find(Boolean) ?? side[0];
@@ -181,16 +180,16 @@ export function ClipVersions({ versions, currentId }: { versions: ClipVersion[];
     const others = steps.length ? versions.filter(version => !version.step) : [];
 
     return (
-        <section aria-labelledby="versions-title">
-            <h2 id="versions-title" className="mb-4 text-lg font-bold text-foreground">
-                {steps.length ? 'How this shot was made' : mixed ? 'From drawings to screen' : 'Other versions'}
-            </h2>
+        // Sans rien à lister, il ne reste que la fenêtre de comparaison : elle ne prend pas de place, mais doit pouvoir s'ouvrir.
+        <section aria-labelledby={steps.length && !others.length ? undefined : 'versions-title'} className={steps.length && !others.length ? 'absolute' : undefined}>
+            {(!steps.length || others.length > 0) && (
+                <h2 id="versions-title" className="mb-4 text-lg font-bold text-foreground">
+                    {steps.length ? 'Also from this shot' : mixed ? 'From drawings to screen' : 'Other versions'}
+                </h2>
+            )}
 
             {steps.length > 0 ? (
-                <div className="space-y-6">
-                    <ClipSteps key={currentId} groups={steps} currentId={currentId} onCompare={openCompare} onNearCompare={prepareTool} />
-                    {others.length > 0 && <Group title="Also from this shot" versions={others} currentId={currentId} />}
-                </div>
+                others.length > 0 && <Group title="Design sheets and other files" versions={others} currentId={currentId} />
             ) : mixed ? (
                 <div className="flex flex-col sm:flex-row gap-5 sm:gap-6">
                     <Group title="Finished animation" versions={mixed.finished} currentId={currentId} className="sm:shrink-0 sm:max-w-[50%]" />

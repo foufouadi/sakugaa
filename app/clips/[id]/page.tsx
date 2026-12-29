@@ -9,6 +9,7 @@ import { ClipGrid, clipLabel } from '@/components/clip-card';
 import { ClipImageViewer } from '@/components/clip-image-viewer';
 import { ClipPlayer } from '@/components/clip-player';
 import { MoreFrom } from '@/components/more-from';
+import { ClipStage } from '@/components/clip-stage';
 import { ClipParts } from '@/components/clip-parts';
 import { ClipTags } from '@/components/clip-tags';
 import { ClipVersions, CompareButton, CompareInvite } from '@/components/clip-versions';
@@ -25,7 +26,7 @@ import { animeHref, artistHref } from '@/lib/featured-artists';
 import { playerLink, readPlayerStart } from '@/lib/player-link';
 import { isPostId } from '@/lib/posts';
 import { toTag } from '@/lib/pretty-tag';
-import { bothStages } from '@/lib/stage';
+import { bothStages, groupSteps } from '@/lib/stage';
 import { getAddedTags, getCredits, getMoreFrom, prettyTag } from '@/lib/sakuga';
 import { getAnyClip, getLinked } from '@/lib/visitor-clips';
 import type { ClipCardData, ClipDetail } from '@/app/type/sakugabooru';
@@ -145,6 +146,10 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
         videoSrc: clip.videoSrc, frame: clip.frame, poster: clip.poster, explicit: clip.explicit, comparable: clip.versions.length > 1,
     };
 
+    /** Assez d'étapes : l'écran de la page les montre toutes. */
+    const steps = groupSteps(clip.versions);
+    const staged = steps.length > 0 && clip.versions.find(version => version.id === clip.id);
+
     return (
         <main className="min-h-screen bg-background text-foreground">
             <PrepareFrames frames={laterFrames} />
@@ -168,15 +173,15 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-10 mt-6">
                     <div className="lg:col-span-2 space-y-8 min-w-0">
                         <div className="space-y-4">
-                            <div className="rounded-2xl overflow-hidden bg-black border border-border">
+                            {staged ? <ClipStage key={clip.id} groups={steps} current={staged} title={clipLabel(clip)} start={start} credits={playerCredits} /> : <div className="rounded-2xl overflow-hidden bg-black border border-border">
                                 {clip.isVideo ? (
                                     <ClipPlayer primary key={clip.id} clipId={clip.id} start={start} src={clip.videoSrc} poster={clip.frame || clip.poster} width={clip.width} height={clip.height} title={clipLabel(clip)} credits={playerCredits} />
                                 ) : (
                                     <ClipImageViewer src={clip.imageSrc} fullSrc={clip.fullSrc} alt={clipLabel(clip)} width={clip.width} height={clip.height} />
                                 )}
-                            </div>
+                            </div>}
                             {clip.isVideo && !posted && <ClipParts key={clip.id} clipId={clip.id} title={clipLabel(clip)} image={clip.frame || clip.poster} artists={[...credited, ...others]} />}
-                            {clip.versions.length > 0 && <CompareInvite versions={clip.versions} currentId={clip.id} />}
+                            {!staged && clip.versions.length > 0 && <CompareInvite versions={clip.versions} currentId={clip.id} />}
                         </div>
 
                         <div className="flex flex-wrap justify-between items-start gap-6">

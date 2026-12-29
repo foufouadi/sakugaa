@@ -52,6 +52,17 @@ const STEP_TAGS: [tag: string, step: Step][] = [
     ['storyboard', 'storyboard'], ['layout', 'layout'], ['genga', 'key'], ['genga_comparison', 'key'],
     ['correction', 'corrections'], ['douga', 'between'], ['shiage', 'color'],
 ];
+/** Une étape et ses fichiers. */
+export interface StepGroup { step: Step; files: ClipVersion[] }
+
+/** Les étapes d'un plan, dans l'ordre, avec leurs fichiers. Vide s'il n'y en a pas assez. */
+export function groupSteps(versions: ClipVersion[]): StepGroup[] {
+    // Une vidéo en dit plus qu'une page de carnet : elle passe devant.
+    const moving = (version: ClipVersion) => Number(Boolean(version.movingSrc));
+    const groups = STEP_ORDER.map(step => ({ step, files: versions.filter(version => version.step === step).sort((a, b) => moving(b) - moving(a)) })).filter(({ files }) => files.length > 0);
+    return groups.length >= MIN_STEPS ? groups : [];
+}
+
 /** « cgi » ne dit pas si on voit le modèle : ces fichiers ont été regardés un par un. */
 const MODELLED = new Set<number>(modelled);
 
