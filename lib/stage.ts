@@ -33,14 +33,14 @@ export function bothStages(versions: ClipVersion[]) {
 
 /** Les métiers d'un plan, dans l'ordre où ils se suivent. */
 export const STEPS = {
-    storyboard: { label: 'Storyboard', text: 'A quick sketch of the scene, before anyone animates it.' },
-    layout: { label: 'Layout', text: 'Where the camera goes, and where everyone stands.' },
-    key: { label: 'Key animation', text: 'The main poses, drawn by the animator.' },
-    corrections: { label: 'Corrections', text: 'Usually the animation director, redrawing what\'s off.' },
-    between: { label: 'In-betweens', text: 'All the drawings between the main poses.' },
-    color: { label: 'Color', text: 'Cleaned up and painted, before the lighting.' },
-    model: { label: '3D', text: 'The 3D model used for the shot.' },
-    finished: { label: 'Finished shot', text: 'Background, light and effects added. That\'s compositing.' },
+    storyboard: { label: 'Storyboard', text: 'A quick sketch of the scene, before anyone animates it' },
+    layout: { label: 'Layout', text: 'Where the camera goes, and where everyone stands' },
+    key: { label: 'Key animation', text: 'The main poses, drawn by the animator' },
+    corrections: { label: 'Corrections', text: 'Usually the animation director, redrawing what\'s off' },
+    between: { label: 'In-betweens', text: 'All the drawings between the main poses' },
+    color: { label: 'Color', text: 'Cleaned up and painted, before the lighting' },
+    model: { label: '3D', text: 'The 3D model used for the shot' },
+    finished: { label: 'Finished shot', text: 'Background, light and effects, that\'s compositing' },
 } as const;
 export type Step = keyof typeof STEPS;
 export const STEP_ORDER = Object.keys(STEPS) as Step[];
