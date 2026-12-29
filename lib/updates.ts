@@ -20,7 +20,7 @@ export const UPDATES: { date: string; items: Update[] }[] = [
             },
             {
                 title: 'Like a clip',
-                text: 'There\'s a Like button on every clip now. Favorites are still there to keep a clip for later, a like just says it\'s a good one.',
+                text: 'There\'s a Like button on every clip now.',
                 link: { href: '/animations', label: 'Find one you like' },
             },
         ],
