@@ -14,6 +14,11 @@ export const UPDATES: { date: string; items: Update[] }[] = [
         date: '2026-12-29',
         items: [
             {
+                title: 'See how a cut was drawn',
+                text: 'Some clips now show every step, from the storyboard to what aired. Hit Play all and watch the drawings turn into the final cut. There are 650 of them in Making of, the Dandadan one is my favorite',
+                link: { href: '/making-of', label: 'Take a look' },
+            },
+            {
                 title: 'You can post clips now',
                 text: 'If there\'s a cut you love and it\'s not on the site yet, you can now add it yourself. I check them all first, so give me a bit of time.',
                 link: { href: '/posts/new', label: 'Post a clip' },
