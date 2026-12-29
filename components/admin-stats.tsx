@@ -208,7 +208,7 @@ function Dashboard() {
                         <>
                             <AdminTags list={tags} onDone={loadTags} />
                             <AdminPosts list={posts} onDone={loadPosts} />
-                            <Section title="Comparaisons" hint="Celles déjà analysées. Les personnes et les réponses sont comptées sur 30 jours au plus, sans tes ouvertures.">
+                            <Section title="Comparaisons" hint="Toutes celles qui ont servi. Les personnes et les réponses sont comptées sur 30 jours au plus, sans tes ouvertures.">
                                 <AdminMatches rows={matches} failed={failed} onDone={loadMatches} />
                             </Section>
                             <AdminRemoved />

@@ -4,8 +4,10 @@
  * répondant « Yes » ou « No », puis /admin, qui disent si elle est juste. Un visiteur peut aussi la corriger :
  * sa correction est montrée aux suivants, et gardée pour de bon quand deux autres personnes, de connexions différentes, répondent « Yes ».
  */
+import { cachedFetch } from '../lib/edge-cache';
 import { MATCH_VERSION, PAIR, parseFixes, parseRecord, parseWrongFrame, sameRecord, type MatchRecord, type SentFix, type WrongFrame } from '../lib/match-record';
 import { rateLimitKey } from '../lib/rate-limit';
+import { SOURCE_HEADERS } from '../lib/source-headers';
 import { hmac } from './crypto';
 import { withinBudget } from './day-budget';
 import { allowed, isReady, type AccountEnv, type Database } from './env';
@@ -244,12 +246,12 @@ export async function matchResponse(request: Request, url: URL, env: AccountEnv)
 
 /**
  * « flagged » : quelqu'un a dit « No ». « trial » : corrigé par un visiteur, montré aux suivants. « checked » : confirmé par des
- * visiteurs ou dans /admin. « pending » : analysé, sans assez de réponses.
+ * visiteurs ou dans /admin. « pending » : analysé, sans assez de réponses. « old » : utilisé, mais sans analyse à jour.
  */
-export type MatchState = 'flagged' | 'trial' | 'pending' | 'checked';
+export type MatchState = 'flagged' | 'trial' | 'pending' | 'checked' | 'old';
 export interface MatchRow {
     pair: string;
-    /** Null pour les analyses d'avant le 27 décembre 2026, tant que personne ne les a rouvertes. */
+    /** Null pour les analyses d'avant le 27 décembre 2026, tant que personne ne les a rouvertes : « findClips » les retrouve. */
     leftId: number | null;
     rightId: number | null;
     state: MatchState;
@@ -257,6 +259,8 @@ export interface MatchRow {
     verified: number;
     /** L'analyse n'a trouvé aucun calage. */
     empty: number;
+    /** Un calage à jour est là : on peut le garder. */
+    ready: number;
     people: number;
     good: number;
     bad: number;
@@ -268,7 +272,7 @@ export interface MatchRow {
 
 const isEmpty = (result: string) => `(${result} LIKE '%"pieces":null%' OR ${result} LIKE '%"time":null%')`;
 
-/** Pour /admin : toutes les comparaisons analysées, celles qu'on critique d'abord, puis les plus ouvertes. */
+/** Pour /admin : toutes les comparaisons utilisées, même celles dont l'analyse n'est plus à jour. Celles qu'on critique d'abord, puis les plus ouvertes. */
 export async function listMatches(db: Database): Promise<{ rows: MatchRow[] }> {
     await prepare(db);
     const [list, wrong, proposed] = await Promise.all([
@@ -276,15 +280,18 @@ export async function listMatches(db: Database): Promise<{ rows: MatchRow[] }> {
             WITH votes AS (SELECT pair, MAX(left_id) AS l, MAX(right_id) AS r, SUM(good) AS good, SUM(1 - good) AS bad, MAX(at) AS last FROM match_feedback GROUP BY pair),
                 opened AS (SELECT pair, MAX(left_id) AS l, MAX(right_id) AS r, COUNT(*) AS people, MAX(at) AS last FROM match_opens GROUP BY pair),
                 waiting AS (SELECT pair, MIN(${isEmpty('result')}) AS empty, MAX(at) AS last FROM match_proposals WHERE version = ?1 GROUP BY pair),
+                past AS (SELECT pair, MAX(at) AS last FROM (SELECT pair, at FROM match_proposals UNION ALL SELECT pair, at FROM matches) GROUP BY pair),
                 kept AS (SELECT * FROM matches WHERE verified > 0 OR version = ?1),
-                pairs AS (SELECT pair FROM votes UNION SELECT pair FROM waiting UNION SELECT pair FROM kept)
-            SELECT p.pair, COALESCE(k.left_id, v.l, o.l) AS leftId, COALESCE(k.right_id, v.r, o.r) AS rightId,
+                pairs AS (SELECT pair FROM votes UNION SELECT pair FROM opened UNION SELECT pair FROM past)
+            SELECT p.pair, COALESCE(m.left_id, v.l, o.l) AS leftId, COALESCE(m.right_id, v.r, o.r) AS rightId,
                 CASE WHEN (SELECT COUNT(*) FROM match_opens s WHERE s.pair = t.pair AND s.at >= t.at) < ?2 AND t.pair IS NOT NULL THEN 'trial'
-                    WHEN v.bad > 0 THEN 'flagged' WHEN k.verified > 0 THEN 'checked' ELSE 'pending' END AS state,
+                    WHEN v.bad > 0 THEN 'flagged' WHEN k.verified > 0 THEN 'checked' WHEN k.pair IS NULL AND w.pair IS NULL THEN 'old' ELSE 'pending' END AS state,
                 COALESCE(k.verified, 0) AS verified, COALESCE(${isEmpty('k.result')}, w.empty, 0) AS empty,
+                k.pair IS NOT NULL OR COALESCE(w.empty, 1) = 0 AS ready,
                 COALESCE(o.people, 0) AS people, COALESCE(v.good, 0) AS good, COALESCE(v.bad, 0) AS bad,
-                MAX(COALESCE(o.last, 0), COALESCE(v.last, 0), COALESCE(w.last, 0), COALESCE(k.at, 0)) AS last
+                MAX(COALESCE(o.last, 0), COALESCE(v.last, 0), COALESCE(h.last, 0)) AS last
             FROM pairs p LEFT JOIN votes v ON v.pair = p.pair LEFT JOIN opened o ON o.pair = p.pair LEFT JOIN waiting w ON w.pair = p.pair
+                LEFT JOIN past h ON h.pair = p.pair LEFT JOIN matches m ON m.pair = p.pair
                 LEFT JOIN kept k ON k.pair = p.pair LEFT JOIN match_trials t ON t.pair = p.pair
             ORDER BY bad DESC, people DESC, last DESC LIMIT ?3`).bind(MATCH_VERSION, MAX_SHOWN, MAX_LISTED).all<Omit<MatchRow, 'wrong' | 'proposed'>>(),
         db.prepare('SELECT pair, frame, MAX(drawing) AS drawing, MAX(time) AS time, COUNT(*) AS votes FROM match_wrong GROUP BY pair, frame ORDER BY frame LIMIT ?').bind(MAX_LISTED * MAX_WRONG)
@@ -297,6 +304,15 @@ export async function listMatches(db: Database): Promise<{ rows: MatchRow[] }> {
         wrong: wrong.results.filter(({ pair }) => pair === row.pair),
         proposed: proposed.results.filter(({ pair }) => pair === row.pair).map(({ voter, fixes, shown }) => ({ voter, fixes: parseFixes(JSON.parse(fixes)) ?? [], shown: row.state === 'trial' && shown === 1 })),
     })) };
+}
+
+/** Les numéros des deux clips, d'après leurs fichiers. Null si Sakugabooru n'en a plus un. */
+export async function findClips(pair: string): Promise<Clips | null> {
+    return parseClips(await Promise.all(pair.split('-').map(async file => {
+        const response = await cachedFetch(`https://www.sakugabooru.com/post.json?tags=md5:${file}`, 86_400, { headers: SOURCE_HEADERS });
+        if (!response.ok) throw new Error(`Sakugabooru ${response.status}`);
+        return (await response.json() as { id: number }[])[0]?.id;
+    })));
 }
 
 /** Ce qui s'efface avec le temps. Les ouvertures, elles, restent quand un calage est décidé. */

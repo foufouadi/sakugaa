@@ -17,7 +17,7 @@ import { saveAvatar, serveAvatar } from './avatar';
 import { allowed, isReady, siteOrigin, type AccountEnv, type ReadyEnv } from './env';
 import { finishLogin, startLogin } from './google';
 import { fail, json, readJson as readBody } from './http';
-import { acceptFix, keepMatch, listMatches, parseClips, redoMatch, refuseMatch } from './matches';
+import { acceptFix, findClips, keepMatch, listMatches, parseClips, redoMatch, refuseMatch } from './matches';
 import { PERIODS } from './period';
 import { LIKES_PATH, likesResponse } from './likes';
 import { isPublished, moderatePosts, postsResponse, removePostsOf, servePostFile, unseenAnswers } from './posts';
@@ -255,6 +255,11 @@ async function moderate(request: Request, [kind, id = '', action]: string[], env
         return json({ ok: true });
     }
     if (kind === 'matches') {
+        if (request.method === 'GET' && action === 'open' && PAIR.test(id)) {
+            const found = await findClips(id);
+            if (!found) return new Response('Un de ces deux clips n\'est plus sur Sakugabooru.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+            return new Response(null, { status: 302, headers: { Location: `/clips/${found[0]}?compare=1&with=${found[1]}`, 'Cache-Control': 'no-store' } });
+        }
         if (request.method === 'GET') return json(await listMatches(env.DB));
         const body = await readJson(request);
         const clips = parseClips(body?.clips);
