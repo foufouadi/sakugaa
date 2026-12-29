@@ -8,7 +8,7 @@ import { GoogleButton } from "@/components/google-button";
 import { SuggestInput } from "@/components/suggest-input";
 import { api, ApiError, errorCode, useAccount } from "@/lib/account";
 import { prepareVideo, type CleanVideo } from "@/lib/post-video";
-import { MAX_WAITING, POST_MAX_ANIMATORS, POST_MAX_BYTES, POST_MAX_SECONDS, POST_TEXTS } from "@/lib/posts";
+import { MAX_WAITING, POST_MAX_ANIMATORS, POST_MAX_BYTES, POST_MAX_SECONDS, POST_TEXTS, CLIP_LINK } from "@/lib/posts";
 import { captureFrame } from "@/lib/video-frame";
 
 const card = "mt-10 rounded-2xl border border-border bg-card p-6 text-foreground md:p-7";
@@ -36,7 +36,7 @@ const FILE_PROBLEMS: Record<string, string> = {
     known: 'This exact video has already been sent.',
 };
 const PROBLEMS: Record<string, string> = {
-    invalid: `One of the names could not be read. A clip can have ${POST_MAX_ANIMATORS} animators at most.`,
+    invalid: `One of the fields could not be read. A clip can have ${POST_MAX_ANIMATORS} animators at most.`,
     waiting: `You already have ${MAX_WAITING} clips waiting for an answer. You can post more after that.`,
     full: 'Too many clips are waiting for an answer right now. Please try again in a few days.',
     today: 'That is enough clips for today. Please come back tomorrow.',
@@ -119,6 +119,7 @@ function Form({ onSent }: { onSent: () => void }) {
     };
 
     const picker = <input type="file" accept="video/mp4,video/quicktime,.mp4,.m4v,.mov" aria-label={video ? 'Replace this video' : 'Choose a video'} onChange={event => void choose(event)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />;
+    const optional = <span className="font-normal text-muted-foreground">(optional)</span>;
     const focus = "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-white";
 
     return (
@@ -174,6 +175,15 @@ function Form({ onSent }: { onSent: () => void }) {
                         </div>
                     )}
                 </fieldset>
+                <div>
+                    <label htmlFor="post-note" className={label}>Anything to add? {optional}</label>
+                    <textarea id="post-note" name="note" rows={3} maxLength={POST_TEXTS.note} placeholder="What to look at, how it was made…" className={`${field} block resize-y`} />
+                </div>
+                <div>
+                    <label htmlFor="post-parent" className={label}>Goes with a clip on Sakugaa? {optional}</label>
+                    <input id="post-parent" name="parent" inputMode="url" pattern={CLIP_LINK} title="The link of a clip on Sakugaa or Sakugabooru" placeholder="https://sakugaa.com/clips/…" autoComplete="off" className={field} />
+                    <p className="mt-2 text-sm text-muted-foreground">Another version, its drawings, or what comes next. Each clip will show the other one.</p>
+                </div>
                 <label className="flex items-start gap-3 text-sm text-muted-foreground">
                     <input type="checkbox" required className="mt-0.5 h-5 w-5 shrink-0 accent-white" />
                     <span>I&apos;ve read the <Link href="/legal#posts" target="_blank" className={link}>rules</Link></span>

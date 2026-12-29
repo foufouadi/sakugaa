@@ -8,7 +8,7 @@ import type { Database } from '@/server/env';
 import { orNone } from '@/server/kept';
 import type { ClipCardData } from '@/app/type/sakugabooru';
 
-export interface PostedRow { id: number; title: string; animators: string; source: string; file: string; size: number; width: number; height: number; at: number; name: string; likes: number }
+export interface PostedRow { id: number; title: string; animators: string; source: string; file: string; size: number; width: number; height: number; at: number; name: string; likes: number; note: string; parent: number | null }
 
 /** Clips lus au plus pour les listes, les plus récents d'abord. */
 const MAX_LISTED = 2_000;
@@ -26,11 +26,11 @@ export function getPosting(): Posting {
 export async function readPosted(rest: string, ...values: number[]): Promise<PostedRow[]> {
     const { DB } = getCloudflareContext().env as { DB?: Database };
     if (!DB) return [];
-    const query = (likes: string) => `SELECT p.id, p.title, p.animators, p.source, p.file, p.size, p.width, p.height, p.decided_at AS at, u.name, ${likes} AS likes ${PUBLISHED} ${rest}`;
-    const run = (likes: string) => DB.prepare(query(likes)).bind(...values).all<PostedRow>().then(({ results }) => results);
-    // Tant que personne n'a rien aimé, la table des likes n'existe peut-être pas encore.
-    return orNone(run('(SELECT COUNT(*) FROM clip_likes l WHERE l.clip_id = p.id)').catch((error: unknown) => {
-        if (/no such table: clip_likes/i.test(String(error))) return run('0');
+    const query = (likes: string, more: string) => `SELECT p.id, p.title, p.animators, p.source, p.file, p.size, p.width, p.height, p.decided_at AS at, u.name, ${likes} AS likes, ${more} ${PUBLISHED} ${rest}`;
+    const run = (likes: string, more: string) => DB.prepare(query(likes, more)).bind(...values).all<PostedRow>().then(({ results }) => results);
+    // Les likes, les détails et le clip lié sont venus plus tard : une base qui ne les a pas encore donne quand même ses clips.
+    return orNone(run('(SELECT COUNT(*) FROM clip_likes l WHERE l.clip_id = p.id)', 'p.note, p.parent').catch((error: unknown) => {
+        if (/no such (table: clip_likes|column: p\.)/i.test(String(error))) return rest.includes('p.parent') ? [] : run('0', "'' AS note, NULL AS parent");
         throw error;
     }));
 }

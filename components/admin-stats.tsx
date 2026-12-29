@@ -381,11 +381,29 @@ function Comparator({ stats: { comparisons: c } }: { stats: Stats }) {
     );
 }
 
+function Likes({ stats: { likes } }: { stats: Stats }) {
+    if (!likes) return null;
+    return (
+        <>
+            <Card title="Les likes" hint="Donnés pendant la période et toujours là. Les tiens ne comptent pas si tu es connecté.">
+                <Facts rows={[
+                    ['Likes', fmt(likes.given)],
+                    ['Avec un compte', fmt(likes.members)],
+                    ['Sans compte', fmt(likes.given - likes.members)],
+                    ['Depuis le début', fmt(likes.total)],
+                ]} />
+            </Card>
+            <Ranking title="Clips les plus aimés" hint="Nombre de likes" empty="Pas encore de like." rows={likes.clips.map(({ id, title, count }) => ({ key: String(id), href: `/clips/${id}`, label: title || `Clip ${id}`, value: count }))} />
+        </>
+    );
+}
+
 function Content({ stats }: { stats: Stats }) {
     return (
         <TwoColumns>
             <Ranking title="Clips les plus vus" hint="Nombre de personnes" rows={(stats.clips ?? []).map(watched)} />
             <Ranking title="Pages les plus vues" hint="Nombre de personnes" rows={stats.pages.map(watched)} />
+            <Likes stats={stats} />
             <Comparator stats={stats} />
             {stats.visits && <PlaceTimes visits={stats.visits} />}
             <Rising stats={stats} />

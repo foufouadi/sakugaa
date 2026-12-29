@@ -5,7 +5,7 @@ import { Calendar, Clapperboard, ExternalLink, Star, User, type LucideIcon } fro
 import { AddTags } from '@/components/add-tags';
 import { CONTAINER } from '@/components/card-grid';
 import { BackLink } from '@/components/back-link';
-import { clipLabel } from '@/components/clip-card';
+import { ClipGrid, clipLabel } from '@/components/clip-card';
 import { ClipImageViewer } from '@/components/clip-image-viewer';
 import { ClipPlayer } from '@/components/clip-player';
 import { MoreFrom } from '@/components/more-from';
@@ -27,7 +27,7 @@ import { isPostId } from '@/lib/posts';
 import { toTag } from '@/lib/pretty-tag';
 import { bothStages } from '@/lib/stage';
 import { getAddedTags, getCredits, getMoreFrom, prettyTag } from '@/lib/sakuga';
-import { getAnyClip } from '@/lib/visitor-clips';
+import { getAnyClip, getLinked } from '@/lib/visitor-clips';
 import type { ClipCardData, ClipDetail } from '@/app/type/sakugabooru';
 
 export const dynamic = 'force-dynamic';
@@ -124,15 +124,16 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
     const mainSeries = series.find(t => !t.name.endsWith('_series')) ?? series[0];
     // Chaque animateur crédité a ses suggestions ; sans aucun, ce sont celles de la série.
     const relatedTags = artists.length ? artists.map(a => a.name) : series.slice(0, 1).map(t => t.name);
-    const [related, credits] = await Promise.all([
+    const [related, credits, linked] = await Promise.all([
         relatedTags[0] ? getMoreFrom(clip, relatedTags[0]).catch(() => []) : [],
         clip.isVideo && !posted ? getCredits(clip.id, artists.map(a => a.name)).catch(() => []) : [],
+        getLinked(clip).catch(() => []),
     ]);
     const timings = mergeCredits(credits, parts);
     const playerCredits = timings.map(({ from, to, artists: names }) => ({ from, to, people: names.map(name => ({ name: prettyTag(name), href: personHref(name) })) }));
 
     // Celle du lecteur est demandée tout de suite par le navigateur.
-    const laterFrames = [...new Set([...clip.versions.map(v => v.frame), ...related.map(c => c.frame)])].filter(frame => frame && frame !== clip.frame);
+    const laterFrames = [...new Set([...clip.versions.map(v => v.frame), ...linked.map(c => c.frame), ...related.map(c => c.frame)])].filter(frame => frame && frame !== clip.frame);
 
     /** Rangé dans son anime, sinon chez son animateur. */
     const shelf: [string, string][] = mainSeries ? [['Anime', '/anime'], [prettyTag(mainSeries.name), animeHref(mainSeries.name)]]
@@ -208,6 +209,13 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                             </div>
                         </div>
 
+                        {clip.note && (
+                            <section aria-label="Details">
+                                <p className="text-sm text-muted-foreground">From {clip.uploader}</p>
+                                <p className="mt-1 whitespace-pre-line break-words leading-relaxed text-foreground">{clip.note}</p>
+                            </section>
+                        )}
+
                         {clip.versions.length > 0 && <ClipVersions versions={clip.versions} currentId={clip.id} />}
 
                         <section aria-label="Tags">
@@ -267,6 +275,13 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                         )}
                     </aside>
                 </div>
+
+                {linked.length > 0 && (
+                    <section className="mt-16">
+                        <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground mb-5">Goes with this clip</h2>
+                        <ClipGrid clips={linked} />
+                    </section>
+                )}
 
                 {(related.length > 0 || relatedTags.length > 1) && (
                     <MoreFrom key={clip.id} clipId={clip.id} tags={relatedTags.map(name => ({ tag: name, name: prettyTag(name) }))} first={related} />

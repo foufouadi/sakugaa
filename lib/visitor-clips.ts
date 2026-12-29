@@ -1,10 +1,10 @@
 /** Clips publiés des visiteurs, lus pour les pages. Leur envoi et la réponse de l'administrateur sont dans server/posts.ts. */
 import { cache } from 'react';
-import { postedCard, readPosted } from '@/lib/posted-clips';
+import { getPosting, postedCard, readPosted } from '@/lib/posted-clips';
 import { isPostId, postVideo } from '@/lib/posts';
 import { toTag } from '@/lib/pretty-tag';
 import { getClip, resolveAnime, resolveArtist } from '@/lib/sakuga';
-import type { ClipDetail } from '@/app/type/sakugabooru';
+import type { ClipCardData, ClipDetail } from '@/app/type/sakugabooru';
 
 /** Les noms viennent du visiteur : ceux que Sakugabooru connaît mènent à leurs autres clips. */
 async function findTags(title: string, animators: string): Promise<ClipDetail['tags']> {
@@ -23,7 +23,7 @@ const getPost = cache(async (id: number): Promise<ClipDetail | null> => {
     if (!row) return null;
     const { source, width, height } = row;
     return {
-        ...postedCard(row), source, width, height,
+        ...postedCard(row), note: row.note, parent: row.parent, source, width, height,
         tags: await findTags(row.title, row.animators),
         presumed: false,
         uploader: row.name,
@@ -40,3 +40,19 @@ const getPost = cache(async (id: number): Promise<ClipDetail | null> => {
 
 /** Un clip de Sakugabooru, ou celui d'un visiteur. */
 export const getAnyClip = (id: string) => (isPostId(id) ? getPost(Number(id)) : getClip(id));
+
+/** Clips postés reliés à un même clip, montrés au plus. */
+const MAX_LINKED = 12;
+
+const toCard = ({ id, title, animators, score, isVideo, videoSrc, frame, poster, explicit }: ClipDetail): ClipCardData =>
+    ({ id, title, animators, score, isVideo, videoSrc, frame, poster, explicit });
+
+/** Le clip auquel celui-ci a été relié par son auteur, puis ceux que les visiteurs lui ont reliés. */
+export async function getLinked({ id, parent }: ClipDetail): Promise<ClipCardData[]> {
+    if (!getPosting().count) return [];
+    const [above, below] = await Promise.all([
+        parent ? getAnyClip(String(parent)).catch(() => null) : null,
+        readPosted('AND p.parent = ? ORDER BY p.decided_at DESC, p.id DESC LIMIT ?', id, MAX_LINKED),
+    ]);
+    return [...(above ? [toCard(above)] : []), ...below.filter(row => row.id !== above?.id).map(postedCard)];
+}

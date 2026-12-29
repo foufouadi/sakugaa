@@ -23,6 +23,21 @@ export async function prepareLikes(db: Database): Promise<void> {
     ready = true;
 }
 
+export interface LikeStats { given: number; members: number; total: number; clips: { id: number; title: string; count: number }[] }
+
+/** Likes donnés pendant une période et toujours là, sans ceux de l'administrateur connecté. */
+export async function likeStats(db: Database, since: number, until: number, admin: string): Promise<LikeStats> {
+    await prepareLikes(db);
+    const mine = "COALESCE(user_id, '') <> ?1";
+    const [counts, clips] = await Promise.all([
+        db.prepare(`SELECT COUNT(*) AS total, COUNT(iif(at >= ?2 AND at < ?3, 1, NULL)) AS given, COUNT(iif(at >= ?2 AND at < ?3, user_id, NULL)) AS members FROM clip_likes WHERE ${mine}`)
+            .bind(admin, since, until).first<Omit<LikeStats, 'clips'>>(),
+        db.prepare(`SELECT clip_id AS id, COUNT(*) AS count FROM clip_likes WHERE ${mine} AND at >= ?2 AND at < ?3 GROUP BY clip_id ORDER BY count DESC, MAX(at) DESC LIMIT 50`)
+            .bind(admin, since, until).all<{ id: number; count: number }>(),
+    ]);
+    return { given: counts?.given ?? 0, members: counts?.members ?? 0, total: counts?.total ?? 0, clips: clips.results.map(clip => ({ ...clip, title: '' })) };
+}
+
 export async function likesResponse(request: Request, url: URL, env: AccountEnv & { DB: Database }): Promise<Response> {
     const id = Number(LIKES_PATH.exec(url.pathname)?.[1]);
     const { method } = request;

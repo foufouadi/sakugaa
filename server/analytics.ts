@@ -23,6 +23,7 @@
  *
  * Les visites sont à part, dans la base (voir visits.ts).
  */
+import { likeStats, type LikeStats } from './likes';
 import { cityList, rising, searched, watched, type Rising, type Searched, type ViewRow, type Watched } from './audience';
 import { DEFAULT_LIMIT } from '../lib/frame-budget';
 import { rateLimitKey } from '../lib/rate-limit';
@@ -357,6 +358,8 @@ export interface Stats {
     /** Scènes les plus vues, recherches et ce qui monte ; absents des anciens résumés. */
     clips?: Watched[];
     rising?: Rising[] | null;
+    /** Absent des anciens résumés, ou si la base n'a pas répondu. */
+    likes?: LikeStats | null;
     /** Comparateur : ouvert par un lien (accueil, Updates) ou depuis un clip, et pages où il est proposé. */
     comparisons?: { link: number; clip: number; offered: number };
     searches: (Omit<Searched, 'people'> & { people?: number })[];
@@ -469,7 +472,7 @@ export async function collectStats(env: AnalyticsEnv, id: PeriodId): Promise<Sta
         [], problems, table,
     );
 
-    const [requests, visitors, views, earlier, origins, events, empty, typed, referrers, countries, cities, devices, browsers, systems, languages, errors, notes, users, comments, totalFavorites, totalAccounts, cloud, members, visits, visitsBefore, active, tidiedAt, robots, robotPages, made, networks, budget] = await Promise.all([
+    const [requests, visitors, views, earlier, origins, events, empty, typed, referrers, countries, cities, devices, browsers, systems, languages, errors, notes, users, comments, totalFavorites, totalAccounts, cloud, members, visits, visitsBefore, active, tidiedAt, robots, robotPages, made, networks, likes, budget] = await Promise.all([
         q('requêtes', `SELECT ${day} AS day, blob5 AS bot, double1 >= 500 AS failed, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'req' AND ${period} GROUP BY day, bot, failed`),
         q('visiteurs', `SELECT ${day} AS day, blob6 AS visitor, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'view' AND blob5 = '' AND ${period} GROUP BY day, visitor LIMIT 50000`),
         q('pages', `SELECT blob2 AS path, blob8 AS title, blob3 AS query, blob6 AS visitor, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'view' AND blob5 = '' AND ${period} GROUP BY path, title, query, visitor ORDER BY n DESC LIMIT ${MAX_VIEWS}`),
@@ -501,6 +504,7 @@ export async function collectStats(env: AnalyticsEnv, id: PeriodId): Promise<Sta
         q('pages des robots', `SELECT blob5 AS bot, count(DISTINCT blob2) AS n FROM ${DATASET} WHERE index1 = 'req' AND blob1 = 'page' AND blob5 != '' AND ${period} GROUP BY bot`),
         q('miniatures', `SELECT blob5 AS name, SUM(_sample_interval * double2) AS n FROM ${DATASET} WHERE index1 = 'req' AND double2 > 0 AND ${period} GROUP BY name ORDER BY n DESC LIMIT 15`),
         q('réseaux', `SELECT blob7 AS name, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'req' AND blob5 = '' AND blob7 != '' AND ${period} GROUP BY name ORDER BY n DESC LIMIT 15`),
+        settle<LikeStats | null>(likeStats(db, since, until, env.ADMIN_ID ?? ''), null, problems, 'likes'),
         // La table n'existe qu'après la première extraction.
         db.prepare('SELECT day, used FROM frame_budget ORDER BY day DESC LIMIT 7').all<{ day: string; used: number }>().then(r => r.results, () => []),
     ]);
@@ -586,6 +590,7 @@ export async function collectStats(env: AnalyticsEnv, id: PeriodId): Promise<Sta
         pages: watched(viewed, 15),
         clips: watched(viewed, 100, '/clips/'),
         rising: rising(viewed, seen(earlier), 15),
+        likes: likes && { ...likes, clips: likes.clips.map(clip => ({ ...clip, title: viewed.find(row => row.title && row.path === `/clips/${clip.id}`)?.title ?? '' })) },
         comparisons: {
             link: n(origins.find(row => row.origin === 'link')?.n), clip: origins.reduce((total, row) => total + (row.origin === 'link' ? 0 : n(row.n)), 0),
             offered: event('comparable'),

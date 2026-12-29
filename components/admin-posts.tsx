@@ -6,7 +6,7 @@ import { useRef, useState, type SubmitEvent } from "react";
 import { button, Card, duration, fmt, moment, Nothing, plural, Section, Segments } from "@/components/admin-ui";
 import { ClipPlayer, type ClipPlayerHandle } from "@/components/clip-player";
 import { api, errorCode, useAccount } from "@/lib/account";
-import { POST_TEXTS, postImage, postVideo, REFUSALS, type Refusal } from "@/lib/posts";
+import { CLIP_LINK, POST_TEXTS, postImage, postVideo, REFUSALS, type Refusal } from "@/lib/posts";
 import { captureFrame } from "@/lib/video-frame";
 import type { PostList, PostRow } from "@/server/posts";
 
@@ -76,6 +76,15 @@ function Post({ post, onDone }: { post: PostRow; onDone: () => Promise<void> }) 
                         <input name={name} defaultValue={post[name]} required={name === 'title'} maxLength={POST_TEXTS[name]} autoComplete="off" spellCheck={false} className={field} />
                     </label>
                 ))}
+                <label className="grid grid-cols-[5.5rem_1fr] items-center gap-2 text-[13px] text-muted-foreground">
+                    Détails
+                    <textarea name="note" defaultValue={post.note} rows={post.note ? 3 : 1} maxLength={POST_TEXTS.note} spellCheck={false} className={`${field} py-2`} />
+                </label>
+                <label className="grid grid-cols-[5.5rem_1fr] items-center gap-2 text-[13px] text-muted-foreground">
+                    Clip lié
+                    <input name="parent" defaultValue={post.parent ?? ''} pattern={CLIP_LINK} title="Le lien ou le numéro d'un clip" autoComplete="off" className={field} />
+                </label>
+                {post.parent && <Link href={`/clips/${post.parent}`} prefetch={false} target="_blank" className="inline-flex min-h-9 items-center text-[13px] text-foreground underline underline-offset-4">Voir le clip lié</Link>}
                 <div className="flex flex-wrap gap-2 pt-1">
                     <button type="submit" className={online ? button : `${button} !border-white bg-white !text-black`}>{online ? 'Enregistrer' : 'Publier'}</button>
                     {online && <Link href={`/clips/${post.id}`} prefetch={false} className={button}>Voir la page</Link>}

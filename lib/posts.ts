@@ -5,7 +5,12 @@ export const POST_MAX_SECONDS = 30;
 export const POST_IMAGE_SIZE = 1280;
 export const POST_IMAGE_MAX_BYTES = 600_000;
 /** Longueur des textes. */
-export const POST_TEXTS = { title: 150, animators: 150, source: 500 } as const;
+export const POST_TEXTS = { title: 150, animators: 150, source: 500, note: 500 } as const;
+/** Un autre clip du site : son adresse, celle de Sakugabooru, ou son numéro. */
+export const CLIP_LINK = String.raw`(?:\S*(?:\/clips\/|\/post\/show\/))?([1-9]\d{0,8})(?:[\/?#]\S*)?`;
+const CLIP_LINK_ONLY = new RegExp(`^${CLIP_LINK}$`);
+/** Son numéro, ou null. */
+export const parseClipLink = (text: string) => Number(CLIP_LINK_ONLY.exec(text.trim())?.[1]) || null;
 export const POST_MAX_ANIMATORS = 8;
 /** Clips d'une même personne qui peuvent attendre une réponse en même temps. */
 export const MAX_WAITING = 3;

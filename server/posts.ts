@@ -3,11 +3,11 @@
  * Un envoi se fait en trois fois : les textes, la vidéo, puis l'image de la carte. Les fichiers sont dans R2, sous
  * « posts/ », avec un nom tiré au hasard : celui d'une vidéo n'entre dans la base qu'une fois la vidéo vérifiée.
  */
-import { parseLine } from '../lib/account-rules';
+import { parseComment, parseLine } from '../lib/account-rules';
 import type { FrameStore } from '../lib/frame-key';
 import { PUBLISHED, type Posting } from '../lib/posting';
 import { checkVideo, HEAD_BYTES } from '../lib/post-video';
-import { FIRST_POST, isPostId, MAX_WAITING, POST_IMAGE_MAX_BYTES, POST_IMAGE_SIZE, POST_MAX_ANIMATORS, POST_MAX_BYTES, POST_TEXTS, REFUSALS, type PostStatus } from '../lib/posts';
+import { FIRST_POST, isPostId, MAX_WAITING, POST_IMAGE_MAX_BYTES, POST_IMAGE_SIZE, POST_MAX_ANIMATORS, POST_MAX_BYTES, parseClipLink, POST_TEXTS, REFUSALS, type PostStatus } from '../lib/posts';
 import { withinBudget } from './day-budget';
 import { allowed, siteOrigin, type AccountEnv, type Database, type ReadyEnv } from './env';
 import { fail, json, readJson } from './http';
@@ -18,7 +18,7 @@ import { currentUser, now, type SessionUser } from './session';
 
 const PREFIX = 'posts/';
 const FILE = /^([a-f0-9]{32})\.(mp4|jpg)$/;
-const MAX_TEXTS = 4_000;
+const MAX_TEXTS = 8_000;
 /** Clips en attente au plus, tous visiteurs réunis. */
 const MAX_QUEUE = 40;
 /** Place de tous les fichiers : Cloudflare en offre 10 Go, puis demande 1,5 centime par Go et par mois. */
@@ -38,12 +38,21 @@ async function prepare(db: Database): Promise<void> {
         db.prepare(`CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             status TEXT NOT NULL, title TEXT NOT NULL, animators TEXT NOT NULL, source TEXT NOT NULL, size INTEGER NOT NULL,
             file TEXT UNIQUE, hash TEXT, width INTEGER, height INTEGER, seconds REAL, reason TEXT, created_at INTEGER NOT NULL,
-            decided_at INTEGER, changed_at INTEGER, seen INTEGER NOT NULL DEFAULT 1)`),
+            decided_at INTEGER, changed_at INTEGER, seen INTEGER NOT NULL DEFAULT 1, note TEXT NOT NULL DEFAULT '', parent INTEGER)`),
         db.prepare(LIKES_TABLE),
         db.prepare('CREATE INDEX IF NOT EXISTS posts_status ON posts (status, decided_at)'),
         db.prepare('CREATE INDEX IF NOT EXISTS posts_user ON posts (user_id)'),
         db.prepare('CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID'),
     ]);
+    // Ajoutées après coup : une table plus ancienne ne les a pas.
+    const { results } = await db.prepare('PRAGMA table_info(posts)').all<{ name: string }>();
+    for (const [name, type] of [['note', "TEXT NOT NULL DEFAULT ''"], ['parent', 'INTEGER']] as const) {
+        if (results.some(column => column.name === name)) continue;
+        await db.prepare(`ALTER TABLE posts ADD COLUMN ${name} ${type}`).run().catch((error: unknown) => {
+            // Une autre demande vient de le faire.
+            if (!/duplicate column/i.test(String(error))) throw error;
+        });
+    }
     ready = true;
 }
 
@@ -80,7 +89,11 @@ function parseTexts(body: Record<string, unknown> | null) {
     if (!title || typeof animators !== 'string' || typeof source !== 'string') return null;
     // Chaque nom est cherché sur Sakugabooru quand la page se prépare : une seule fois, et pas trop.
     const people = new Set(animators.split(',').map(name => name.trim()).filter(name => name && !/^unknown( animator)?$/i.test(name)));
-    return people.size > POST_MAX_ANIMATORS ? null : { title, animators: [...people].join(', '), source };
+    const said = typeof body?.note === 'string' && body.note.trim() ? parseComment(body.note) : '';
+    const link = typeof body?.parent === 'string' ? body.parent.trim() : '';
+    const parent = link ? parseClipLink(link) : null;
+    if (people.size > POST_MAX_ANIMATORS || said === null || said.length > POST_TEXTS.note || (link && !parent)) return null;
+    return { title, animators: [...people].join(', '), source, note: said, parent };
 }
 
 /* --- Le visiteur --- */
@@ -103,8 +116,8 @@ async function createPost(request: Request, env: ReadyEnv, user: SessionUser): P
     const id = newId();
     await env.DB.batch([
         env.DB.prepare("DELETE FROM posts WHERE user_id = ? AND status = 'draft'").bind(user.id),
-        env.DB.prepare("INSERT INTO posts (id, user_id, status, title, animators, source, size, created_at) VALUES (?, ?, 'draft', ?, ?, ?, ?, ?)")
-            .bind(id, user.id, texts.title, texts.animators, texts.source, size, now()),
+        env.DB.prepare("INSERT INTO posts (id, user_id, status, title, animators, source, size, created_at, note, parent) VALUES (?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?)")
+            .bind(id, user.id, texts.title, texts.animators, texts.source, size, now(), texts.note, texts.parent),
     ]);
     await deleteFiles(env, drafts.map(draft => draft.file));
     return json({ id }, 201);
@@ -267,12 +280,12 @@ export async function servePostFile(request: Request, name: string, env: ReadyEn
 
 export interface PostRow {
     id: number; status: PostStatus; title: string; animators: string; source: string; file: string; size: number;
-    width: number; height: number; seconds: number; createdAt: number; decidedAt: number | null; name: string; userId: string;
+    width: number; height: number; seconds: number; createdAt: number; decidedAt: number | null; name: string; userId: string; note: string; parent: number | null;
 }
 export interface PostList { open: boolean; stored: number; waiting: PostRow[]; published: PostRow[]; count: number }
 
 async function listAll(env: ReadyEnv, before: number): Promise<PostList> {
-    const rows = (where: string, ...values: unknown[]) => env.DB.prepare(`SELECT p.id, p.status, p.title, p.animators, p.source, p.file, p.size, p.width, p.height, p.seconds,
+    const rows = (where: string, ...values: unknown[]) => env.DB.prepare(`SELECT p.id, p.status, p.title, p.animators, p.source, p.file, p.size, p.width, p.height, p.seconds, p.note, p.parent,
         p.created_at AS createdAt, p.decided_at AS decidedAt, u.name, u.id AS userId FROM posts p JOIN users u ON u.id = p.user_id WHERE u.banned = 0 AND ${where}`).bind(...values).all<PostRow>();
     const [waiting, published, total, posting] = await Promise.all([
         rows("p.status = 'waiting' ORDER BY p.created_at LIMIT ?", MAX_QUEUE),
@@ -320,8 +333,8 @@ export async function moderatePosts(request: Request, first: string | undefined,
     } else if (action === 'publish' || action === 'edit') {
         const texts = parseTexts(body);
         if (!texts) return fail(400, 'invalid');
-        const { meta } = await env.DB.prepare(`UPDATE posts SET title = ?1, animators = ?2, source = ?3, changed_at = ?4${action === 'publish' ? ", status = 'published', decided_at = ?4, seen = 0" : ''}
-            WHERE id = ?5 AND status = ?6`).bind(texts.title, texts.animators, texts.source, now(), id, action === 'publish' ? 'waiting' : 'published').run();
+        const { meta } = await env.DB.prepare(`UPDATE posts SET title = ?1, animators = ?2, source = ?3, note = ?7, parent = NULLIF(?8, id), changed_at = ?4${action === 'publish' ? ", status = 'published', decided_at = ?4, seen = 0" : ''}
+            WHERE id = ?5 AND status = ?6`).bind(texts.title, texts.animators, texts.source, now(), id, action === 'publish' ? 'waiting' : 'published', texts.note, texts.parent).run();
         if (!meta.changes) return fail(404, 'missing');
     } else {
         return fail(404, 'missing');

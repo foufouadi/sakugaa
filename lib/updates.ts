@@ -11,6 +11,21 @@ export interface Update {
 
 export const UPDATES: { date: string; items: Update[] }[] = [
     {
+        date: '2026-12-29',
+        items: [
+            {
+                title: 'Post your own clips',
+                text: 'Got a cut you love that\'s not on here? You can now post it, up to 30 seconds. Say which anime it\'s from, who animated it if you know, and add a few words if there\'s something to look out for. If it goes with a clip that\'s already on the site, paste its link and each one will show the other. I check every clip first, then it goes in with all the rest, right at the top of Newest.',
+                link: { href: '/posts/new', label: 'Post a clip' },
+            },
+            {
+                title: 'Like a clip',
+                text: 'There\'s a Like button on every clip now. Favorites are still there to keep a clip for later, a like just says it\'s a good one.',
+                link: { href: '/animations', label: 'Find one you like' },
+            },
+        ],
+    },
+    {
         date: '2026-12-28',
         items: [
             {

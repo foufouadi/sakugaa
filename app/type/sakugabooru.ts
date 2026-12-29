@@ -37,6 +37,9 @@ export interface ClipCardData {
 }
 
 export interface ClipDetail extends ClipCardData {
+    /** Clip posté sur le site : ce que son auteur en dit, et le clip auquel il le relie. */
+    note?: string;
+    parent?: number | null;
     tags: { name: string; type: TagType }[];
     presumed: boolean;
     uploader: string;
