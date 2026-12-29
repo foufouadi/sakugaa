@@ -13,6 +13,7 @@ import { allowed, siteOrigin, type AccountEnv, type Database, type ReadyEnv } fr
 import { fail, json, readJson } from './http';
 import { jpegSize, readJpeg } from './jpeg';
 import { keptList, orNone, type Context } from './kept';
+import { LIKES_TABLE, prepareLikes } from './likes';
 import { currentUser, now, type SessionUser } from './session';
 
 const PREFIX = 'posts/';
@@ -38,6 +39,7 @@ async function prepare(db: Database): Promise<void> {
             status TEXT NOT NULL, title TEXT NOT NULL, animators TEXT NOT NULL, source TEXT NOT NULL, size INTEGER NOT NULL,
             file TEXT UNIQUE, hash TEXT, width INTEGER, height INTEGER, seconds REAL, reason TEXT, created_at INTEGER NOT NULL,
             decided_at INTEGER, changed_at INTEGER, seen INTEGER NOT NULL DEFAULT 1)`),
+        db.prepare(LIKES_TABLE),
         db.prepare('CREATE INDEX IF NOT EXISTS posts_status ON posts (status, decided_at)'),
         db.prepare('CREATE INDEX IF NOT EXISTS posts_user ON posts (user_id)'),
         db.prepare('CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID'),
@@ -67,7 +69,7 @@ async function deleteFiles(env: ReadyEnv, files: (string | null)[]): Promise<voi
     if (gone.length) await env.FRAMES?.delete(gone.flatMap(names)).catch(() => console.error('Clips des visiteurs : fichiers non effacés'));
 }
 /** Ce que les autres visiteurs ont laissé sur ces clips. */
-const forget = (db: Database, ids: number[]) => ['comments', 'favorites'].map(table =>
+const forget = (db: Database, ids: number[]) => ['comments', 'favorites', 'clip_likes'].map(table =>
     db.prepare(`DELETE FROM ${table} WHERE clip_id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(ids)));
 
 const newFile = () => [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2, '0')).join('');
@@ -207,6 +209,7 @@ export const unseenAnswers = (db: Database, userId: string) =>
 export async function removePostsOf(env: ReadyEnv, userId: string): Promise<void> {
     const posts = await orNone(env.DB.prepare('SELECT id, file FROM posts WHERE user_id = ?').bind(userId).all<{ id: number; file: string | null }>().then(({ results }) => results));
     if (!posts.length) return;
+    await prepareLikes(env.DB);
     await env.DB.batch([env.DB.prepare('DELETE FROM posts WHERE user_id = ?').bind(userId), ...forget(env.DB, posts.map(post => post.id))]);
     await Promise.all([deleteFiles(env, posts.map(post => post.file)), kept.refresh(env.DB)]);
 }

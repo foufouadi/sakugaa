@@ -27,6 +27,8 @@ const LIMITS = {
     tag: { each: 100, all: 2_000 },
     /** Les mêmes, sans compte. */
     openTag: { each: 20, all: 500 },
+    /** Likes mis ou retirés (voir likes.ts). */
+    like: { each: 300, all: 20_000 },
     /** Messages de la page de contact : chacun est un e-mail. */
     contact: { each: 10, all: 100 },
 };

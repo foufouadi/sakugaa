@@ -8,7 +8,7 @@ import type { Database } from '@/server/env';
 import { orNone } from '@/server/kept';
 import type { ClipCardData } from '@/app/type/sakugabooru';
 
-export interface PostedRow { id: number; title: string; animators: string; source: string; file: string; size: number; width: number; height: number; at: number; name: string }
+export interface PostedRow { id: number; title: string; animators: string; source: string; file: string; size: number; width: number; height: number; at: number; name: string; likes: number }
 
 /** Clips lus au plus pour les listes, les plus récents d'abord. */
 const MAX_LISTED = 2_000;
@@ -26,8 +26,13 @@ export function getPosting(): Posting {
 export async function readPosted(rest: string, ...values: number[]): Promise<PostedRow[]> {
     const { DB } = getCloudflareContext().env as { DB?: Database };
     if (!DB) return [];
-    const query = `SELECT p.id, p.title, p.animators, p.source, p.file, p.size, p.width, p.height, p.decided_at AS at, u.name ${PUBLISHED} ${rest}`;
-    return orNone(DB.prepare(query).bind(...values).all<PostedRow>().then(({ results }) => results));
+    const query = (likes: string) => `SELECT p.id, p.title, p.animators, p.source, p.file, p.size, p.width, p.height, p.decided_at AS at, u.name, ${likes} AS likes ${PUBLISHED} ${rest}`;
+    const run = (likes: string) => DB.prepare(query(likes)).bind(...values).all<PostedRow>().then(({ results }) => results);
+    // Tant que personne n'a rien aimé, la table des likes n'existe peut-être pas encore.
+    return orNone(run('(SELECT COUNT(*) FROM clip_likes l WHERE l.clip_id = p.id)').catch((error: unknown) => {
+        if (/no such table: clip_likes/i.test(String(error))) return run('0');
+        throw error;
+    }));
 }
 
 /** Comme sur les autres cartes : un nom court pour les longs titres, et sans « Series ». */
@@ -36,8 +41,8 @@ function nameOf(title: string): string {
     return shortTitle(toTag(name)) ?? name;
 }
 
-export const postedCard = ({ id, title, animators, file }: PostedRow): ClipCardData => ({
-    id, title: nameOf(title), animators, score: 0, isVideo: true, videoSrc: postVideo(file), frame: postImage(file), poster: '', explicit: false,
+export const postedCard = ({ id, title, animators, file, likes }: PostedRow): ClipCardData => ({
+    id, title: nameOf(title), animators, score: likes, isVideo: true, videoSrc: postVideo(file), frame: postImage(file), poster: '', explicit: false,
 });
 
 export interface PostedClip { id: number; at: number; tags: string[]; card: ClipCardData; row: PostedRow }

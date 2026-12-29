@@ -14,6 +14,7 @@ import { ClipTags } from '@/components/clip-tags';
 import { ClipVersions, CompareButton, CompareInvite } from '@/components/clip-versions';
 import { Comments } from '@/components/comments';
 import { FavoriteButton } from '@/components/favorite-button';
+import { LikeButton } from '@/components/like-button';
 import { JsonLd, Trail } from '@/components/json-ld';
 import { ShareButton } from '@/components/share-button';
 import { DownloadButton } from '@/components/download-button';
@@ -199,6 +200,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                             </div>
                             <div className="flex flex-wrap gap-2">
                                 {clip.versions.length > 0 && !bothStages(clip.versions) && <CompareButton />}
+                                <LikeButton key={clip.id} clipId={clip.id} />
                                 <FavoriteButton clip={card} />
                                 <ShareButton clipId={clip.id} title={clipLabel(clip)} isVideo={clip.isVideo} />
                                 <DownloadButton fileUrl={clip.fileUrl} clipId={clip.id} fileSize={clip.fileSize} ext={clip.ext} />

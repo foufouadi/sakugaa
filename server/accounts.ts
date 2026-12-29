@@ -19,11 +19,12 @@ import { finishLogin, startLogin } from './google';
 import { fail, json, readJson as readBody } from './http';
 import { acceptFix, keepMatch, listMatches, parseClips, redoMatch, refuseMatch } from './matches';
 import { PERIODS } from './period';
+import { LIKES_PATH, likesResponse } from './likes';
 import { isPublished, moderatePosts, postsResponse, removePostsOf, servePostFile, unseenAnswers } from './posts';
 import { listRemoved, removeClip, restoreClip } from './removed';
 import { clearedCookies, currentUser, now, type SessionUser } from './session';
 
-const ROUTES = /^\/api\/(auth|me|avatar|favorites|comments|notifications|posts|tags|admin)(\/|$)/;
+const ROUTES = /^\/api\/(auth|me|avatar|favorites|comments|notifications|posts|tags|likes|admin)(\/|$)/;
 const MAX_BODY = 1_000_000;
 const PAGE = 20;
 /** Réponses envoyées au plus pour une page de discussions : les dernières écrites. */
@@ -407,10 +408,11 @@ async function route(request: Request, url: URL, env: ReadyEnv, ctx: Context): P
 /** Répond aux adresses des comptes ; null pour tout le reste du site. */
 export async function accountResponse(request: Request, url: URL, env: AccountEnv, ctx: Context): Promise<Response | null> {
     if (!ROUTES.test(url.pathname)) return null;
-    // Proposer une étiquette ne demande pas de compte.
-    const open = (url.pathname === '/api/tags' || url.pathname === PART_PATH) && env.DB ? { ...env, DB: env.DB } : null;
+    // Proposer une étiquette ou aimer un clip ne demande pas de compte.
+    const liking = LIKES_PATH.test(url.pathname);
+    const open = (liking || url.pathname === '/api/tags' || url.pathname === PART_PATH) && env.DB ? { ...env, DB: env.DB } : null;
     try {
-        if (open) return await tagsResponse(request, url, open);
+        if (open) return await (liking ? likesResponse : tagsResponse)(request, url, open);
         if (!isReady(env)) return fail(503, 'unavailable');
         return await route(request, url, env, ctx);
     } catch (error) {

@@ -132,7 +132,7 @@ function withoutRefused(posts: SakugabooruPost[], search: string): SakugabooruPo
     return refused.length ? posts.filter(post => !refused.some(({ clips }) => clips.has(post.id))) : posts;
 }
 
-/** Clips postés sur le site, sous la même forme que ceux de Sakugabooru. Ils n'ont pas de note. */
+/** Clips postés sur le site, sous la même forme que ceux de Sakugabooru. Leur note : leurs likes. */
 const cards = new WeakMap<SakugabooruPost, ClipCardData>();
 async function getPostedPosts(search: string): Promise<SakugabooruPost[]> {
     const clips = await findPosted(search).catch(() => {
@@ -140,7 +140,7 @@ async function getPostedPosts(search: string): Promise<SakugabooruPost[]> {
         return [];
     });
     return clips.map(({ id, at, tags, card, row }) => {
-        const post: SakugabooruPost = { id, tags: tags.join(' '), created_at: at, author: row.name, source: row.source, score: 0, file_size: row.size, file_ext: 'mp4', file_url: card.videoSrc, rating: 's', width: row.width, height: row.height };
+        const post: SakugabooruPost = { id, tags: tags.join(' '), created_at: at, author: row.name, source: row.source, score: row.likes, file_size: row.size, file_ext: 'mp4', file_url: card.videoSrc, rating: 's', width: row.width, height: row.height };
         cards.set(post, card);
         return post;
     });
@@ -172,9 +172,9 @@ async function getMixed(search: string, page: number, limit: number, revalidate:
     const before = at > 1 ? (await read(at - 1)).posts.at(-1) : undefined;
     const last = found.posts.at(-1);
     const best = search.split(' ').includes('order:score');
-    // Par date, un clip posté vient juste après ceux de Sakugabooru mis en ligne avant lui. Par note, à la fin.
+    // Par date, un clip posté vient juste après ceux de Sakugabooru mis en ligne avant lui. Par note, selon ses likes ; sans aucun, à la fin.
     const known = [...(before ? [before] : []), ...found.posts, ...added.posts];
-    const ranks = new Map(posted.map(post => [post, best ? -1 : Math.max(-1, ...known.filter(other => timeOf(other) <= post.created_at).map(other => other.id + 0.5))]));
+    const ranks = new Map(posted.map(post => [post, best ? post.score || -1 : Math.max(-1, ...known.filter(other => timeOf(other) <= post.created_at).map(other => other.id + 0.5))]));
     const rank = (post: SakugabooruPost) => ranks.get(post) ?? (best ? post.score : post.id);
     const sorted = (list: SakugabooruPost[]) => list.toSorted((a, b) => rank(b) - rank(a) || timeOf(b) - timeOf(a) || b.id - a.id);
     const extras = [...added.posts, ...posted].filter(post => !before || rank(post) < rank(before));
