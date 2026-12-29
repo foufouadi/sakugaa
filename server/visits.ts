@@ -93,7 +93,7 @@ function placeOf(step: Pick<Step, 'path' | 'detail'>): string {
     if (path.startsWith('/clips/')) return 'Un clip';
     if (path.startsWith('/anime/')) return 'Page d\'un anime';
     if (path.startsWith('/artists/')) return 'Page d\'un animateur';
-    return ({ '/anime': 'Liste des anime', '/artists': 'Liste des animateurs', '/trending': 'Trending', '/favorites': 'Favoris', '/account': 'Compte', '/about': 'À propos', '/sakuga': 'What is sakuga?', '/updates': 'Updates' } as Record<string, string>)[path] ?? 'Autres pages';
+    return ({ '/anime': 'Liste des anime', '/artists': 'Liste des animateurs', '/trending': 'Trending', '/favorites': 'Favoris', '/account': 'Compte', '/about': 'À propos', '/sakuga': 'What is sakuga?', '/making-of': 'Making of', '/updates': 'Updates' } as Record<string, string>)[path] ?? 'Autres pages';
 }
 
 function median(values: number[]): number | null {

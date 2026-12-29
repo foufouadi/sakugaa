@@ -17,7 +17,7 @@ import { isRemoved } from '@/lib/removed';
 import { isFirstSeason, isSeasonTag, seasonOf } from '@/lib/season';
 import { COMPARABLE, isComparableSearch, NEWEST } from '@/lib/comparable';
 import { SOURCE_HEADERS } from '@/lib/source-headers';
-import { drawingStage } from '@/lib/stage';
+import { drawingStage, MIN_STEPS, STEPS, stepsOf } from '@/lib/stage';
 import type { ArtistTag, ClipCardData, ClipDetail, ClipVersion, SakugabooruPost, TagType } from '@/app/type/sakugabooru';
 
 const API = 'https://www.sakugabooru.com';
@@ -34,8 +34,9 @@ export { prettyTag };
 export const PAGE_SIZE = 18;
 /** Y a-t-il sans doute une page suivante ? Une page pleine a parfois quelques trous : clips sans fichier, ou retirés du site. */
 export const isFull = (clips: unknown[]) => clips.length > PAGE_SIZE * 0.8;
-/** Clips tout public, sans les documents de production. */
-export const SAFE_TAGS = 'rating:s -production_materials';
+/** Clips tout public ; puis les mêmes, sans les documents de production. */
+export const SAFE = 'rating:s';
+export const SAFE_TAGS = `${SAFE} -production_materials`;
 
 type TagTypes = Record<string, TagType>;
 
@@ -316,9 +317,13 @@ export const hasComparable = cache((search: string) => remembered(`has-comparabl
 }));
 
 async function getComparable(search: string, page: number, limit: number): Promise<ClipCardData[]> {
-    const ids = (await getComparableIds(search)).slice((page - 1) * limit, page * limit);
+    return getByIds((await getComparableIds(search)).slice((page - 1) * limit, page * limit));
+}
+
+/** Ces clips-là, dans cet ordre, au plus 100. « filter » : le même langage que la recherche. */
+export async function getByIds(ids: number[], filter = ''): Promise<ClipCardData[]> {
     if (!ids.length) return [];
-    const { posts, types } = await getPosts(`id:${ids.join(',')}`, limit, 1, 21_600);
+    const { posts, types } = await getPosts(`id:${ids.join(',')} ${filter}`.trim(), ids.length, 1, 21_600);
     const byId = new Map(posts.map(post => [post.id, post]));
     return ids.flatMap(id => {
         const post = byId.get(id);
@@ -459,11 +464,15 @@ async function getVersions(post: SakugabooruPost): Promise<ClipVersion[]> {
     if (!roots.length) return [];
     const families = await Promise.all(roots.map(id => getPosts(`parent:${id}`, 40, 1, 3600).catch(() => null)));
     const versions = new Map<number, ClipVersion>();
+    const tags = new Map<number, string[]>();
     for (const family of families) {
         for (const member of family?.posts ?? []) {
             const card = toCard(member, family!.types);
+            tags.set(member.id, member.tags.split(' '));
             versions.set(member.id, {
                 ...card,
+                width: member.width,
+                height: member.height,
                 stage: drawingStage(member.tags.split(' ')),
                 imageSrc: imageUrl(member.sample_url ?? member.file_url),
                 fullSrc: imageUrl(member.file_url),
@@ -471,7 +480,15 @@ async function getVersions(post: SakugabooruPost): Promise<ClipVersion[]> {
             });
         }
     }
-    return versions.size > 1 ? [...versions.values()].sort((a, b) => b.score - a.score) : [];
+    const list = [...versions.values()].sort((a, b) => b.score - a.score);
+    if (list.every(version => version.stage)) return versions.size > 1 ? list : [];
+    const steps = stepsOf(list.filter(version => version.stage).map(({ id }) => ({ id, tags: tags.get(id)! })));
+    if (new Set(steps.values()).size + 1 < MIN_STEPS) return versions.size > 1 ? list : [];
+    return list.map(version => {
+        const step = version.stage ? steps.get(version.id) : 'finished';
+        // Le même nom partout, sauf pour un dessin déjà montré à côté de l'image finie.
+        return step ? { ...version, step, stage: version.stage && (version.stage === 'Comparison' ? version.stage : STEPS[step].label) } : version;
+    });
 }
 
 export const getClip = cache(async (id: string): Promise<ClipDetail | null> => {

@@ -1,3 +1,5 @@
+import type { Step } from '@/lib/stage';
+
 /** Réponse brute de l'API Sakugabooru (champs utilisés par le site). */
 export interface SakugabooruPost {
     id: number;
@@ -61,6 +63,10 @@ export interface ClipDetail extends ClipCardData {
 export interface ClipVersion extends ClipCardData {
     /** Étape de fabrication, ou null pour l'animation terminée. */
     stage: string | null;
+    /** Son métier, quand le plan a assez d'étapes pour les montrer (voir stepsOf). Absent d'un fichier qui n'en illustre aucun. */
+    step?: Step;
+    width: number;
+    height: number;
     /** Version réduite, puis fichier d'origine. */
     imageSrc: string;
     fullSrc: string;

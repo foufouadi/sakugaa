@@ -116,6 +116,9 @@ export default async function SakugaPage() {
                         </p>
                         <CompareDemo href={COMPARISON.href} title={COMPARISON.title} left={COMPARISON.left} right={COMPARISON.right} />
                         <p className="mt-4 text-sm text-muted-foreground">{COMPARISON.title}, {COMPARISON.animators}</p>
+                        <p className="mt-6 text-muted-foreground">
+                            Some shots have even more to show: <Link href="/making-of" prefetch={false} className="text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">follow them from storyboard to screen</Link>.
+                        </p>
                     </div>
                 </section>
             )}

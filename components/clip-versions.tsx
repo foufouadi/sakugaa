@@ -4,6 +4,7 @@ import { Columns2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ClipImage } from "@/components/clip-image";
+import { ClipSteps, groupSteps } from "@/components/clip-steps";
 import { Thumbnail, thumbnailClass } from "@/components/clip-thumbnail";
 import { LinkPending } from "@/components/link-pending";
 import type { ClipVersion } from "@/app/type/sakugabooru";
@@ -48,10 +49,13 @@ const prepareTool = () => void loadTool().catch(() => {});
 
 const OPEN_COMPARE = 'sakugaa:compare';
 /** La fenêtre elle-même appartient à ClipVersions. */
-const openCompare = () => window.dispatchEvent(new Event(OPEN_COMPARE));
-const opener = { type: 'button', onClick: openCompare, onPointerEnter: prepareTool, onFocus: prepareTool } as const;
+const openCompare = (id = 0) => window.dispatchEvent(new CustomEvent(OPEN_COMPARE, { detail: id }));
+const opener = { type: 'button', onClick: () => openCompare(), onPointerEnter: prepareTool, onFocus: prepareTool } as const;
 
 const pickFrom = (side: ClipVersion[], ...ids: number[]) => ids.map(id => side.find(version => version.id === id)).find(Boolean) ?? side[0];
+
+/** Rien que des dessins en couleur, ou de tout. */
+const drawingsTitle = (drawings: ClipVersion[]) => (drawings.every(({ stage }) => stage === 'Color') ? 'Color' : 'Drawings');
 
 /** Image d'un calage déjà connu : les deux moitiés montrent alors le même instant. */
 const frameAt = (version: ClipVersion, time?: number) => version.frame && time !== undefined ? `${version.frame}?t=${time.toFixed(3)}` : version.frame;
@@ -67,6 +71,7 @@ export function CompareInvite({ versions, currentId }: { versions: ClipVersion[]
     // Qui regarde déjà un clip explicite n'a pas besoin d'un flou juste en dessous.
     const watched = versions.find(version => version.id === currentId);
     const blur = !watched?.explicit && (finished.explicit || drawing.explicit) ? 'blur-xl scale-110' : '';
+    const painted = drawingsTitle(stages.drawings) === 'Color';
     return (
         <button {...opener} className="group btn-smooth flex w-full items-center gap-4 sm:gap-6 rounded-2xl border border-border bg-card p-2.5 sm:p-3 text-left hover:border-white/35">
             <span aria-hidden="true" className="relative block aspect-video w-36 sm:w-60 shrink-0 overflow-hidden rounded-xl bg-black">
@@ -81,8 +86,8 @@ export function CompareInvite({ versions, currentId }: { versions: ClipVersion[]
                 <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-white" />
             </span>
             <span className="min-w-0 flex-1">
-                <span className="block text-base sm:text-lg font-bold text-foreground">See the drawings behind this clip</span>
-                <span className="mt-1 hidden sm:block text-sm text-muted-foreground">Watch the animation and its drawings side by side, frame by frame.</span>
+                <span className="block text-base sm:text-lg font-bold text-foreground">{painted ? 'See this clip before the final touches' : 'See the drawings behind this clip'}</span>
+                <span className="mt-1 hidden sm:block text-sm text-muted-foreground">{painted ? 'Watch the painted drawings and the finished animation side by side, frame by frame.' : 'Watch the animation and its drawings side by side, frame by frame.'}</span>
                 <span className="mt-1.5 inline-flex items-center gap-2 text-sm font-semibold text-foreground sm:hidden">
                     <Columns2 size={16} aria-hidden="true" /> Compare
                 </span>
@@ -128,20 +133,20 @@ export function ClipVersions({ versions, currentId }: { versions: ClipVersion[];
     const [comparing, setComparing] = useState(false);
     const [Tool, setTool] = useState<Tool | null>(null);
     const [failed, setFailed] = useState(false);
-    /** Autre version demandée par le lien (« &with= »), depuis /admin. */
+    /** Version demandée : par le lien (« &with= »), depuis /admin, ou par une étape. */
     const [wanted, setWanted] = useState(0);
     /** Place des réglages de l'outil, entre le titre et la croix. */
     const [bar, setBar] = useState<HTMLElement | null>(null);
     const resume = useRef<(() => void)[]>([]);
 
     useEffect(() => {
-        const open = (from: 'clip' | 'link') => {
+        const open = (from: 'clip' | 'link', id = 0) => {
             document.querySelectorAll('video').forEach(video => {
                 video.pause();
                 const release = stopLoading(video);
                 if (release) resume.current.push(release);
             });
-            setWanted(Number(new URLSearchParams(window.location.search).get('with')));
+            setWanted(id || Number(new URLSearchParams(window.location.search).get('with')));
             setComparing(true);
             dialogRef.current?.showModal();
             track('compare', from);
@@ -153,7 +158,7 @@ export function ClipVersions({ versions, currentId }: { versions: ClipVersion[];
                 window.location.replace(address);
             });
         };
-        const onButton = () => open('clip');
+        const onButton = (event: Event) => open('clip', (event as CustomEvent<number>).detail);
         window.addEventListener(OPEN_COMPARE, onButton);
         track('comparable');
         // Lien direct vers la comparaison, depuis l'accueil.
@@ -170,22 +175,30 @@ export function ClipVersions({ versions, currentId }: { versions: ClipVersion[];
     const mixed = bothStages(versions);
     const left = mixed ? mixed.finished : [current];
     const right = mixed ? mixed.drawings : versions.filter(version => version.id !== currentId);
-    const pick = (side: ClipVersion[]) => pickFrom(side, currentId, wanted) ?? current;
+    const pick = (side: ClipVersion[]) => pickFrom(side, wanted, currentId) ?? current;
+    const steps = groupSteps(versions);
+    /** Fiches de personnages et dessins sans étiquette précise : à voir, mais sans métier à nommer. */
+    const others = steps.length ? versions.filter(version => !version.step) : [];
 
     return (
         <section aria-labelledby="versions-title">
             <h2 id="versions-title" className="mb-4 text-lg font-bold text-foreground">
-                {mixed ? 'From drawings to screen' : 'Other versions'}
+                {steps.length ? 'How this shot was made' : mixed ? 'From drawings to screen' : 'Other versions'}
             </h2>
 
-            {mixed ? (
+            {steps.length > 0 ? (
+                <div className="space-y-6">
+                    <ClipSteps key={currentId} groups={steps} currentId={currentId} onCompare={openCompare} onNearCompare={prepareTool} />
+                    {others.length > 0 && <Group title="Also from this shot" versions={others} currentId={currentId} />}
+                </div>
+            ) : mixed ? (
                 <div className="flex flex-col sm:flex-row gap-5 sm:gap-6">
                     <Group title="Finished animation" versions={mixed.finished} currentId={currentId} className="sm:shrink-0 sm:max-w-[50%]" />
                     <div aria-hidden="true" className="hidden sm:block w-px shrink-0 bg-border" />
-                    <Group title="Drawings" versions={mixed.drawings} currentId={currentId} className="sm:flex-1" />
+                    <Group title={drawingsTitle(mixed.drawings)} versions={mixed.drawings} currentId={currentId} className="sm:flex-1" />
                 </div>
             ) : (
-                <Group title={current.stage ? 'Drawings' : 'Finished animation'} versions={versions} currentId={currentId} />
+                <Group title={current.stage ? drawingsTitle(versions) : 'Finished animation'} versions={versions} currentId={currentId} />
             )}
 
             <dialog
@@ -213,7 +226,7 @@ export function ClipVersions({ versions, currentId }: { versions: ClipVersion[];
                             <Tool
                                 bar={bar}
                                 left={{ title: mixed ? 'Finished animation' : 'This clip', versions: left, initial: pick(left) }}
-                                right={{ title: mixed ? 'Drawings' : 'Other version', versions: right, initial: pick(right) }}
+                                right={{ title: mixed ? drawingsTitle(mixed.drawings) : 'Other version', versions: right, initial: pick(right) }}
                             />
                         ) : (
                             <p role="status" className="m-auto text-sm text-muted-foreground">

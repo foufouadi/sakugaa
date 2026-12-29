@@ -1018,6 +1018,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     ];
     const timeline = <SharedTimeline player={leftRef} range={passage} onMove={moveBoth} />;
     const isDrawn = Boolean(rightClip.stage && !leftClip.stage);
+    const rightTitle = isDrawn && rightClip.stage === 'Color' ? 'Color' : right.title;
     const phase = fixing && linked && state ? phaseOf(state, kept, going) : null;
     /** Quelque chose est à toucher ou à lire sous les vidéos ; ensuite, elles reprennent cette place. */
     const choosing = phase === 'pick' || phase === 'find';
@@ -1095,10 +1096,10 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
                 : stacked ? `grid grid-cols-1 w-full max-w-[min(100%,124vh)] mx-auto mt-auto ${searching ? 'mb-auto' : ''}`
                     : `grid grid-cols-1 lg:grid-cols-2 my-auto ${bare ? 'gap-3 w-full max-w-[max(56rem,(100dvh-20.5rem)*32/9)] mx-auto' : 'gap-6'}`}>
                 <Side {...sides} foot={footOf(0)} title={left.title} versions={left.versions} selected={leftClip} playable={isPlayable(leftClip)} onSelect={pick(setLeftClip)} playerRef={leftRef} src={leftSrc} film={filmA ?? undefined} fps={fps?.[0]} startTime={openA} clip={stacked && leftOnTop ? LEFT_OF_CUT : undefined} />
-                <Side {...sides} foot={footOf(1)} title={right.title} versions={right.versions} selected={rightClip} playable={isPlayable(rightClip)} onSelect={pick(setRightClip)} playerRef={rightRef} src={rightSrc} film={filmB ?? undefined} fps={fps?.[1]} startTime={openB} clip={stacked && !leftOnTop ? RIGHT_OF_CUT : undefined} isEmpty={isEmpty} note={pieces && <NoMatchNote left={leftRef} placeAt={placeAt} silent={stacked} gray={gray} />} />
+                <Side {...sides} foot={footOf(1)} title={rightTitle} versions={right.versions} selected={rightClip} playable={isPlayable(rightClip)} onSelect={pick(setRightClip)} playerRef={rightRef} src={rightSrc} film={filmB ?? undefined} fps={fps?.[1]} startTime={openB} clip={stacked && !leftOnTop ? RIGHT_OF_CUT : undefined} isEmpty={isEmpty} note={pieces && <NoMatchNote left={leftRef} placeAt={placeAt} silent={stacked} gray={gray} />} />
                 {stacked && !searching && (
                     <div className="relative z-[2] self-start [grid-area:1/1] aspect-video">
-                        <Reveal box={stageRef} input={cutRef} left={left.title} right={right.title} />
+                        <Reveal box={stageRef} input={cutRef} left={left.title} right={rightTitle} />
                     </div>
                 )}
             </div>
