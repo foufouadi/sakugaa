@@ -214,9 +214,8 @@ const MOSTLY = 0.8;
 /**
  * Des dessins filmés plus lentement ou plus vite que l'animation, à un rythme régulier : au moins trois images montrées dans ce plan
  * sont sur la même ligne. Tout le plan la suit alors, en passant par chacune ; null si le rythme est celui de l'animation, ou change.
- * Un plan qui passait déjà tout près de ces images garde ses dessins (« before »), plus précis que cette ligne : seul le petit écart est rattrapé.
  */
-function steadyIn({ b }: Pick<Scene, 'b'>, shot: Shot, points: Point[], before: number[]): { first: number; drawings: number[] } | null {
+function steadyIn({ b }: Pick<Scene, 'b'>, shot: Shot, points: Point[]): { first: number; drawings: number[] } | null {
     const own = points.filter(({ image }) => within(shot, image)).sort((x, y) => x.image - y.image);
     const [start, end] = [own[0], own.at(-1)];
     if (own.length < MIN_STEADY || !start || !end) return null;
@@ -234,19 +233,36 @@ function steadyIn({ b }: Pick<Scene, 'b'>, shot: Shot, points: Point[], before: 
         return Math.round(from.drawing + (image - from.image) * (to.drawing - from.drawing) / (to.image - from.image));
     };
     const images = Array.from({ length: shot[1] - shot[0] + 1 }, (_, at) => shot[0] + at).filter(image => within([0, b.images.length - 1], lineAt(image)));
+    return { first: images[0]!, drawings: images.map(lineAt) };
+}
+
+/**
+ * Dessins de ce plan quand il est déjà presque bon (« before ») ; null s'il faut le chercher. Le dessin montré était déjà là : rien
+ * ne bouge. Des dessins à leur propre rythme, qui passent tout près des images montrées, le gardent : seul le petit écart est
+ * rattrapé, car une recherche au rythme de l'animation les décalerait.
+ */
+function keptIn({ b }: Pick<Scene, 'b'>, [first, last]: Shot, points: Point[], shown: number, before: number[]): number[] | null {
+    const old = before.slice(first, last + 1);
+    const own = points.filter(({ image }) => within([first, last], image)).sort((x, y) => x.image - y.image);
     const gapAt = ({ image, drawing }: Point) => drawing - before[image]!;
-    const isClose = own.every(point => before[point.image]! >= 0 && Math.abs(gapAt(point)) <= HOLE) && images.filter(image => before[image]! >= 0).length >= images.length * MOSTLY;
-    if (!isClose) return { first: images[0]!, drawings: images.map(lineAt) };
+    if (!own.length || own.some(point => before[point.image]! < 0 || Math.abs(gapAt(point)) > HOLE)) return null;
+    const isRight = own.some(point => point.image === shown && gapAt(point) === 0);
+    // À partir de trois images montrées, un plan plein de trous se cale mieux sur leur ligne.
+    const isFull = old.filter(other => other >= 0).length >= old.length * MOSTLY;
+    if (isRight && (isFull || own.length < MIN_STEADY)) return old;
+    const [from, to] = [old.findIndex(other => other >= 0), old.findLastIndex(other => other >= 0)];
+    if (!isFull || to - from < MIN_JUDGED || Math.abs((old[to]! - old[from]!) / (to - from) - 1) < OWN_PACE) return null;
     let highest = 0;
-    return { first: images[0]!, drawings: images.map(image => {
-        if (before[image]! < 0) return -1;
+    return old.map((other, at) => {
+        if (other < 0) return -1;
+        const image = first + at;
         const after = own.findIndex(point => point.image >= image);
-        const [from, to] = [own[after - 1], own[after]];
-        const gap = from && to ? gapAt(from) + (image - from.image) * (gapAt(to) - gapAt(from)) / (to.image - from.image) : gapAt(to ?? end);
+        const [left, right] = [own[after - 1], own[after]];
+        const gap = left && right ? gapAt(left) + (image - left.image) * (gapAt(right) - gapAt(left)) / (right.image - left.image) : gapAt(right ?? own.at(-1)!);
         // Jamais en arrière, ni hors des dessins.
-        highest = Math.min(b.images.length - 1, Math.max(highest, Math.round(before[image]! + gap)));
+        highest = Math.min(b.images.length - 1, Math.max(highest, Math.round(other + gap)));
         return highest;
-    }) };
+    });
 }
 
 /** Plan sans dessins, jusqu'aux images où le visiteur en a montré un. */
@@ -294,6 +310,12 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
     const drawn = all.filter(image => before[image]! >= 0).map(image => ({ image, drawing: before[image]! }));
     // Aucun dessin montré, et aucun ailleurs : il n'y a rien à calculer.
     if (!points.length && !drawn.length) return;
+    const kept = drawing === null ? null : keptIn(scene, shot, points, shown, before);
+    if (kept) {
+        if (kept.some((other, at) => other !== before[shot[0] + at]))
+            pieces = replacePart(pieces, { from: a.starts[shot[0]]!, to: a.starts[shot[1] + 1]! }, piecesOf([...Array.from({ length: shot[0] }, () => -1), ...kept], a.starts, b.starts));
+        return onStep(1, { pieces, more: false });
+    }
     const guides = points.length ? points.filter(({ image }) => image === shown) : drawn.filter(({ image }) => !within(shot, image));
     const guide = guides.length ? guides : points.length ? points : drawn;
     const framing = await framingOf(scene, [0, a.images.length - 1], guide.filter((_, at) => at % Math.ceil(guide.length / SAMPLED) === 0));
@@ -311,7 +333,7 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
     };
 
     // Le passage de l'image montrée. Un plan voisin qui n'avait aucun dessin n'en reçoit pas : la recherche se trompe rarement là-dessus.
-    const steady = drawing === null ? null : steadyIn(scene, shot, points, before);
+    const steady = drawing === null ? null : steadyIn(scene, shot, points);
     const steadyShot: Shot | null = steady && [steady.first, steady.first + steady.drawings.length - 1];
     const own = drawing === null ? null : steadyShot ? { first: steadyShot[0], last: steadyShot[1], sure: steadyShot } : passageAt(lines, shown) ?? { first: shot[0], last: shot[1], sure: shot };
     const had = ([first, last]: Shot) => before.slice(first, last + 1).some(other => other >= 0);
@@ -416,8 +438,13 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
         };
         const fit = (image: number, other: number) => route.fit(sampleOf(a, image), sampleOf(b, other));
         const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
-        /** Ressemblance là où le visiteur a montré ces dessins. */
-        const there = mean(placed.map(point => fit(point.image, point.drawing)));
+        /** Ressemblance là où le visiteur a montré ces dessins, et dans tout leur plan s'il est connu : quelques images seules jugent mal. */
+        const there = Math.max(mean(placed.map(point => fit(point.image, point.drawing))), steady ? mean(steady.drawings.map((other, at) => fit(steady.first + at, other))) : -Infinity);
+        /** Ressemblance de ces mêmes dessins à leur vraie place, quand tout le plan montré est connu. */
+        const atHome = (run: number[]) => (steady ? mean(run.map(image => {
+            const home = steady.drawings.reduce((best, other, at) => (Math.abs(other - now[image]!) < Math.abs(steady.drawings[best]! - now[image]!) ? at : best), 0);
+            return fit(steady.first + home, now[image]!);
+        })) : -Infinity);
         const places = passagesOf(scene, now);
         for (let first = 0; first < all.length; first++) {
             if (!isBackward(first)) continue;
@@ -425,7 +452,7 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
             while (isBackward(last + 1) && places[last + 1] === places[first]) last++;
             const run = all.slice(first, last + 1);
             const here = mean(run.map(image => fit(image, now[image]!)));
-            if (here < Math.max(EXPECTED, there * AS_GOOD)) put([first, last], run.map(() => -1));
+            if (here < Math.max(EXPECTED, there * AS_GOOD, atHome(run) * AS_GOOD)) put([first, last], run.map(() => -1));
             first = last;
         }
     };
