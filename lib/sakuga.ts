@@ -17,9 +17,9 @@ import { isRemoved } from '@/lib/removed';
 import { isFirstSeason, isSeasonTag, seasonOf } from '@/lib/season';
 import { COMPARABLE, isComparableSearch, NEWEST } from '@/lib/comparable';
 import { isStagedSearch, STAGED } from '@/lib/staged';
-import counted from '@/data/making-of.json';
+import counted from '@/data/stages.json';
 import { SOURCE_HEADERS } from '@/lib/source-headers';
-import { drawingStage, MIN_STEPS, STEPS, stepsOf } from '@/lib/stage';
+import { drawingStage, MIN_STEPS, STEP_ORDER, STEPS, stepsOf, type Step } from '@/lib/stage';
 import type { ArtistTag, ClipCardData, ClipDetail, ClipVersion, SakugabooruPost, TagType } from '@/app/type/sakugabooru';
 
 const API = 'https://www.sakugabooru.com';
@@ -218,9 +218,22 @@ function describe(post: SakugabooruPost, types: TagTypes) {
     return { tags, title, animators: animatorNames, seriesTag };
 }
 
+/** Étapes connues de chaque clip (scripts/stages.ts). */
+const STEPS_OF = new Map(Object.entries(counted.steps).flatMap(([names, ids]) => {
+    const steps = names.split(' ') as Step[];
+    return ids.map(id => [id, steps] as const);
+}));
+const stageNames = (steps: Step[]) => [...steps, 'finished' as const].map(step => STEPS[step].label);
+
+/** Ce que montre un clip : ses étapes jusqu'à l'image finie ou, pour un dessin, la sienne. */
+function stagesOf({ id, tags }: SakugabooruPost): string[] {
+    const own = drawingStage(tags.split(' '));
+    return own ? [own] : stageNames(STEPS_OF.get(id) ?? []);
+}
+
 function toCard(post: SakugabooruPost, types: TagTypes): ClipCardData {
     const posted = cards.get(post);
-    if (posted) return posted;
+    if (posted) return { ...posted, stages: stagesOf(post) };
     const { title, animators } = describe(post, types);
     const isVideo = VIDEO_EXTS.has(post.file_ext);
     return {
@@ -234,6 +247,7 @@ function toCard(post: SakugabooruPost, types: TagTypes): ClipCardData {
         poster: posterUrl(post),
         explicit: post.rating === 'e',
         comparable: Boolean(post.parent_id || post.has_children),
+        stages: stagesOf(post),
     };
 }
 
@@ -322,16 +336,11 @@ async function getComparable(search: string, page: number, limit: number): Promi
     return getByIds((await getComparableIds(search)).slice((page - 1) * limit, page * limit));
 }
 
-/** Plans déjà comptés (scripts/making-of.ts), les mieux notés d'abord. */
-const COUNTED = (counted.shots as [number, string][]).map(([id]) => id);
-/** Pages de 100 dessins lues au plus depuis ce comptage : il en arrive environ 1 500 par an. */
+/** Pages de 100 dessins lues au plus depuis le comptage : il en arrive environ 1 500 par an. */
 const NEW_PAGES = 20;
-/** Vieux clips relus au plus, parce qu'un nouveau dessin vient de les rejoindre. */
-const MAX_FAMILIES = 30;
 
-/** Les plans comptés, et ceux que les dessins arrivés depuis ont complétés. */
-const getStaged = cache(() => remembered('staged', COMPARABLE_SECONDS, async (): Promise<number[]> => {
-    const known = new Set(COUNTED);
+/** Clips à plusieurs étapes, et étapes des clips que des dessins arrivés depuis le comptage ont complétés. */
+const getStaged = cache(() => remembered('stages', COMPARABLE_SECONDS, async (): Promise<{ staged: number[]; changed: [number, Step[]][] }> => {
     const fresh: SakugabooruPost[] = [];
     for (let page = 1; page <= NEW_PAGES; page++) {
         const { posts } = await getPosts(`production_materials id:>${counted.last}`, 100, page, COMPARABLE_SECONDS);
@@ -339,20 +348,28 @@ const getStaged = cache(() => remembered('staged', COMPARABLE_SECONDS, async ():
         if (!posts.length) break;
         fresh.push(...posts);
     }
-    const families = Map.groupBy(fresh.filter(post => post.parent_id && !known.has(post.parent_id)), post => post.parent_id!);
-    const enough = (posts: SakugabooruPost[]) => new Set(stepsOf(posts.map(({ id, tags }) => ({ id, tags: tags.split(' ') }))).values()).size + 1 >= MIN_STEPS;
-    // Un clip plus vieux que le comptage a peut-être déjà des dessins ; les siens d'alors ne changent plus, on les garde longtemps.
-    const older = [...families.keys()].filter(id => id <= counted.last && !enough(families.get(id)!)).sort((a, b) => b - a).slice(0, MAX_FAMILIES);
-    await Promise.all(older.map(async id => {
-        const { posts } = await getPosts(`parent:${id} production_materials id:<=${counted.last}`, 100, 1, 2_592_000);
-        families.get(id)!.push(...posts);
-    }));
-    const found = [...families].filter(([, posts]) => enough(posts)).map(([id]) => id);
-    const chunks = Array.from({ length: Math.ceil(found.length / 100) }, (_, i) => found.slice(i * 100, (i + 1) * 100));
+    const families = Map.groupBy(fresh.filter(post => post.parent_id), post => post.parent_id!);
+    const changed = [...families].flatMap(([id, posts]): [number, Step[]][] => {
+        const found = new Set([...STEPS_OF.get(id) ?? [], ...stepsOf(posts.map(({ id: file, tags }) => ({ id: file, tags: tags.split(' ') }))).values()]);
+        return found.size ? [[id, STEP_ORDER.filter(step => found.has(step))]] : [];
+    });
+    const known = new Set(counted.staged);
+    const ids = changed.filter(([id, steps]) => steps.length + 1 >= MIN_STEPS && !known.has(id)).map(([id]) => id);
+    const chunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, (i + 1) * 100));
     const parents = await Promise.all(chunks.map(chunk => getPosts(`id:${chunk.join(',')} rating:s`, 100, 1, COMPARABLE_SECONDS)));
     const finished = parents.flatMap(({ posts }) => posts).filter(post => VIDEO_EXTS.has(post.file_ext) && !drawingStage(post.tags.split(' ')));
-    return [...COUNTED, ...finished.map(({ id }) => id)];
-}).catch(() => COUNTED));
+    return { staged: [...counted.staged, ...finished.map(({ id }) => id)], changed };
+}).catch(() => ({ staged: counted.staged, changed: [] })));
+
+/** Avec les dessins arrivés depuis le comptage. */
+async function withNewStages(clips: ClipCardData[]): Promise<ClipCardData[]> {
+    const changed = new Map((await getStaged()).changed);
+    return clips.map(clip => {
+        const steps = changed.get(clip.id);
+        // Un dessin garde le nom de son étape.
+        return steps && clip.stages?.at(-1) === STEPS.finished.label ? { ...clip, stages: stageNames(steps) } : clip;
+    });
+}
 
 /** Ceux d'une recherche, les plus récents ou les mieux notés d'abord. */
 const getStagedIds = cache((search: string) => remembered(`staged-list ${search}`, COMPARABLE_SECONDS, async (): Promise<number[]> => {
@@ -360,7 +377,7 @@ const getStagedIds = cache((search: string) => remembered(`staged-list ${search}
     const { season, others } = splitSeason(list.join(' '));
     const wanted = withoutOrder(season && season > 1 ? withSource(others, season) : others);
     const best = list.includes('order:score');
-    const ids = await getStaged();
+    const { staged: ids } = await getStaged();
     if (!wanted && !best) return ids.toSorted((a, b) => b - a);
     const chunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, (i + 1) * 100));
     const results = await Promise.all(chunks.map(chunk => getPosts(`id:${chunk.join(',')} ${wanted}`.trim(), 100, 1, COMPARABLE_SECONDS)));
@@ -371,7 +388,7 @@ const getStagedIds = cache((search: string) => remembered(`staged-list ${search}
 export const hasStaged = cache(async (search: string): Promise<boolean> => {
     if (!search) return true;
     const { posts } = await getPosts(comparableQuery(search).drawings, 100, 1, COMPARABLE_SECONDS);
-    const known = new Set(await getStaged());
+    const known = new Set((await getStaged()).staged);
     if (posts.some(post => post.parent_id && known.has(post.parent_id))) return true;
     return posts.length >= 100 && (await getStagedIds(search)).length > 0;
 });
@@ -381,10 +398,10 @@ export async function getByIds(ids: number[], filter = ''): Promise<ClipCardData
     if (!ids.length) return [];
     const { posts, types } = await getPosts(`id:${ids.join(',')} ${filter}`.trim(), ids.length, 1, 21_600);
     const byId = new Map(posts.map(post => [post.id, post]));
-    return ids.flatMap(id => {
+    return withNewStages(ids.flatMap(id => {
         const post = byId.get(id);
         return post ? [toCard(post, types)] : [];
-    });
+    }));
 }
 
 export async function getClips(tags = '', page = 1, limit = PAGE_SIZE, revalidate = 300): Promise<ClipCardData[]> {
@@ -395,12 +412,12 @@ export async function getClips(tags = '', page = 1, limit = PAGE_SIZE, revalidat
         // Le même appel que pour compter les clips : les pages de Sakugabooru ne sont lues qu'une fois.
         const first = await getFirstSeason(withoutOrder(others));
         const posts = others.includes('order:score') ? first?.posts : first?.posts.toSorted((a, b) => b.id - a.id);
-        if (first && posts) return posts.slice((page - 1) * limit, page * limit).map(p => toCard(p, first.types));
+        if (first && posts) return withNewStages(posts.slice((page - 1) * limit, page * limit).map(p => toCard(p, first.types)));
         return getClips(others, page, limit, revalidate);
     }
     if (season) return getClips(withSource(others, season), page, limit, revalidate);
     const { posts, types } = await getMixed(tags, page, limit, revalidate);
-    return posts.map(p => toCard(p, types));
+    return withNewStages(posts.map(p => toCard(p, types)));
 }
 
 /** Favoris publics d'un compte Sakugabooru, le dernier ajouté d'abord. Là-bas, un favori est un vote de 3. */

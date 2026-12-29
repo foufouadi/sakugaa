@@ -18,7 +18,6 @@ const navLinks = [
     { name: "Trending", href: "/trending", desc: "Top clips of the week and month" },
     { name: "Anime", href: "/anime", desc: "Most popular anime right now" },
     { name: "Animators", href: "/artists", desc: "Discover key animators" },
-    { name: "Making of", href: "/making-of", desc: "From the first sketch to the screen" },
     { name: "Updates", href: "/updates", desc: "What's new on the site" },
 ]
 

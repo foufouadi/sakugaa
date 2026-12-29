@@ -31,7 +31,9 @@ const nextConfig = {
         // Adresse de l'ancien site, encore connue de Google.
         return [{ source: '/login', destination: '/account', permanent: true },
             // Page « bientôt » retirée : les commentaires sont sous chaque clip.
-            { source: '/community', destination: '/', permanent: true }];
+            { source: '/community', destination: '/', permanent: true },
+            // Page remplacée par le filtre « All stages » de Clips.
+            { source: '/making-of', destination: '/animations?search=all_stages&sort=top', permanent: true }];
     },
     async headers() {
         return [

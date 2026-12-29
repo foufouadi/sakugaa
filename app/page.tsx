@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 import { HomeShowcase } from "@/components/home-showcase";
-import { FEATURED } from "@/lib/making-of";
+import { FEATURED } from "@/lib/staged";
 import { daysAgo, getClip, getClips, getTagCount, getTrendingSeries, SAFE_TAGS } from "@/lib/sakuga";
 
 export const dynamic = 'force-dynamic';

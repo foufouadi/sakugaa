@@ -9,6 +9,7 @@ import { ClipPlayer } from "@/components/clip-player";
 import { openCompare, prepareTool } from "@/components/clip-versions";
 import { calm, useWipe, WipeLayers } from "@/components/wipe";
 import type { ClipVersion } from "@/app/type/sakugabooru";
+import { ALL_STAGED } from "@/lib/staged";
 import { usePartPanel } from "@/lib/part-panel";
 import type { PlayerStart } from "@/lib/player-link";
 import { setShownVersion } from "@/lib/shown-version";
@@ -252,7 +253,7 @@ export function ClipStage({ groups, current, title, start, credits, guest = fals
             </div>
             <p className="mt-3 text-sm text-muted-foreground">
                 It&apos;s all from the same shot, but not always from the same moment.{' '}
-                {!guest && <Link href="/making-of" prefetch={false} className="whitespace-nowrap text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">More shots like this</Link>}
+                {!guest && <Link href={ALL_STAGED} prefetch={false} className="whitespace-nowrap text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">More shots like this</Link>}
             </p>
         </section>
     );

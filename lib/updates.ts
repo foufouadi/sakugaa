@@ -16,7 +16,7 @@ export const UPDATES: { date: string; items: Update[] }[] = [
             {
                 title: 'See how a cut was drawn',
                 text: 'Some clips now show every step, from the storyboard to what aired. Hit Play all and watch the drawings turn into the final cut. There are 650 of them, just hit All stages in Clips. The Dandadan one is my favorite',
-                link: { href: '/making-of', label: 'Take a look' },
+                link: { href: '/animations?search=all_stages&sort=top', label: 'Take a look' },
             },
             {
                 title: 'You can post clips now',

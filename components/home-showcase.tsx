@@ -83,7 +83,7 @@ export const COMPARISON = {
 /** Faux si l'un des deux clips a été retiré du site. */
 export const hasComparison = () => !isGone(COMPARISON.left.src) && !isGone(COMPARISON.right.src);
 
-/** Un plan à parcourir sans quitter l'accueil. Le titre parle de ce clip-là : à changer avec FEATURED (lib/making-of.ts). */
+/** Un plan à parcourir sans quitter l'accueil. Le titre parle de ce clip-là : à changer avec FEATURED (lib/staged.ts). */
 function MakingOf({ clip }: { clip: ClipDetail | null }) {
     const groups = groupSteps(clip?.versions ?? []);
     const current = clip?.rating === 's' && groups.length > 0 && clip.versions.find(version => version.id === clip.id);

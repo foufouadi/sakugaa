@@ -36,7 +36,7 @@ export function FavoritesList() {
     }
     return (
         <>
-            <ClipGrid clips={clips.slice(0, shown).map(clip => ({ ...clip, poster: lighter(clip.poster) }))} first />
+            <ClipGrid clips={clips.slice(0, shown).map(clip => ({ ...clip, poster: lighter(clip.poster), stages: [] }))} first />
             {clips.length > shown && (
                 <div className="mt-12 flex justify-center">
                     <button type="button" onClick={() => setShown(shown + STEP)} className="btn-smooth px-6 py-3 rounded-full bg-foreground text-background text-sm font-semibold hover:bg-white">

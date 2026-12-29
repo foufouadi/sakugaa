@@ -10,6 +10,7 @@ import { COMPARISON, hasComparison } from '@/components/home-showcase';
 import { LinkPending, PendingLabel } from '@/components/link-pending';
 import { MediaCard } from '@/components/media-card';
 import { ReadyFrames } from '@/components/ready-frames';
+import { ALL_STAGED } from '@/lib/staged';
 import { getClips, SAFE_TAGS } from '@/lib/sakuga';
 
 export const dynamic = 'force-dynamic';
@@ -117,7 +118,7 @@ export default async function SakugaPage() {
                         <CompareDemo href={COMPARISON.href} title={COMPARISON.title} left={COMPARISON.left} right={COMPARISON.right} />
                         <p className="mt-4 text-sm text-muted-foreground">{COMPARISON.title}, {COMPARISON.animators}</p>
                         <p className="mt-6 text-muted-foreground">
-                            Some shots have even more to show: <Link href="/making-of" prefetch={false} className="text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">follow them from storyboard to screen</Link>.
+                            Some shots have even more to show: <Link href={ALL_STAGED} prefetch={false} className="text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">follow them from storyboard to screen</Link>.
                         </p>
                     </div>
                 </section>

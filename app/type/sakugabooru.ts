@@ -36,6 +36,8 @@ export interface ClipCardData {
     explicit: boolean;
     /** Une autre version existe : sa page propose la comparaison. Absent des anciens favoris. */
     comparable?: boolean;
+    /** Noms de ses étapes, dans l'ordre. Absent des favoris. */
+    stages?: string[];
 }
 
 export interface ClipDetail extends ClipCardData {

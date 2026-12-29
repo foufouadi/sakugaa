@@ -37,6 +37,20 @@ export function ClipCard({ clip, priority, className }: { clip: ClipCardData; pr
     );
 }
 
+/** Sous chaque carte, ce qu'elle contient : « Layout → Key animation → Finished shot ». */
+function StageLine({ stages }: { stages: string[] }) {
+    return (
+        <p className="mt-2.5 flex flex-wrap gap-x-1.5 px-1 text-[13px] text-muted-foreground">
+            {stages.map((stage, i) => (
+                <span key={stage} className="whitespace-nowrap">
+                    {i > 0 && <span aria-hidden="true" className="mr-1.5 opacity-50">→</span>}
+                    {stage}
+                </span>
+            ))}
+        </p>
+    );
+}
+
 /** « first » : la liste commence en haut de la page. */
 export function ClipGrid({ clips, first = false }: { clips: ClipCardData[]; first?: boolean }) {
     return (
@@ -44,7 +58,12 @@ export function ClipGrid({ clips, first = false }: { clips: ClipCardData[]; firs
             {/* Pour les lecteurs d'écran, qui vont de titre en titre. */}
             {first && <h2 className="sr-only">Clips</h2>}
             <div className={CARD_GRID}>
-                {clips.map((clip, i) => <ClipCard key={clip.id} clip={clip} priority={first ? cardPriority(i) : undefined} />)}
+                {clips.map((clip, i) => (
+                    <div key={clip.id} className="min-w-0">
+                        <ClipCard clip={clip} priority={first ? cardPriority(i) : undefined} />
+                        {clip.stages && clip.stages.length > 0 && <StageLine stages={clip.stages} />}
+                    </div>
+                ))}
             </div>
         </>
     );

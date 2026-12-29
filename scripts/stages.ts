@@ -1,16 +1,15 @@
 /**
- * Plans qui ont au moins trois étapes de fabrication, pour /making-of et le filtre « All stages ». Sakugabooru ne sait pas les chercher : on lit tous
- * les documents de production, puis on les rassemble par plan (« parent »).
- * Le site ajoute seul les plans arrivés après « last » (voir lib/staged.ts) : à relancer une fois par an, ou si des étiquettes ont changé,
- * avec « npx tsx scripts/making-of.ts ». Environ 3 minutes, avec une pause entre les demandes.
- * La sélection du haut de la page est choisie à la main, dans data/making-of-picks.json.
+ * Étapes de fabrication de chaque clip, pour la ligne sous les cartes et le filtre « All stages » (au moins trois étapes).
+ * Sakugabooru ne sait pas les chercher : on lit tous les documents de production, puis on les rassemble par clip (« parent »).
+ * Le site ajoute seul les dessins arrivés après « last » (lib/sakuga.ts) : à relancer une fois par an, ou si des étiquettes ont changé,
+ * avec « npx tsx scripts/stages.ts ». Environ 3 minutes, avec une pause entre les demandes.
  */
 import * as fs from 'fs';
-import { drawingStage, MIN_STEPS, STEP_ORDER, stepsOf } from '../lib/stage';
+import { drawingStage, MIN_STEPS, STEP_ORDER, stepsOf, type Step } from '../lib/stage';
 
 interface Post { id: number; tags: string; score: number; rating: string; parent_id: number | null; has_children: boolean; file_url?: string; file_ext: string }
 
-const FILE = 'data/making-of.json';
+const FILE = 'data/stages.json';
 const PAGE = 1000;
 const PAUSE_MS = 3_000;
 const VIDEO = /^(mp4|webm|mov)$/;
@@ -42,16 +41,11 @@ async function main() {
         const root = post.parent_id ?? post.id;
         shots.set(root, [...shots.get(root) ?? [], post]);
     }
-    const steps = new Map([...shots].flatMap(([root, files]) => {
-        const stepOf = stepsOf(files.map(({ id, tags }) => ({ id, tags: tags.split(' ') })));
-        // Pour chaque étape, le fichier que la carte montrera : une vidéo d'abord, puis le mieux noté.
-        const best = [...files].sort((a, b) => Number(VIDEO.test(b.file_ext)) - Number(VIDEO.test(a.file_ext)) || b.score - a.score);
-        const found = STEP_ORDER.flatMap(step => {
-            const file = best.find(({ id }) => stepOf.get(id) === step);
-            return file ? [`${step}:${file.id}`] : [];
-        });
-        return found.length + 1 >= MIN_STEPS ? [[root, found] as const] : [];
+    const all = new Map([...shots].flatMap(([root, files]) => {
+        const found = new Set(stepsOf(files.map(({ id, tags }) => ({ id, tags: tags.split(' ') }))).values());
+        return found.size ? [[root, STEP_ORDER.filter(step => found.has(step))] as const] : [];
     }));
+    const steps = new Map([...all].filter(([, list]) => list.length + 1 >= MIN_STEPS));
 
     // L'image finie est presque toujours le parent ; sinon, on la cherche parmi ses enfants.
     const finished = new Map<number, Post>();
@@ -65,15 +59,19 @@ async function main() {
         if (best) finished.set(root, best);
     }
 
-    const all = [...steps].flatMap(([root, list]) => {
-        const post = finished.get(root);
-        return post ? [{ post, steps: list }] : [];
-    });
     // Comme dans Trending : les clips tout public, les mieux notés d'abord.
-    const kept = all.filter(({ post }) => post.rating === 's').sort((a, b) => b.post.score - a.post.score || b.post.id - a.post.id);
-    if (kept.length < 100) throw new Error(`only ${kept.length} shots found`);
-    fs.writeFileSync(FILE, `{"last":${Math.max(...drawings.keys())},"shots":[\n${kept.map(({ post, steps: list }) => JSON.stringify([post.id, list.join(' ')])).join(',\n')}\n]}\n`);
-    console.log(`✓ ${all.length} shots with ${MIN_STEPS} steps or more, ${kept.length} written`);
+    const staged = [...finished.values()].filter(post => post.rating === 's').sort((a, b) => b.score - a.score || b.id - a.id).map(({ id }) => id);
+    if (staged.length < 100) throw new Error(`only ${staged.length} shots found`);
+
+    // Clips rangés par étapes : « layout key » → leurs numéros. Un dessin, lui, dit déjà ce qu'il est.
+    const byClip = new Map<number, Step[]>([...all].flatMap(([root, list]) => {
+        const id = drawings.has(root) ? finished.get(root)?.id : root;
+        return id ? [[id, list]] : [];
+    }));
+    const groups = Map.groupBy([...byClip.keys()].sort((a, b) => a - b), id => byClip.get(id)!.join(' '));
+    const lines = [...groups].map(([names, ids]) => `${JSON.stringify(names)}:${JSON.stringify(ids)}`);
+    fs.writeFileSync(FILE, `{"last":${Math.max(...drawings.keys())},\n"staged":${JSON.stringify(staged)},\n"steps":{\n${lines.join(',\n')}\n}}\n`);
+    console.log(`✓ ${byClip.size} clips with drawings, ${staged.length} with ${MIN_STEPS} steps or more`);
 }
 
 main().catch((error: unknown) => {
