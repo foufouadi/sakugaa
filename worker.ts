@@ -12,6 +12,7 @@ import { frameKey, frameResponse, frameStoreKey, frameTime } from './lib/frame-k
 import { isIncomplete } from './lib/incomplete';
 import { keepPosting, type Posting } from './lib/posting';
 import { isRemovedFile, keepRemoved, type Removed } from './lib/removed';
+import { previewId, previewKey, previewResponse, previewStoreKey } from './lib/preview-image';
 import { damagedState, ROUTER_STATE } from './lib/router-state';
 import { smallKey, smallResponse, smallStoreKey, stillId } from './lib/small-image';
 import { accountResponse } from './server/accounts';
@@ -65,7 +66,7 @@ const BROKEN = /\$RX\(|data-dgst=|:E\{"digest"/;
 
 const pageCache = () => (globalThis as unknown as { caches: { default: Cache } }).caches.default;
 
-/** Image ou extrait déjà fabriqué : dans le cache de cette ville, sinon dans R2, commun à toutes les villes. */
+/** Image ou extrait déjà rangé : dans le cache de cette ville, sinon dans R2, commun à toutes les villes. */
 async function readyFile(key: string, name: string, toResponse: (file: ArrayBuffer) => Response, env: Env, ctx: Context): Promise<Response | undefined> {
     const hit = await pageCache().match(key);
     // Un échec récent y est noté aussi, en texte.
@@ -181,6 +182,8 @@ async function handle(request: Request, url: URL, env: Env, ctx: Context): Promi
         if (ready) return ready;
         return isPlainRobot(request) ? forRobot(`preview/${file.slice(0, 32).toLowerCase()}.jpg`) : next.fetch(request, env, ctx);
     }
+    const preview = previewId(url.pathname);
+    if (preview) return await readyFile(previewKey(preview), previewStoreKey(preview), previewResponse, env, ctx) ?? next.fetch(request, env, ctx);
     const drawing = url.pathname.startsWith(SMALL) ? url.pathname.slice(SMALL.length) : '';
     const id = stillId(drawing);
     if (id) {

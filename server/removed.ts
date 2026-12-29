@@ -5,6 +5,7 @@
 import { excerptName, EXCERPT_WIDTHS } from '../lib/excerpt';
 import { frameStoreKey, type FrameStore } from '../lib/frame-key';
 import type { Removed } from '../lib/removed';
+import { previewStoreKey } from '../lib/preview-image';
 import { smallStoreKey } from '../lib/small-image';
 import type { Database } from './env';
 import { keptList, orNone } from './kept';
@@ -41,10 +42,10 @@ export async function restoreClip(db: Database, id: number): Promise<void> {
     await kept.refresh(db);
 }
 
-/** Images et extraits fabriqués par le site : ils seront refaits si le clip revient. */
+/** Images et extraits gardés par le site : ils seront refaits si le clip revient. */
 async function deleteCopies(store: FrameStore, file: string): Promise<void> {
     // Une vidéo a une image par instant montré : « xxx.mp4.jpg », « xxx.mp4@1.500.jpg »…
-    const starts = [frameStoreKey(`${file}.mp4`).replace(/\.jpg$/, ''), smallStoreKey(file), ...EXCERPT_WIDTHS.map(width => excerptName(width, file))];
+    const starts = [frameStoreKey(`${file}.mp4`).replace(/\.jpg$/, ''), smallStoreKey(file), previewStoreKey(file), ...EXCERPT_WIDTHS.map(width => excerptName(width, file))];
     for (const prefix of starts) {
         for (let more = true; more;) {
             const { objects, truncated } = await store.list({ prefix });
