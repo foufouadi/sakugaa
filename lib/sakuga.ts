@@ -16,6 +16,8 @@ import { frameUrl, imageUrl, smallUrl, videoUrl } from '@/lib/proxy';
 import { isRemoved } from '@/lib/removed';
 import { isFirstSeason, isSeasonTag, seasonOf } from '@/lib/season';
 import { COMPARABLE, isComparableSearch, NEWEST } from '@/lib/comparable';
+import { isStagedSearch, STAGED } from '@/lib/staged';
+import counted from '@/data/making-of.json';
 import { SOURCE_HEADERS } from '@/lib/source-headers';
 import { drawingStage, MIN_STEPS, STEPS, stepsOf } from '@/lib/stage';
 import type { ArtistTag, ClipCardData, ClipDetail, ClipVersion, SakugabooruPost, TagType } from '@/app/type/sakugabooru';
@@ -320,6 +322,60 @@ async function getComparable(search: string, page: number, limit: number): Promi
     return getByIds((await getComparableIds(search)).slice((page - 1) * limit, page * limit));
 }
 
+/** Plans déjà comptés (scripts/making-of.ts), les mieux notés d'abord. */
+const COUNTED = (counted.shots as [number, string][]).map(([id]) => id);
+/** Pages de 100 dessins lues au plus depuis ce comptage : il en arrive environ 1 500 par an. */
+const NEW_PAGES = 20;
+/** Vieux clips relus au plus, parce qu'un nouveau dessin vient de les rejoindre. */
+const MAX_FAMILIES = 30;
+
+/** Les plans comptés, et ceux que les dessins arrivés depuis ont complétés. */
+const getStaged = cache(() => remembered('staged', COMPARABLE_SECONDS, async (): Promise<number[]> => {
+    const known = new Set(COUNTED);
+    const fresh: SakugabooruPost[] = [];
+    for (let page = 1; page <= NEW_PAGES; page++) {
+        const { posts } = await getPosts(`production_materials id:>${counted.last}`, 100, page, COMPARABLE_SECONDS);
+        // Une page peut être incomplète : les fichiers supprimés en sont retirés. Seule une page vide est la fin.
+        if (!posts.length) break;
+        fresh.push(...posts);
+    }
+    const families = Map.groupBy(fresh.filter(post => post.parent_id && !known.has(post.parent_id)), post => post.parent_id!);
+    const enough = (posts: SakugabooruPost[]) => new Set(stepsOf(posts.map(({ id, tags }) => ({ id, tags: tags.split(' ') }))).values()).size + 1 >= MIN_STEPS;
+    // Un clip plus vieux que le comptage a peut-être déjà des dessins ; les siens d'alors ne changent plus, on les garde longtemps.
+    const older = [...families.keys()].filter(id => id <= counted.last && !enough(families.get(id)!)).sort((a, b) => b - a).slice(0, MAX_FAMILIES);
+    await Promise.all(older.map(async id => {
+        const { posts } = await getPosts(`parent:${id} production_materials id:<=${counted.last}`, 100, 1, 2_592_000);
+        families.get(id)!.push(...posts);
+    }));
+    const found = [...families].filter(([, posts]) => enough(posts)).map(([id]) => id);
+    const chunks = Array.from({ length: Math.ceil(found.length / 100) }, (_, i) => found.slice(i * 100, (i + 1) * 100));
+    const parents = await Promise.all(chunks.map(chunk => getPosts(`id:${chunk.join(',')} rating:s`, 100, 1, COMPARABLE_SECONDS)));
+    const finished = parents.flatMap(({ posts }) => posts).filter(post => VIDEO_EXTS.has(post.file_ext) && !drawingStage(post.tags.split(' ')));
+    return [...COUNTED, ...finished.map(({ id }) => id)];
+}).catch(() => COUNTED));
+
+/** Ceux d'une recherche, les plus récents ou les mieux notés d'abord. */
+const getStagedIds = cache((search: string) => remembered(`staged-list ${search}`, COMPARABLE_SECONDS, async (): Promise<number[]> => {
+    const list = search.split(' ').filter(tag => tag && ![STAGED, COMPARABLE, NEWEST].includes(tag) && !/^-?production_materials$/.test(tag));
+    const { season, others } = splitSeason(list.join(' '));
+    const wanted = withoutOrder(season && season > 1 ? withSource(others, season) : others);
+    const best = list.includes('order:score');
+    const ids = await getStaged();
+    if (!wanted && !best) return ids.toSorted((a, b) => b - a);
+    const chunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, (i + 1) * 100));
+    const results = await Promise.all(chunks.map(chunk => getPosts(`id:${chunk.join(',')} ${wanted}`.trim(), 100, 1, COMPARABLE_SECONDS)));
+    return results.flatMap(({ posts }) => posts).sort((a, b) => (best && b.score - a.score) || b.id - a.id).map(({ id }) => id);
+}));
+
+/** Y en a-t-il dans cette recherche ? D'après ses dessins, déjà lus pour « hasComparable ». */
+export const hasStaged = cache(async (search: string): Promise<boolean> => {
+    if (!search) return true;
+    const { posts } = await getPosts(comparableQuery(search).drawings, 100, 1, COMPARABLE_SECONDS);
+    const known = new Set(await getStaged());
+    if (posts.some(post => post.parent_id && known.has(post.parent_id))) return true;
+    return posts.length >= 100 && (await getStagedIds(search)).length > 0;
+});
+
 /** Ces clips-là, dans cet ordre, au plus 100. « filter » : le même langage que la recherche. */
 export async function getByIds(ids: number[], filter = ''): Promise<ClipCardData[]> {
     if (!ids.length) return [];
@@ -332,6 +388,7 @@ export async function getByIds(ids: number[], filter = ''): Promise<ClipCardData
 }
 
 export async function getClips(tags = '', page = 1, limit = PAGE_SIZE, revalidate = 300): Promise<ClipCardData[]> {
+    if (isStagedSearch(tags.split(' '))) return getByIds((await getStagedIds(tags)).slice((page - 1) * limit, page * limit));
     if (isComparableSearch(tags.split(' '))) return getComparable(tags, page, limit);
     const { season, others } = splitSeason(tags);
     if (season === 1) {
@@ -363,7 +420,7 @@ const VAGUE = new Set(['animated', 'effects', 'artist_unknown', 'presumed', 'tag
  */
 export const getRelated = cache(async (search: string, hasAnime: boolean): Promise<string[]> => {
     const tags = search.split(' ').filter(Boolean);
-    const { season, others } = splitSeason(tags.filter(tag => tag !== COMPARABLE).join(' '));
+    const { season, others } = splitSeason(tags.filter(tag => tag !== COMPARABLE && tag !== STAGED).join(' '));
     const wanted = !others && !season ? `order:score date:>=${daysAgo(PERIODS.week)} ${SAFE_TAGS}`
         : `${season && season > 1 ? withSource(withoutOrder(others), season) : withoutOrder(others)} order:score`;
     const first = season === 1 ? await getFirstSeason(withoutOrder(others)) : null;
@@ -615,6 +672,7 @@ export async function getTopSeries(limit: number): Promise<ArtistTag[]> {
 
 /** Nombre exact de clips d'une recherche (l'API JSON ne le donne pas, la version XML oui). */
 export async function getClipCount(tags: string): Promise<number | null> {
+    if (isStagedSearch(tags.split(' '))) return (await getStagedIds(tags).catch(() => null))?.length ?? null;
     if (isComparableSearch(tags.split(' '))) return (await getComparableIds(tags).catch(() => null))?.length ?? null;
     const { season, others } = splitSeason(tags);
     if (season && season > 1) return getClipCount(withSource(others, season));

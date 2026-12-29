@@ -1,71 +1,47 @@
 import type { Metadata } from 'next';
+import { ArrowRight } from 'lucide-react';
+import Link from 'next/link';
 import { CARD_GRID, cardPriority, CONTAINER } from '@/components/card-grid';
-import { Pagination } from '@/components/pagination';
+import { PendingLabel } from '@/components/link-pending';
 import { ReadyFrames } from '@/components/ready-frames';
 import { ShotCard } from '@/components/shot-card';
-import { getOthers, getPicks, LAST_PAGE, type Shot } from '@/lib/making-of';
+import { getPicks } from '@/lib/making-of';
+import { ALL_STAGED } from '@/lib/staged';
 
 export const dynamic = 'force-dynamic';
 
-interface PageProps {
-    searchParams: Promise<{ page?: string | string[] }>;
-}
+export const metadata: Metadata = {
+    title: 'How anime shots are made',
+    description: 'Follow anime shots from the storyboard to the screen: layout, key animation, corrections, in-betweens, color and the finished cut.',
+    alternates: { canonical: '/making-of' },
+};
 
-const parse = async (searchParams: PageProps['searchParams']) =>
-    Math.min(LAST_PAGE, Math.max(1, parseInt(String((await searchParams).page ?? '1'), 10) || 1));
-
-const pageHref = (page: number) => (page > 1 ? `/making-of?page=${page}` : '/making-of');
-
-export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
-    const page = await parse(searchParams);
-    return {
-        title: `How anime shots are made${page > 1 ? `, page ${page}` : ''}`,
-        description: 'Follow anime shots from the storyboard to the screen: layout, key animation, corrections, in-betweens, color and the finished cut.',
-        alternates: { canonical: pageHref(page) },
-        ...(page > 1 && { robots: { index: false, follow: true } }),
-    };
-}
-
-/** « first » : la liste commence en haut de la page. */
-function ShotGrid({ shots, first }: { shots: Shot[]; first: boolean }) {
-    return (
-        <ul className={CARD_GRID}>
-            {shots.map(({ clip, steps }, i) => (
-                <li key={clip.id} className="min-w-0"><ShotCard clip={clip} steps={steps} priority={first ? cardPriority(i) : undefined} /></li>
-            ))}
-        </ul>
-    );
-}
-
-export default async function MakingOfPage({ searchParams }: PageProps) {
-    const page = await parse(searchParams);
-    const [picks, others] = await Promise.all([
-        page === 1 ? getPicks().catch(() => []) : [],
-        getOthers(page).catch(() => []),
-    ]);
-    const heading = 'text-2xl md:text-3xl font-bold tracking-tight mb-8';
+export default async function MakingOfPage() {
+    const picks = await getPicks().catch(() => []);
 
     return (
         <main className="min-h-screen bg-background text-foreground">
             <div className={`${CONTAINER} pt-32 pb-20`}>
                 <h1 className="text-4xl md:text-6xl font-bold tracking-tight leading-[1.02]">Making of</h1>
                 <p className="mt-4 mb-12 max-w-2xl text-base md:text-lg leading-relaxed text-muted-foreground">
-                    650 cuts with their original drawings. Storyboards, layouts, key animation, whatever we could find
+                    Some of the best cuts with their original drawings. Storyboards, layouts, key animation, whatever we could find
                 </p>
-                <ReadyFrames clips={(picks.length ? picks : others).map(({ clip }) => clip)} />
-                {picks.length > 0 && (
-                    <section aria-labelledby="picks" className="mb-20">
-                        <h2 id="picks" className={heading}>Start with these</h2>
-                        <ShotGrid shots={picks} first />
+                <ReadyFrames clips={picks.map(({ clip }) => clip)} />
+                {picks.length > 0 ? (
+                    <section aria-labelledby="picks">
+                        <h2 id="picks" className="text-2xl md:text-3xl font-bold tracking-tight mb-8">Start with these</h2>
+                        <ul className={CARD_GRID}>
+                            {picks.map(({ clip, steps }, i) => (
+                                <li key={clip.id} className="min-w-0"><ShotCard clip={clip} steps={steps} priority={cardPriority(i)} /></li>
+                            ))}
+                        </ul>
                     </section>
-                )}
-                <section aria-labelledby="others">
-                    <h2 id="others" className={picks.length ? heading : 'sr-only'}>All the others</h2>
-                    {others.length > 0
-                        ? <ShotGrid shots={others} first={!picks.length} />
-                        : <p className="py-24 text-center text-muted-foreground">These shots could not be loaded. Please try again in a minute.</p>}
-                    <Pagination page={page} hasNext={page < LAST_PAGE} href={pageHref} last={LAST_PAGE} />
-                </section>
+                ) : <p className="py-24 text-center text-muted-foreground">These shots could not be loaded. Please try again in a minute.</p>}
+                <div className="mt-14 flex justify-center">
+                    <Link href={ALL_STAGED} prefetch={false} className="group btn-smooth inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-foreground text-background text-sm font-semibold hover:bg-white">
+                        <PendingLabel>See all 650 <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" /></PendingLabel>
+                    </Link>
+                </div>
             </div>
         </main>
     );

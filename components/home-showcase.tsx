@@ -1,3 +1,4 @@
+import { ALL_STAGED } from "@/lib/staged";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
@@ -95,7 +96,7 @@ function MakingOf({ clip }: { clip: ClipDetail | null }) {
                     <p className="mt-3 text-muted-foreground leading-relaxed">
                         Same shots, from the first drawings to what aired. Click a stage or hit Play all
                     </p>
-                    <Link href="/making-of" prefetch={false} className="group btn-smooth mt-6 inline-flex items-center gap-2 px-6 py-3 rounded-full bg-foreground text-background text-sm font-semibold hover:bg-white">
+                    <Link href={ALL_STAGED} prefetch={false} className="group btn-smooth mt-6 inline-flex items-center gap-2 px-6 py-3 rounded-full bg-foreground text-background text-sm font-semibold hover:bg-white">
                         <PendingLabel>650 more like this <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" /></PendingLabel>
                     </Link>
                     <p className="mt-6 text-sm text-muted-foreground">

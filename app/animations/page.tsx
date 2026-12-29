@@ -14,7 +14,8 @@ import { EmptySearch } from '@/components/empty-search';
 import { animeHref, artistHref } from '@/lib/featured-artists';
 import { isSeasonTag, seasonOf } from '@/lib/season';
 import { COMPARABLE, isComparableSearch, NEWEST } from '@/lib/comparable';
-import { getAddedSeries, getAddedTags, getClipCount, getClips, getRelated, hasComparable, isFull, PAGE_SIZE, prettyTag, resolveAnime, resolveArtist } from '@/lib/sakuga';
+import { isStagedSearch, STAGED } from '@/lib/staged';
+import { getAddedSeries, getAddedTags, getClipCount, getClips, getRelated, hasComparable, hasStaged, isFull, PAGE_SIZE, prettyTag, resolveAnime, resolveArtist } from '@/lib/sakuga';
 
 export const dynamic = 'force-dynamic';
 
@@ -90,7 +91,7 @@ async function Suggested({ tags, hasAnime, top }: { tags: string[]; hasAnime: bo
 
 async function Results({ tags, page, anime, top }: { tags: string[]; page: number; anime: string[]; top: boolean }) {
     // Le filtre des dessins classe par note de lui-même ; la liste de Sakugabooru, par date.
-    const order = isComparableSearch(tags) ? (top ? [] : [NEWEST]) : (top ? ['order:score'] : []);
+    const order = isComparableSearch(tags) && !isStagedSearch(tags) ? (top ? [] : [NEWEST]) : (top ? ['order:score'] : []);
     const wanted = [...tags, ...order].join(' ');
     const [clips, total] = await Promise.all([getClips(wanted, page), getClipCount(wanted)]);
     const last = total === null ? undefined : Math.max(1, Math.min(5000, Math.ceil(total / PAGE_SIZE)));
@@ -148,7 +149,7 @@ async function Results({ tags, page, anime, top }: { tags: string[]; page: numbe
             )}
             <ReadyFrames clips={clips} />
             <ClipGrid clips={clips} first />
-            <Pagination page={page} hasNext={(isComparableSearch(tags) || isFull(clips)) && page < (last ?? 5000)} href={next => listHref(tags, next, top)} last={last} />
+            <Pagination page={page} hasNext={(isComparableSearch(tags) || isStagedSearch(tags) || isFull(clips)) && page < (last ?? 5000)} href={next => listHref(tags, next, top)} last={last} />
         </>
     );
 }
@@ -159,10 +160,12 @@ export default async function AnimationsPage({ searchParams }: PageProps) {
     const found = await Promise.all(tags.map(tag => tag.startsWith('-') ? null : resolveAnime(tag).catch(() => null)));
     const anime = tags.filter((_, i) => found[i]);
     // Un bouton qui mènerait à une page vide n'est pas montré. Sans réponse de Sakugabooru, on le laisse.
-    const others = tags.filter(tag => tag !== DRAWINGS && tag !== `-${DRAWINGS}` && tag !== COMPARABLE);
-    const [canCompare, drawn] = await Promise.all([
+    const others = tags.filter(tag => tag !== DRAWINGS && tag !== `-${DRAWINGS}` && tag !== COMPARABLE && tag !== STAGED);
+    const staged = isStagedSearch(tags);
+    const [canCompare, drawn, hasStages] = await Promise.all([
         isComparableSearch(tags) || hasComparable(others.join(' ')).catch(() => true),
         tags.includes(DRAWINGS) ? null : getClipCount([...others, DRAWINGS].join(' ')),
+        staged || hasStaged(others.join(' ')).catch(() => true),
     ]);
 
     return (
@@ -187,7 +190,7 @@ export default async function AnimationsPage({ searchParams }: PageProps) {
 
                     <div className="flex flex-wrap gap-2.5 items-center mt-1">
                         {drawn !== 0 && <Link
-                            href={listHref(tags.includes(DRAWINGS) ? tags.filter(t => t !== DRAWINGS) : [...tags.filter(t => t !== `-${DRAWINGS}`), DRAWINGS], 1, top)}
+                            href={listHref(tags.includes(DRAWINGS) ? tags.filter(t => t !== DRAWINGS) : [...tags.filter(t => t !== `-${DRAWINGS}` && t !== STAGED), DRAWINGS], 1, top)}
                             prefetch={false}
                             aria-current={tags.includes(DRAWINGS) ? 'true' : undefined}
                             className={`btn-smooth text-xs px-3.5 py-1.5 rounded-full font-medium border ${
@@ -199,7 +202,7 @@ export default async function AnimationsPage({ searchParams }: PageProps) {
                             <PendingLabel>Drawings only</PendingLabel>
                         </Link>}
                         {canCompare && <Link
-                            href={listHref(isComparableSearch(tags) ? tags.filter(t => t !== COMPARABLE) : [...tags.filter(t => t !== DRAWINGS && t !== `-${DRAWINGS}`), COMPARABLE], 1, top)}
+                            href={listHref(isComparableSearch(tags) ? tags.filter(t => t !== COMPARABLE) : [...others, COMPARABLE], 1, top)}
                             prefetch={false}
                             rel="nofollow"
                             aria-current={isComparableSearch(tags) ? 'true' : undefined}
@@ -210,6 +213,20 @@ export default async function AnimationsPage({ searchParams }: PageProps) {
                             }`}
                         >
                             <PendingLabel>Compare with drawings</PendingLabel>
+                        </Link>}
+                        {hasStages && <Link
+                            href={listHref(staged ? others : [...others, STAGED], 1, top)}
+                            prefetch={false}
+                            rel="nofollow"
+                            title="Clips with several stages, from the first drawings to the finished shot"
+                            aria-current={staged ? 'true' : undefined}
+                            className={`btn-smooth text-xs px-3.5 py-1.5 rounded-full font-medium border ${
+                                staged
+                                    ? 'bg-white text-black border-white'
+                                    : 'bg-card text-foreground border-border hover:border-white/30'
+                            }`}
+                        >
+                            <PendingLabel>All stages</PendingLabel>
                         </Link>}
                         <SortToggle
                             selected={top ? 1 : 0}

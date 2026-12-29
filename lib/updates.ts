@@ -15,7 +15,7 @@ export const UPDATES: { date: string; items: Update[] }[] = [
         items: [
             {
                 title: 'See how a cut was drawn',
-                text: 'Some clips now show every step, from the storyboard to what aired. Hit Play all and watch the drawings turn into the final cut. There are 650 of them in Making of, the Dandadan one is my favorite',
+                text: 'Some clips now show every step, from the storyboard to what aired. Hit Play all and watch the drawings turn into the final cut. There are 650 of them, just hit All stages in Clips. The Dandadan one is my favorite',
                 link: { href: '/making-of', label: 'Take a look' },
             },
             {

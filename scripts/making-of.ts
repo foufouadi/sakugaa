@@ -1,7 +1,8 @@
 /**
- * Plans qui ont au moins trois étapes de fabrication, pour la page /making-of. Sakugabooru ne sait pas les chercher : on lit tous
+ * Plans qui ont au moins trois étapes de fabrication, pour /making-of et le filtre « All stages ». Sakugabooru ne sait pas les chercher : on lit tous
  * les documents de production, puis on les rassemble par plan (« parent »).
- * À lancer à la main de temps en temps : « npx tsx scripts/making-of.ts ». Environ 3 minutes, avec une pause entre les demandes.
+ * Le site ajoute seul les plans arrivés après « last » (voir lib/staged.ts) : à relancer une fois par an, ou si des étiquettes ont changé,
+ * avec « npx tsx scripts/making-of.ts ». Environ 3 minutes, avec une pause entre les demandes.
  * La sélection du haut de la page est choisie à la main, dans data/making-of-picks.json.
  */
 import * as fs from 'fs';
@@ -71,7 +72,7 @@ async function main() {
     // Comme dans Trending : les clips tout public, les mieux notés d'abord.
     const kept = all.filter(({ post }) => post.rating === 's').sort((a, b) => b.post.score - a.post.score || b.post.id - a.post.id);
     if (kept.length < 100) throw new Error(`only ${kept.length} shots found`);
-    fs.writeFileSync(FILE, `[\n${kept.map(({ post, steps: list }) => JSON.stringify([post.id, list.join(' ')])).join(',\n')}\n]\n`);
+    fs.writeFileSync(FILE, `{"last":${Math.max(...drawings.keys())},"shots":[\n${kept.map(({ post, steps: list }) => JSON.stringify([post.id, list.join(' ')])).join(',\n')}\n]}\n`);
     console.log(`✓ ${all.length} shots with ${MIN_STEPS} steps or more, ${kept.length} written`);
 }
 
