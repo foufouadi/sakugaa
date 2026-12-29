@@ -4,20 +4,24 @@ import { ArrowRight } from "lucide-react";
 import { CARD_GRID, CONTAINER } from "@/components/card-grid";
 import { ClipCard, ClipGrid, clipLabel } from "@/components/clip-card";
 import { ClipImage } from "@/components/clip-image";
-import { CompareDemo } from "@/components/compare-demo";
+import { ClipStage } from "@/components/clip-stage";
+import { ClipVersions } from "@/components/clip-versions";
 import { HeroVideo } from "@/components/hero-video";
 import { HomeSearch } from "@/components/home-search";
 import { LinkPending, PendingLabel } from "@/components/link-pending";
 import { CompareBadge, MediaCard, ScoreBadge } from "@/components/media-card";
 import { ReadyFrames } from "@/components/ready-frames";
 import { animeHref } from "@/lib/featured-artists";
-import type { ClipCardData } from "@/app/type/sakugabooru";
+import type { ClipCardData, ClipDetail } from "@/app/type/sakugabooru";
 import { isGone, type TrendingSeries } from "@/lib/sakuga";
+import { groupSteps } from "@/lib/stage";
 
 interface HomeShowcaseProps {
     clips: ClipCardData[];
     period: "week" | "month";
     series: (TrendingSeries & { count: number | null })[];
+    /** Plan dont on montre les étapes. */
+    making: ClipDetail | null;
 }
 
 function Section({ id, title, link, children }: { id?: string; title: string; link: { label: string; href: string }; children: ReactNode }) {
@@ -78,30 +82,36 @@ export const COMPARISON = {
 /** Faux si l'un des deux clips a été retiré du site. */
 export const hasComparison = () => !isGone(COMPARISON.left.src) && !isGone(COMPARISON.right.src);
 
-function CompareShowcase() {
+/** Un plan à parcourir sans quitter l'accueil, de ses premiers dessins à l'image finie. */
+function MakingOf({ clip }: { clip: ClipDetail | null }) {
+    const groups = groupSteps(clip?.versions ?? []);
+    const current = clip?.rating === 's' && groups.length > 0 && clip.versions.find(version => version.id === clip.id);
+    if (!clip || !current) return null;
     return (
-        <section aria-labelledby="compare-title" className="pb-20 lg:pb-24">
-            <div className={CONTAINER}>
-                <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
-                    <div className="max-w-2xl">
-                        <h2 id="compare-title" className="text-2xl md:text-4xl font-bold tracking-tight text-foreground">See the drawings behind the animation</h2>
-                        <p className="mt-3 text-muted-foreground leading-relaxed">
-                            Some clips come with the original drawings. Sakugaa finds the matching frames
-                            for you, then plays both versions side by side, frame by frame.
-                        </p>
-                    </div>
-                    <Link href={COMPARISON.href} prefetch={false} className="group btn-smooth shrink-0 self-start lg:self-auto inline-flex items-center gap-2 px-6 py-3 rounded-full bg-foreground text-background text-sm font-semibold hover:bg-white">
-                        <PendingLabel>Compare this clip <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" /></PendingLabel>
+        <section aria-labelledby="making-title" className="pb-20 lg:pb-24">
+            <div className={`${CONTAINER} grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-10`}>
+                <div className="lg:self-center">
+                    <h2 id="making-title" className="text-2xl md:text-4xl font-bold tracking-tight text-foreground">See how a shot is made</h2>
+                    <p className="mt-3 text-muted-foreground leading-relaxed">
+                        Some clips come with the drawings behind them. Pick a stage to see what changes, or play them all.
+                    </p>
+                    <Link href="/making-of" prefetch={false} className="group btn-smooth mt-6 inline-flex items-center gap-2 px-6 py-3 rounded-full bg-foreground text-background text-sm font-semibold hover:bg-white">
+                        <PendingLabel>More shots like this <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" /></PendingLabel>
                     </Link>
+                    <p className="mt-6 text-sm text-muted-foreground">
+                        On screen: <Link href={`/clips/${clip.id}`} prefetch={false} className="text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">{clip.title}</Link>{clip.animators && `, ${clip.animators}`}
+                    </p>
                 </div>
-                <CompareDemo href={COMPARISON.href} title={COMPARISON.title} left={COMPARISON.left} right={COMPARISON.right} />
-                <p className="mt-4 text-sm text-muted-foreground">{COMPARISON.title}, {COMPARISON.animators}</p>
+                <div className="min-w-0 lg:col-span-2">
+                    <ClipStage guest groups={groups} current={current} title={clipLabel(clip)} start={{}} credits={undefined} />
+                    <ClipVersions hidden versions={clip.versions} currentId={clip.id} />
+                </div>
             </div>
         </section>
     );
 }
 
-export function HomeShowcase({ clips, period, series }: HomeShowcaseProps) {
+export function HomeShowcase({ clips, period, series, making }: HomeShowcaseProps) {
     const featured = clips.find(c => c.isVideo) ?? clips[0];
     const others = clips.filter(c => c !== featured);
     const quickTags = [
@@ -137,7 +147,7 @@ export function HomeShowcase({ clips, period, series }: HomeShowcaseProps) {
                 </section>
             )}
 
-            {hasComparison() && <CompareShowcase />}
+            <MakingOf clip={making} />
 
             {series.length > 0 && (
                 <Section title="Popular anime right now" link={{ label: "More anime", href: "/anime" }}>

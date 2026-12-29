@@ -24,7 +24,7 @@ interface ClipStageProps {
     title: string;
     start: PlayerStart;
     credits: ComponentProps<typeof ClipPlayer>['credits'];
-    /** Ailleurs que sur la page du clip : le lecteur garde son bouton de partage. */
+    /** Au milieu d'une autre page : la vidéo n'est chargée qu'à son approche, et s'arrête hors de l'écran. */
     guest?: boolean;
 }
 
@@ -40,6 +40,7 @@ export function ClipStage({ groups, current, title, start, credits, guest = fals
     const tabsRef = useRef<HTMLDivElement>(null);
 
     const [chosen, setChosen] = useState(current);
+    const [near, setNear] = useState(!guest);
     const [touring, setTouring] = useState(false);
     /** Étape arrivée à l'écran. */
     const [settled, setSettled] = useState(current.id);
@@ -107,6 +108,33 @@ export function ClipStage({ groups, current, title, start, credits, guest = fals
         window.addEventListener('resize', onResize);
         return () => window.removeEventListener('resize', onResize);
     }, []);
+
+    useEffect(() => {
+        const box = boxRef.current;
+        if (!guest || !box) return;
+        let paused: HTMLVideoElement | null = null;
+        const loading = new IntersectionObserver(([entry]) => {
+            if (!entry?.isIntersecting) return;
+            setNear(true);
+            loading.disconnect();
+        }, { rootMargin: '500px 0px' });
+        const watching = new IntersectionObserver(([entry]) => {
+            const video = box.querySelector('video');
+            if (!entry?.isIntersecting) {
+                setTouring(false);
+                paused = video && !video.paused ? video : null;
+                paused?.pause();
+            } else if (paused && paused === video) {
+                void video.play().catch(() => {});
+            }
+        });
+        loading.observe(box);
+        watching.observe(box);
+        return () => {
+            loading.disconnect();
+            watching.disconnect();
+        };
+    }, [boxRef, guest]);
 
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         const to = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: groups.length - 1 }[event.key];
@@ -197,9 +225,15 @@ export function ClipStage({ groups, current, title, start, credits, guest = fals
                 </div>
 
                 <div ref={boxRef} id={`${id}-screen`} role="tabpanel" aria-label={label || title} className="relative overflow-hidden bg-black">
-                    {shown.isVideo ? (
+                    {!near ? (
+                        // La place du lecteur et de ses commandes.
+                        <div className="pb-[9.0625rem] @2xl:pb-[6.5rem]">
+                            <div className="relative aspect-video max-h-(--screen) w-full"><ClipImage frame={shown.frame} poster={shown.poster} alt="" /></div>
+                        </div>
+                    ) : shown.isVideo ? (
                         <ClipPlayer
                             key={shown.id}
+                            guest={guest}
                             clipId={shown.id}
                             src={shown.videoSrc}
                             poster={shown.frame || shown.poster}

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 import { HomeShowcase } from "@/components/home-showcase";
-import { daysAgo, getClips, getTagCount, getTrendingSeries, SAFE_TAGS } from "@/lib/sakuga";
+import { FEATURED } from "@/lib/making-of";
+import { daysAgo, getClip, getClips, getTagCount, getTrendingSeries, SAFE_TAGS } from "@/lib/sakuga";
 
 export const dynamic = 'force-dynamic';
 
@@ -37,9 +38,10 @@ async function getSeries() {
 }
 
 export default async function Home() {
-    const [trending, series] = await Promise.all([
+    const [trending, series, making] = await Promise.all([
         getTrending().catch(() => ({ clips: [], period: 'week' as const })),
         getSeries().catch(() => []),
+        getClip(FEATURED).catch(() => null),
     ]);
-    return <HomeShowcase clips={trending.clips} period={trending.period} series={series} />;
+    return <HomeShowcase clips={trending.clips} period={trending.period} series={series} making={making} />;
 }

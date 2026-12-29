@@ -159,14 +159,14 @@ export function ClipVersions({ versions, currentId, hidden = false }: { versions
         };
         const onButton = (event: Event) => open('clip', (event as CustomEvent<number>).detail);
         window.addEventListener(OPEN_COMPARE, onButton);
-        track('comparable');
+        if (!hidden) track('comparable');
         // Lien direct vers la comparaison, depuis l'accueil.
         const request = new URLSearchParams(window.location.search).has('compare') ? requestAnimationFrame(() => open('link')) : 0;
         return () => {
             cancelAnimationFrame(request);
             window.removeEventListener(OPEN_COMPARE, onButton);
         };
-    }, []);
+    }, [hidden]);
 
     const current = versions.find(version => version.id === currentId);
     if (!current) return null;

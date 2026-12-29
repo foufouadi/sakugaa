@@ -13,13 +13,13 @@ const FILES_OF = new Map((shots as [number, string][]).map(([id, steps]) => [id,
     const [step, file] = entry.split(':');
     return { step: step as Step, file: Number(file) };
 })]));
-const [FIRST, ...PICKS] = picks.filter(id => FILES_OF.has(id));
+const PICKS = picks.filter(id => FILES_OF.has(id));
 const OTHERS = [...FILES_OF.keys()].filter(id => !picks.includes(id));
 /** Au plus, pour une même demande à Sakugabooru. */
 const BATCH = 100;
 
-/** Le plan montré en grand, en haut de la page. */
-export const FEATURED = String(FIRST ?? '');
+/** Le plan montré en grand sur l'accueil. */
+export const FEATURED = String(PICKS[0] ?? '');
 export const LAST_PAGE = Math.max(1, Math.ceil(OTHERS.length / PAGE_SIZE));
 
 /** Un clip retiré du site, ou qui n'est plus tout public, manque simplement. */

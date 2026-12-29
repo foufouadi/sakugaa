@@ -73,6 +73,8 @@ interface ClipPlayerProps {
     start?: PlayerStart;
     /** Lecteur principal de la page : son bouton de partage est à côté de Download. */
     primary?: boolean;
+    /** Au milieu d'une autre page : le clavier ne le pilote qu'une fois touché, sinon la barre d'espace ne ferait plus défiler. */
+    guest?: boolean;
     /** Sans commandes : la vue superposée a les siennes. */
     bare?: boolean;
     /** Lecture, pause et vitesse de ce lecteur valent pour les deux côtés. */
@@ -119,7 +121,7 @@ export function SpeedPicker({ speed, onChange, className = '' }: { speed: number
  * temps précise. Sans « film », c'est la vidéo du navigateur : sa cadence est mesurée pendant
  * la lecture, car le fichier vient d'un autre site et ne peut pas être analysé ici.
  */
-export function ClipPlayer({ ref, clipId, src, film, poster, width, height, title, start, primary = false, bare = false, together, onMove, credits }: ClipPlayerProps) {
+export function ClipPlayer({ ref, clipId, src, film, poster, width, height, title, start, primary = false, guest = false, bare = false, together, onMove, credits }: ClipPlayerProps) {
     const boxRef = useRef<HTMLDivElement>(null);
     const [own] = useState(() => (film ? new FilmVideo(film) : null));
     // Notre lecteur se pilote comme celui du navigateur.
@@ -510,14 +512,15 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
 
     useEffect(() => {
         const box = boxRef.current;
+        if (guest) return;
         const previous = keyboardOwner;
         keyboardOwner = box;
         return () => { if (keyboardOwner === box) keyboardOwner = previous?.isConnected ? previous : null; };
-    }, []);
+    }, [guest]);
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
-            if (keyboardOwner !== boxRef.current && keyboardOwner?.isConnected) return;
+            if (keyboardOwner !== boxRef.current && (guest || keyboardOwner?.isConnected)) return;
             if (event.ctrlKey || event.metaKey || event.altKey) return;
             const element = event.target as HTMLElement;
             if (element.matches('input:not([type=range]), textarea, select, [contenteditable]')) return;
@@ -534,7 +537,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [step, togglePlay, toggleFullscreen]);
+    }, [guest, step, togglePlay, toggleFullscreen]);
 
     return (
         <div ref={boxRef} onPointerDown={event => { keyboardOwner = event.currentTarget; }} className={`@container flex flex-col bg-black ${fullscreen ? 'fixed inset-0 z-[100] m-0 p-0 border-0 w-full h-dvh max-w-none max-h-none overflow-hidden text-foreground touch-pinch-zoom' : ''}`}>
