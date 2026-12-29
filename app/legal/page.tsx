@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function LegalNoticePage() {
     return (
-        <LegalPage title="Legal Notice" updated="December 28, 2026">
+        <LegalPage title="Legal Notice" updated="December 29, 2026">
             <LegalSection title="Publisher">
                 <p>
                     Sakugaa is an independent, non-commercial personal project published by Foued Attar, who is also its
@@ -48,23 +48,22 @@ export default function LegalNoticePage() {
                 </p>
                 <p>
                     Anyone can report a comment with its Report button or through the{" "}
-                    <Link href="/contact" className={legalLink}>contact form</Link>. Reports are reviewed by a person. We may
-                    remove a comment or picture, or block an account that breaks these rules. If you think we made a mistake, write to
-                    us and we will look at it again.
+                    <Link href="/contact" className={legalLink}>contact form</Link>. I read every report, and I may
+                    remove a comment or picture, or block an account that breaks these rules. If you think I made a mistake, write to
+                    me and I will look at it again.
                 </p>
             </LegalSection>
 
             <LegalSection title="Clips posted by visitors" id="posts">
                 <p>
-                    A clip must show one short animated cut, 30 seconds at most, and say which anime it comes from. No whole scenes, episodes or films, no
-                    private videos, nothing sexual, hateful or illegal. You are responsible for what you post: only send a clip you
-                    are allowed to share.
+                    Post a short piece of animation, 30 seconds at most. Nothing private, sexual, hateful or illegal. What you
+                    post is your responsibility.
                 </p>
                 <p>
-                    A person checks each clip before anyone else can see it. It may be refused, corrected or removed later, and you
-                    are told why. You can remove your own clips at any time from your{" "}
-                    <Link href="/account" className={legalLink}>account page</Link>. If a clip should not be there, tell us through
-                    the <Link href="/contact" className={legalLink}>contact form</Link> with its link.
+                    I check every clip before it goes on the site. I may fix its details, refuse it or remove it later, and I&apos;ll
+                    tell you why. You can remove yours whenever you like from your{" "}
+                    <Link href="/account" className={legalLink}>account page</Link>. If you see a clip that shouldn&apos;t be here,{" "}
+                    <Link href="/contact" className={legalLink}>send me its link</Link>.
                 </p>
             </LegalSection>
 

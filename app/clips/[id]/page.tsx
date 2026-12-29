@@ -262,7 +262,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                         </div>
                         {posted && (
                             <p className="mt-6 text-sm text-muted-foreground">
-                                Posted by a visitor. Something wrong with it? <Link href="/contact" prefetch={false} className="text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">Tell us</Link>.
+                                Posted by a visitor. Something wrong with it? <Link href="/contact" prefetch={false} className="text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">Tell me</Link>.
                             </p>
                         )}
                     </aside>

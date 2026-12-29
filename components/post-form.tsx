@@ -18,6 +18,13 @@ const mainButton = "btn-smooth inline-flex h-12 items-center rounded-full border
 const link = "text-foreground underline underline-offset-4";
 const LIMITS = `up to ${POST_MAX_SECONDS} seconds and ${POST_MAX_BYTES / 1e6} MB`;
 
+/** D'où vient le clip : de l'anime lui-même, ou déjà découpé par quelqu'un d'autre. */
+const ORIGINS = {
+    anime: { choice: 'From the anime itself', ask: 'Season and episode', example: 'Season 2, episode 5' },
+    online: { choice: 'I found it online', ask: 'Link to the clip', example: 'https://' },
+};
+type Origin = keyof typeof ORIGINS;
+
 /** Ce qui se règle en changeant de fichier. */
 const FILE_PROBLEMS: Record<string, string> = {
     missing: 'Choose a video first.',
@@ -63,6 +70,7 @@ function Form({ onSent }: { onSent: () => void }) {
     const [video, setVideo] = useState<Video | null>(null);
     const [problem, setProblem] = useState('');
     const [unknown, setUnknown] = useState(false);
+    const [origin, setOrigin] = useState<Origin | null>(null);
     /** Part déjà envoyée ; null quand rien ne part. */
     const [progress, setProgress] = useState<number | null>(null);
     const sending = useRef<AbortController | null>(null);
@@ -110,7 +118,7 @@ function Form({ onSent }: { onSent: () => void }) {
         }
     };
 
-    const picker = <input type="file" accept="video/mp4,video/quicktime,.mp4,.m4v,.mov" aria-label={video ? 'Choose another video' : 'Choose a video'} onChange={event => void choose(event)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />;
+    const picker = <input type="file" accept="video/mp4,video/quicktime,.mp4,.m4v,.mov" aria-label={video ? 'Replace this video' : 'Choose a video'} onChange={event => void choose(event)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />;
     const focus = "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-white";
 
     return (
@@ -123,8 +131,8 @@ function Form({ onSent }: { onSent: () => void }) {
                                 <ClipPlayer ref={playerRef} primary key={video.url} clipId={0} src={video.url} poster="" width={video.width} height={video.height} title="Your clip" />
                             </div>
                             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
-                                <p className="text-muted-foreground">The frame on screen when you send it becomes its picture: pause on the one you like.</p>
-                                <span className={`btn-smooth relative inline-flex min-h-11 items-center rounded-full border border-border bg-surface-muted px-5 font-medium text-foreground hover:border-white/35 ${focus}`}>Choose another video{picker}</span>
+                                <p className="text-muted-foreground">Pause on the frame you want as its picture.</p>
+                                <span className={`btn-smooth relative inline-flex min-h-11 items-center rounded-full border border-border bg-surface-muted px-5 font-medium text-foreground hover:border-white/35 ${focus}`}>Replace this video{picker}</span>
                             </div>
                         </>
                     ) : (
@@ -149,13 +157,26 @@ function Form({ onSent }: { onSent: () => void }) {
                         I don&apos;t know who animated it
                     </label>
                 </div>
-                <div>
-                    <label htmlFor="post-source" className={label}>Where it comes from <span className="font-normal text-muted-foreground">(an episode, a time or a link)</span></label>
-                    <input id="post-source" name="source" required maxLength={POST_TEXTS.source} autoComplete="off" className={field} />
-                </div>
+                <fieldset>
+                    <legend className={label}>Where did you get this clip?</legend>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        {(Object.keys(ORIGINS) as Origin[]).map(id => (
+                            <label key={id} className={`btn-smooth relative flex min-h-12 cursor-pointer items-center justify-center rounded-xl border px-4 text-sm font-medium ${focus} ${origin === id ? 'border-white bg-white text-black' : 'border-border bg-card text-foreground hover:border-white/35'}`}>
+                                <input type="radio" name="origin" value={id} required checked={origin === id} onChange={() => setOrigin(id)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+                                {ORIGINS[id].choice}
+                            </label>
+                        ))}
+                    </div>
+                    {origin && (
+                        <div key={origin} className="mt-4">
+                            <label htmlFor="post-source" className={label}>{ORIGINS[origin].ask}{origin === 'anime' && <span className="font-normal text-muted-foreground"> (or the name of the movie)</span>}</label>
+                            <input id="post-source" name="source" type={origin === 'online' ? 'url' : 'text'} required maxLength={POST_TEXTS.source} placeholder={ORIGINS[origin].example} autoComplete="off" className={field} />
+                        </div>
+                    )}
+                </fieldset>
                 <label className="flex items-start gap-3 text-sm text-muted-foreground">
                     <input type="checkbox" required className="mt-0.5 h-5 w-5 shrink-0 accent-white" />
-                    <span>My clip follows the <Link href="/legal#posts" target="_blank" className={link}>rules for posting</Link>: a short cut, not a whole scene or episode, and nothing private or illegal.</span>
+                    <span>I&apos;ve read the <Link href="/legal#posts" target="_blank" className={link}>rules</Link></span>
                 </label>
             </fieldset>
             <div>
@@ -180,7 +201,7 @@ export function PostForm({ open }: { open: boolean }) {
         return (
             <div className={card}>
                 <p>Sign in to post a clip.</p>
-                <p className="mt-2 mb-6 text-sm text-muted-foreground">Your name is shown next to it. Google only confirms that it is you: the site never receives your email or real name.</p>
+                <p className="mt-2 mb-6 text-sm text-muted-foreground">Your name will be shown next to it. The site never gets your email or real name from Google.</p>
                 <GoogleButton next="/posts/new" />
             </div>
         );
@@ -189,8 +210,8 @@ export function PostForm({ open }: { open: boolean }) {
     if (sent) {
         return (
             <div role="status" className={card}>
-                <p className="text-lg font-bold">Thank you! Your clip is on its way.</p>
-                <p className="mt-2 text-muted-foreground">Nobody else can see it until it has been checked. You will find the answer on your <Link href="/account" className={link}>account page</Link>.</p>
+                <p className="text-lg font-bold">Thank you! I got your clip.</p>
+                <p className="mt-2 text-muted-foreground">I&apos;ll check it before it goes on the site. The answer will be on your <Link href="/account" className={link}>account page</Link>.</p>
                 <button type="button" onClick={() => setSent(false)} className={`${mainButton} mt-6`}>Post another clip</button>
             </div>
         );
