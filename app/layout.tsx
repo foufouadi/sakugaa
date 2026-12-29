@@ -15,6 +15,9 @@ const dmSans = DM_Sans({
     display: "swap",
 });
 
+/** Le bouton « Post » dépend d'un réglage : une page fabriquée avec la mise en ligne ne le connaîtrait jamais. Le cache de worker.ts suffit. */
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
     title: {
         default: "Sakugaa",
