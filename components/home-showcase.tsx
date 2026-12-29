@@ -82,7 +82,7 @@ export const COMPARISON = {
 /** Faux si l'un des deux clips a été retiré du site. */
 export const hasComparison = () => !isGone(COMPARISON.left.src) && !isGone(COMPARISON.right.src);
 
-/** Un plan à parcourir sans quitter l'accueil, de ses premiers dessins à l'image finie. */
+/** Un plan à parcourir sans quitter l'accueil. Le titre parle de ce clip-là : à changer avec FEATURED (lib/making-of.ts). */
 function MakingOf({ clip }: { clip: ClipDetail | null }) {
     const groups = groupSteps(clip?.versions ?? []);
     const current = clip?.rating === 's' && groups.length > 0 && clip.versions.find(version => version.id === clip.id);
@@ -91,12 +91,12 @@ function MakingOf({ clip }: { clip: ClipDetail | null }) {
         <section aria-labelledby="making-title" className="pb-20 lg:pb-24">
             <div className={`${CONTAINER} grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-10`}>
                 <div className="lg:self-center">
-                    <h2 id="making-title" className="text-2xl md:text-4xl font-bold tracking-tight text-foreground">See how a shot is made</h2>
+                    <h2 id="making-title" className="text-2xl md:text-4xl font-bold tracking-tight text-foreground">How the Dandadan opening was drawn</h2>
                     <p className="mt-3 text-muted-foreground leading-relaxed">
-                        Some clips come with the drawings behind them. Pick a stage to see what changes, or play them all.
+                        Same shots, from the first drawings to what aired. Click a stage or hit Play all.
                     </p>
                     <Link href="/making-of" prefetch={false} className="group btn-smooth mt-6 inline-flex items-center gap-2 px-6 py-3 rounded-full bg-foreground text-background text-sm font-semibold hover:bg-white">
-                        <PendingLabel>More shots like this <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" /></PendingLabel>
+                        <PendingLabel>650 more like this <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" /></PendingLabel>
                     </Link>
                     <p className="mt-6 text-sm text-muted-foreground">
                         On screen: <Link href={`/clips/${clip.id}`} prefetch={false} className="text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">{clip.title}</Link>{clip.animators && `, ${clip.animators}`}

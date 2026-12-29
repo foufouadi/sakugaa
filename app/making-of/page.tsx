@@ -50,17 +50,17 @@ export default async function MakingOfPage({ searchParams }: PageProps) {
             <div className={`${CONTAINER} pt-32 pb-20`}>
                 <h1 className="text-4xl md:text-6xl font-bold tracking-tight leading-[1.02]">Making of</h1>
                 <p className="mt-4 mb-12 max-w-2xl text-base md:text-lg leading-relaxed text-muted-foreground">
-                    Every shot here comes with the work behind it. Open one to go through its stages.
+                    650 cuts with their original drawings. Storyboards, layouts, key animation, whatever we could find.
                 </p>
                 <ReadyFrames clips={(picks.length ? picks : others).map(({ clip }) => clip)} />
                 {picks.length > 0 && (
                     <section aria-labelledby="picks" className="mb-20">
-                        <h2 id="picks" className={heading}>Good ones to start with</h2>
+                        <h2 id="picks" className={heading}>Start with these</h2>
                         <ShotGrid shots={picks} first />
                     </section>
                 )}
                 <section aria-labelledby="others">
-                    <h2 id="others" className={picks.length ? heading : 'sr-only'}>More shots</h2>
+                    <h2 id="others" className={picks.length ? heading : 'sr-only'}>All the others</h2>
                     {others.length > 0
                         ? <ShotGrid shots={others} first={!picks.length} />
                         : <p className="py-24 text-center text-muted-foreground">These shots could not be loaded. Please try again in a minute.</p>}
