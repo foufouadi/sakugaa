@@ -42,8 +42,14 @@ async function main() {
         shots.set(root, [...shots.get(root) ?? [], post]);
     }
     const steps = new Map([...shots].flatMap(([root, files]) => {
-        const found = new Set(stepsOf(files.map(({ id, tags }) => ({ id, tags: tags.split(' ') }))).values());
-        return found.size + 1 >= MIN_STEPS ? [[root, STEP_ORDER.filter(step => found.has(step))] as const] : [];
+        const stepOf = stepsOf(files.map(({ id, tags }) => ({ id, tags: tags.split(' ') })));
+        // Pour chaque étape, le fichier que la carte montrera : une vidéo d'abord, puis le mieux noté.
+        const best = [...files].sort((a, b) => Number(VIDEO.test(b.file_ext)) - Number(VIDEO.test(a.file_ext)) || b.score - a.score);
+        const found = STEP_ORDER.flatMap(step => {
+            const file = best.find(({ id }) => stepOf.get(id) === step);
+            return file ? [`${step}:${file.id}`] : [];
+        });
+        return found.length + 1 >= MIN_STEPS ? [[root, found] as const] : [];
     }));
 
     // L'image finie est presque toujours le parent ; sinon, on la cherche parmi ses enfants.

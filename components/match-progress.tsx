@@ -22,7 +22,7 @@ export function showProgress(root: HTMLElement | null, { percent, received, size
                 : received ? `${loading}, ${megabytes(received)} MB` : single ? 'Opening the video' : 'Opening both videos';
     }
 
-    const canvas = picture && root.querySelectorAll('canvas')[side];
+    const canvas = picture && root.querySelectorAll<HTMLCanvasElement>('canvas[data-match]')[side];
     if (!canvas) return;
     const [fullWidth, fullHeight] = 'videoWidth' in picture ? [picture.videoWidth, picture.videoHeight] : 'naturalWidth' in picture ? [picture.naturalWidth, picture.naturalHeight] : [picture.displayWidth, picture.displayHeight];
     const scale = Math.min(canvas.width / fullWidth, canvas.height / fullHeight);
@@ -35,7 +35,7 @@ export function MatchPreview({ poster, bare }: { poster: string; bare: boolean }
     return (
         <div aria-hidden="true" className="relative">
             <img src={poster} alt="" className="block w-full aspect-video object-contain" />
-            <canvas width={854} height={480} className="absolute inset-x-0 top-0 w-full aspect-video" />
+            <canvas data-match width={854} height={480} className="absolute inset-x-0 top-0 w-full aspect-video" />
             {!bare && <div className="h-32 sm:h-[5.25rem]" />}
         </div>
     );

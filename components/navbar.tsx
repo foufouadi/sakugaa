@@ -18,8 +18,8 @@ const navLinks = [
     { name: "Trending", href: "/trending", desc: "Top clips of the week and month" },
     { name: "Anime", href: "/anime", desc: "Most popular anime right now" },
     { name: "Animators", href: "/artists", desc: "Discover key animators" },
+    { name: "Making of", href: "/making-of", desc: "From the first sketch to the screen" },
     { name: "Updates", href: "/updates", desc: "What's new on the site" },
-    { name: "About", href: "/about", desc: "About Sakugaa" },
 ]
 
 /** « posting » : tout le monde peut poster un clip en ce moment. */
@@ -243,7 +243,7 @@ export function Navbar({ posting }: { posting: boolean }) {
                                 <Link
                                     key={link.name}
                                     href={link.href}
-                                    prefetch={link.href === '/about' ? null : false}
+                                    prefetch={false}
                                     onClick={close}
                                     className="group flex items-center justify-between px-4 py-3.5 rounded-2xl hover:bg-surface-muted transition-colors"
                                 >

@@ -127,7 +127,7 @@ function stopLoading(video: HTMLVideoElement): (() => void) | null {
  * Les versions d'un même plan : l'animation terminée et les dessins qui ont servi
  * à la faire, avec une vue côte à côte pour les étudier ensemble.
  */
-export function ClipVersions({ versions, currentId }: { versions: ClipVersion[]; currentId: number }) {
+export function ClipVersions({ versions, currentId, hidden = false }: { versions: ClipVersion[]; currentId: number; /** Seulement la fenêtre de comparaison. */ hidden?: boolean }) {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const [comparing, setComparing] = useState(false);
     const [Tool, setTool] = useState<Tool | null>(null);
@@ -177,7 +177,7 @@ export function ClipVersions({ versions, currentId }: { versions: ClipVersion[];
     const pick = (side: ClipVersion[]) => pickFrom(side, wanted, currentId) ?? current;
     const steps = groupSteps(versions);
     /** Fiches de personnages et dessins sans étiquette précise : à voir, mais sans métier à nommer. */
-    const others = steps.length ? versions.filter(version => !version.step) : [];
+    const others = steps.length && !hidden ? versions.filter(version => !version.step) : [];
 
     return (
         // Sans rien à lister, il ne reste que la fenêtre de comparaison : elle ne prend pas de place, mais doit pouvoir s'ouvrir.

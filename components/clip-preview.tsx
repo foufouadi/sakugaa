@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Priority } from "@/components/card-grid";
 import { ClipImage } from "@/components/clip-image";
 import { SilentVideo } from "@/components/silent-video";
@@ -99,27 +99,13 @@ function PreviewVideo({ src }: { src: string }) {
     return <SilentVideo ref={ref} />;
 }
 
-interface ClipPreviewProps {
-    /** Vide pour une image fixe. */
-    videoSrc: string;
-    /** Première image nette de la vidéo. */
-    frame: string;
-    poster: string;
-    alt: string;
-    priority?: Priority | undefined;
-}
-
-/**
- * Première image du clip, puis la vidéo au survol de la carte parente, en commençant par un extrait léger.
- * La vidéo n'existe dans la page que pendant le survol : rien n'est téléchargé avant.
- */
-export function ClipPreview({ videoSrc, frame, poster, alt, priority }: ClipPreviewProps) {
-    const ref = useRef<HTMLDivElement>(null);
+/** Vrai pendant le survol de la carte parente ou, sur un écran tactile, quand elle est la plus proche du milieu. */
+export function useActiveCard(ref: RefObject<HTMLElement | null>, enabled: boolean): boolean {
     const [active, setActive] = useState(false);
 
     useEffect(() => {
         const element = ref.current;
-        if (!element || !videoSrc) return;
+        if (!element || !enabled) return;
 
         if (window.matchMedia('(hover: none)').matches) {
             return shouldSaveData() ? undefined : observeTouch(element, setActive);
@@ -146,7 +132,28 @@ export function ClipPreview({ videoSrc, frame, poster, alt, priority }: ClipPrev
             card.removeEventListener('focusin', start);
             card.removeEventListener('focusout', stop);
         };
-    }, [videoSrc]);
+    }, [ref, enabled]);
+
+    return active;
+}
+
+interface ClipPreviewProps {
+    /** Vide pour une image fixe. */
+    videoSrc: string;
+    /** Première image nette de la vidéo. */
+    frame: string;
+    poster: string;
+    alt: string;
+    priority?: Priority | undefined;
+}
+
+/**
+ * Première image du clip, puis la vidéo au survol de la carte parente, en commençant par un extrait léger.
+ * La vidéo n'existe dans la page que pendant le survol : rien n'est téléchargé avant.
+ */
+export function ClipPreview({ videoSrc, frame, poster, alt, priority }: ClipPreviewProps) {
+    const ref = useRef<HTMLDivElement>(null);
+    const active = useActiveCard(ref, Boolean(videoSrc));
 
     return (
         <div ref={ref} className="absolute inset-0 bg-surface-muted">

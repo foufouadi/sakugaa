@@ -1,9 +1,10 @@
 "use client";
 
 import { ArrowLeftRight, ChevronLeft, ChevronRight, Columns2, Layers2, Pause, Play, RotateCcw } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { ClipPlayer, iconButton, SpeedPicker, type ClipPlayerHandle, type Together } from "@/components/clip-player";
+import { playOpening, useWipe, WipeLayers, type Wipe } from "@/components/wipe";
 import { LEFT_OF_CUT, moveCut, Reveal, RIGHT_OF_CUT } from "@/components/reveal";
 import { SharedTimeline } from "@/components/shared-timeline";
 import { HoldButton } from "@/components/hold-button";
@@ -86,6 +87,8 @@ interface SideProps {
     isEmpty?: () => boolean;
     together?: Together | undefined;
     onMove: () => void;
+    /** Découvre la version suivante quand on en change. */
+    wipe: Wipe;
 }
 
 const SCREEN = 16 / 9;
@@ -116,7 +119,9 @@ function ready(video: HTMLVideoElement): Promise<void> {
     });
 }
 
-function Side({ title, versions, selected, playable, onSelect, playerRef, searching, src, film, startTime, fps, stacked, bare, clip, fit, note, foot, fixing, isEmpty, together, onMove }: SideProps) {
+function Side({ title, versions, selected, playable, onSelect, playerRef, searching, src, film, startTime, fps, stacked, bare, clip, fit, note, foot, fixing, isEmpty, together, onMove, wipe }: SideProps) {
+    const { boxRef, copyRef, edgeRef, reveal } = wipe;
+    useLayoutEffect(() => reveal(), [selected.id, reveal]);
     return (
         <section className={`min-w-0 ${stacked ? '[grid-area:1/1]' : ''}`} style={clip ? { clipPath: clip, zIndex: 1 } : undefined}>
             <h3 className={stacked ? 'sr-only' : `flex items-baseline gap-2 mb-2 font-bold text-foreground ${!bare ? '' : fixing ? 'max-lg:sr-only' : 'max-lg:mb-1 max-lg:text-sm'}`}>
@@ -127,7 +132,7 @@ function Side({ title, versions, selected, playable, onSelect, playerRef, search
                 </span>
                 {bare && playable && !searching && <FrameCount player={playerRef} film={film} fps={fps} isEmpty={isEmpty} />}
             </h3>
-            <div className={`relative rounded-2xl overflow-hidden border border-border ${playable || stacked ? 'bg-black' : ''}`}>
+            <div ref={boxRef} className={`relative rounded-2xl overflow-hidden border border-border ${playable || stacked ? 'bg-black' : ''}`}>
                 {playable && searching ? (
                     <MatchPreview poster={selected.frame || selected.poster} bare={bare} />
                 ) : playable ? (
@@ -152,6 +157,7 @@ function Side({ title, versions, selected, playable, onSelect, playerRef, search
                     </a>
                 )}
                 {note}
+                <WipeLayers copyRef={copyRef} edgeRef={edgeRef} />
             </div>
             {foot !== undefined && <div className="h-[var(--foot)] pt-1.5 lg:pt-2 flex items-center justify-center">{foot}</div>}
             {!stacked && !fixing && <VersionList versions={versions} selected={selected} onSelect={onSelect} className={bare ? 'hidden lg:flex' : 'flex'} />}
@@ -198,6 +204,11 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     const [rightClip, setRightClip] = useState(right.initial);
     const [overlaid, setStacked] = useState(false);
     const stageRef = useRef<HTMLDivElement>(null);
+    const wipeA = useWipe();
+    const wipeB = useWipe();
+    // Une seule fois, à l'ouverture.
+    const opening = useRef([wipeA, wipeB] as const);
+    useLayoutEffect(() => playOpening(...opening.current), []);
     const cutRef = useRef<HTMLInputElement>(null);
     const [playing, setPlaying] = useState(false);
     const [speed, setSpeed] = useState(1);
@@ -994,8 +1005,9 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         wasFixing.current = fixing;
     }, [fixing]);
 
-    const pick = (select: (version: ClipVersion) => void) => (version: ClipVersion) => {
+    const pick = (select: (version: ClipVersion) => void, side: Wipe) => (version: ClipVersion) => {
         pause();
+        if (version !== leftClip && version !== rightClip) side.copy(1);
         setAsked(0);
         select(version);
     };
@@ -1086,7 +1098,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
             </button>
         </div>
     );
-    const others = compact && !stacked ? [{ side: left, clip: leftClip, select: setLeftClip }, { side: right, clip: rightClip, select: setRightClip }].filter(({ side }) => side.versions.length > 1) : [];
+    const others = compact && !stacked ? [{ side: left, clip: leftClip, select: setLeftClip, wipe: wipeA }, { side: right, clip: rightClip, select: setRightClip, wipe: wipeB }].filter(({ side }) => side.versions.length > 1) : [];
 
     return (<>
         <div ref={rootRef} className="flex-1 min-h-0 flex flex-col">
@@ -1095,8 +1107,8 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
             <div ref={stageRef} className={(fixing && linked) || compact ? `fit-stage ${stacked ? 'fit-one' : ''} ${fixing ? `fix-stage ${choosing ? '[--foot:2.75rem] [--title:var(--foot)] lg:[--foot:3rem] lg:[--title:5rem] [@media(max-height:30rem)]:[--foot:2.375rem]' : 'lg:[--title:2rem]'}` : '[--title:1.5rem]'}`
                 : stacked ? `grid grid-cols-1 w-full max-w-[min(100%,124vh)] mx-auto mt-auto ${searching ? 'mb-auto' : ''}`
                     : `grid grid-cols-1 lg:grid-cols-2 my-auto ${bare ? 'gap-3 w-full max-w-[max(56rem,(100dvh-20.5rem)*32/9)] mx-auto' : 'gap-6'}`}>
-                <Side {...sides} foot={footOf(0)} title={left.title} versions={left.versions} selected={leftClip} playable={isPlayable(leftClip)} onSelect={pick(setLeftClip)} playerRef={leftRef} src={leftSrc} film={filmA ?? undefined} fps={fps?.[0]} startTime={openA} clip={stacked && leftOnTop ? LEFT_OF_CUT : undefined} />
-                <Side {...sides} foot={footOf(1)} title={rightTitle} versions={right.versions} selected={rightClip} playable={isPlayable(rightClip)} onSelect={pick(setRightClip)} playerRef={rightRef} src={rightSrc} film={filmB ?? undefined} fps={fps?.[1]} startTime={openB} clip={stacked && !leftOnTop ? RIGHT_OF_CUT : undefined} isEmpty={isEmpty} note={pieces && <NoMatchNote left={leftRef} placeAt={placeAt} silent={stacked} gray={gray} />} />
+                <Side {...sides} foot={footOf(0)} title={left.title} versions={left.versions} selected={leftClip} playable={isPlayable(leftClip)} onSelect={pick(setLeftClip, wipeA)} wipe={wipeA} playerRef={leftRef} src={leftSrc} film={filmA ?? undefined} fps={fps?.[0]} startTime={openA} clip={stacked && leftOnTop ? LEFT_OF_CUT : undefined} />
+                <Side {...sides} foot={footOf(1)} title={rightTitle} versions={right.versions} selected={rightClip} playable={isPlayable(rightClip)} onSelect={pick(setRightClip, wipeB)} wipe={wipeB} playerRef={rightRef} src={rightSrc} film={filmB ?? undefined} fps={fps?.[1]} startTime={openB} clip={stacked && !leftOnTop ? RIGHT_OF_CUT : undefined} isEmpty={isEmpty} note={pieces && <NoMatchNote left={leftRef} placeAt={placeAt} silent={stacked} gray={gray} />} />
                 {stacked && !searching && (
                     <div className="relative z-[2] self-start [grid-area:1/1] aspect-video">
                         <Reveal box={stageRef} input={cutRef} left={left.title} right={rightTitle} />
@@ -1197,10 +1209,10 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         {others.length > 0 && (
             <div className="shrink-0 h-9">
                 <div className="space-y-4 py-3">
-                    {others.map(({ side, clip, select }) => (
+                    {others.map(({ side, clip, select, wipe }) => (
                         <div key={side.title}>
                             <h3 className="text-sm font-bold text-foreground">Other versions: <span className="font-normal text-muted-foreground">{side.title}</span></h3>
-                            <VersionList versions={side.versions} selected={clip} onSelect={pick(select)} />
+                            <VersionList versions={side.versions} selected={clip} onSelect={pick(select, wipe)} />
                         </div>
                     ))}
                 </div>

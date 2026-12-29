@@ -7,6 +7,7 @@ import { ClipImage } from "@/components/clip-image";
 import { ClipImageViewer } from "@/components/clip-image-viewer";
 import { ClipPlayer } from "@/components/clip-player";
 import { openCompare, prepareTool } from "@/components/clip-versions";
+import { calm, useWipe, WipeLayers } from "@/components/wipe";
 import type { ClipVersion } from "@/app/type/sakugabooru";
 import { usePartPanel } from "@/lib/part-panel";
 import type { PlayerStart } from "@/lib/player-link";
@@ -15,9 +16,6 @@ import { STEPS, type StepGroup } from "@/lib/stage";
 
 /** Temps passé sur chaque étape quand elles défilent toutes seules. */
 const TOUR_MS = 3400;
-const WIPE_MS = 700;
-/** Au-delà, la nouvelle étape apparaît même si elle n'a pas fini de charger : le lecteur montre déjà sa première image. */
-const WAIT_MS = 1200;
 
 interface ClipStageProps {
     groups: StepGroup[];
@@ -26,31 +24,20 @@ interface ClipStageProps {
     title: string;
     start: PlayerStart;
     credits: ComponentProps<typeof ClipPlayer>['credits'];
+    /** Ailleurs que sur la page du clip : le lecteur garde son bouton de partage. */
+    guest?: boolean;
 }
 
 const pill = "btn-smooth inline-flex items-center justify-center gap-2 h-9 px-4 shrink-0 whitespace-nowrap rounded-full text-sm font-semibold touch-manipulation";
-const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Première image de l'étape, demandée dès que la souris s'en approche. */
 const prepare = (version: ClipVersion) => { new Image().src = version.isVideo ? version.frame || version.poster : version.imageSrc; };
 
-/** Se résout quand il y a quelque chose à voir. */
-function whenReady(media: Element | null | undefined): Promise<unknown> {
-    if (media instanceof HTMLVideoElement) {
-        return media.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA ? Promise.resolve() : new Promise(resolve => media.addEventListener('loadeddata', resolve, { once: true }));
-    }
-    return media instanceof HTMLImageElement ? media.decode().catch(() => {}) : Promise.resolve();
-}
-
 /** Un plan, de l'esquisse à l'écran : un seul grand écran, et une étape par onglet pour changer ce qu'il montre. */
-export function ClipStage({ groups, current, title, start, credits }: ClipStageProps) {
+export function ClipStage({ groups, current, title, start, credits, guest = false }: ClipStageProps) {
     const id = useId();
-    const boxRef = useRef<HTMLDivElement>(null);
+    const { boxRef, copyRef, edgeRef, copy, reveal } = useWipe();
     const tabsRef = useRef<HTMLDivElement>(null);
-    const copyRef = useRef<HTMLCanvasElement>(null);
-    const edgeRef = useRef<HTMLDivElement>(null);
-    /** Sens du passage en cours : 1 vers l'image finie, -1 vers l'esquisse. 0 : rien à animer. */
-    const heading = useRef(0);
 
     const [chosen, setChosen] = useState(current);
     const [touring, setTouring] = useState(false);
@@ -71,37 +58,12 @@ export function ClipStage({ groups, current, title, start, credits }: ClipStageP
     /** Tous les lecteurs ont les proportions de l'image finie. */
     const screen = groups.at(-1)!.files[0]!;
 
-    /** Garde une copie de l'écran, posée par-dessus le temps de découvrir la suite. */
-    const copyScreen = (next: ClipVersion) => {
-        const media = boxRef.current?.querySelector<HTMLVideoElement | HTMLImageElement>('video, img');
-        const canvas = copyRef.current;
-        const context = canvas?.getContext('2d');
-        if (!media || !canvas || !context || calm()) return false;
-        const isVideo = media instanceof HTMLVideoElement;
-        const [w, h] = isVideo ? [media.videoWidth, media.videoHeight] : [media.naturalWidth, media.naturalHeight];
-        if (!w || !h || (isVideo && media.readyState < HTMLMediaElement.HAVE_CURRENT_DATA)) return false;
-        const ratio = Math.min(2, window.devicePixelRatio);
-        const [width, height] = [media.clientWidth, media.clientHeight];
-        canvas.width = width * ratio;
-        // Une image fixe prend aussi la place des commandes : la copie la couvre en entier.
-        const whole = next.isVideo ? height : boxRef.current!.offsetHeight;
-        canvas.height = whole * ratio;
-        canvas.style.height = `${whole}px`;
-        const area = height * ratio;
-        const scale = Math.min(canvas.width / w, area / h);
-        context.fillStyle = '#131317';
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        context.fillStyle = '#000';
-        context.fillRect(0, 0, canvas.width, area);
-        context.drawImage(media, (canvas.width - w * scale) / 2, (area - h * scale) / 2, w * scale, h * scale);
-        return true;
-    };
-
     const show = (version: ClipVersion) => {
         if (version.id === shown.id) return;
         const next = groups.findIndex(({ files }) => files.includes(version));
         if (shown.isVideo && boxRef.current) setHeight(boxRef.current.offsetHeight);
-        heading.current = copyScreen(version) ? (next < index ? -1 : 1) : 0;
+        // Vers l'image finie, ou vers l'esquisse. Une image fixe prend aussi la place des commandes : la copie la couvre en entier.
+        copy(next < index ? -1 : 1, !version.isVideo);
         setChosen(version);
     };
     const pick = (version: ClipVersion) => {
@@ -109,35 +71,8 @@ export function ClipStage({ groups, current, title, start, credits }: ClipStageP
         show(version);
     };
 
-    // Le nouvel écran est déjà là, sous la copie de l'ancien : une ligne traverse l'image et le découvre.
-    useLayoutEffect(() => {
-        const copy = copyRef.current;
-        const edge = edgeRef.current;
-        const way = heading.current;
-        heading.current = 0;
-        if (!copy || !edge) return;
-        copy.style.visibility = way ? 'visible' : 'hidden';
-        edge.style.height = copy.style.height;
-        let animations: Animation[] = [];
-        let wanted = true;
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        void Promise.race([whenReady(boxRef.current?.querySelector('video, img')), new Promise(resolve => { timer = setTimeout(resolve, WAIT_MS); })]).then(() => {
-            if (!wanted) return;
-            setSettled(shown.id);
-            if (!way) return;
-            const timing = { duration: WIPE_MS, easing: 'cubic-bezier(0.65, 0, 0.2, 1)', fill: 'forwards' } as const;
-            animations = [
-                copy.animate({ clipPath: ['inset(0)', way > 0 ? 'inset(0 0 0 100%)' : 'inset(0 100% 0 0)'] }, timing),
-                edge.animate({ transform: way > 0 ? ['translateX(0)', 'translateX(100%)'] : ['translateX(100%)', 'translateX(0)'], opacity: [1, 1, 0], offset: [0, 0.9, 1] }, timing),
-            ];
-            animations[0]!.onfinish = () => { copy.style.visibility = 'hidden'; };
-        });
-        return () => {
-            wanted = false;
-            clearTimeout(timer);
-            for (const animation of animations) animation.cancel();
-        };
-    }, [shown.id]);
+    // Le nouvel écran est déjà là, sous la copie de l'ancien.
+    useLayoutEffect(() => reveal(() => setSettled(shown.id)), [shown.id, reveal]);
 
     // Les étapes l'une après l'autre, jusqu'à l'image finie.
     useEffect(() => {
@@ -271,22 +206,19 @@ export function ClipStage({ groups, current, title, start, credits }: ClipStageP
                             width={screen.width}
                             height={screen.height}
                             title={isCurrent ? title : `${title}, ${label}`}
-                            {...(isCurrent && { primary: true, start, credits })}
+                            {...(isCurrent && { primary: !guest, start, credits })}
                         />
                     ) : (
                         <div style={height ? { height } : undefined} className={height ? '' : 'aspect-video w-full max-h-(--screen)'}>
                             <ClipImageViewer key={shown.id} fill src={shown.imageSrc} fullSrc={shown.fullSrc} alt={`${title}, ${label}`} width={shown.width} height={shown.height} />
                         </div>
                     )}
-                    <canvas ref={copyRef} aria-hidden="true" className="pointer-events-none invisible absolute inset-x-0 top-0 w-full" />
-                    <div ref={edgeRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 opacity-0">
-                        <span className="absolute inset-y-0 left-0 w-0.5 -translate-x-1/2 bg-white shadow-[0_0_28px_6px_rgb(255_255_255/0.35)]" />
-                    </div>
+                    <WipeLayers copyRef={copyRef} edgeRef={edgeRef} />
                 </div>
             </div>
             <p className="mt-3 text-sm text-muted-foreground">
                 It&apos;s all from the same shot, but not always from the same moment.{' '}
-                <Link href="/making-of" prefetch={false} className="whitespace-nowrap text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">More shots like this</Link>
+                {!guest && <Link href="/making-of" prefetch={false} className="whitespace-nowrap text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">More shots like this</Link>}
             </p>
         </section>
     );
