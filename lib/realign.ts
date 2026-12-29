@@ -205,6 +205,50 @@ function disagree(scene: Scene, one: Point, other: Point): boolean {
     return Math.max(x[0], y[0]) - Math.min(x[1], y[1]) > FRAME;
 }
 
+/** Images montrées qu'il faut dans un même plan pour en connaître le rythme, et écart à partir duquel il n'est plus celui de l'animation. */
+const MIN_STEADY = 3;
+const OWN_PACE = 0.25;
+const MAX_PACE = 4;
+/** Part d'un plan qui a déjà ses dessins, à partir de laquelle on les garde. */
+const MOSTLY = 0.8;
+/**
+ * Des dessins filmés plus lentement ou plus vite que l'animation, à un rythme régulier : au moins trois images montrées dans ce plan
+ * sont sur la même ligne. Tout le plan la suit alors, en passant par chacune ; null si le rythme est celui de l'animation, ou change.
+ * Un plan qui passait déjà tout près de ces images garde ses dessins (« before »), plus précis que cette ligne : seul le petit écart est rattrapé.
+ */
+function steadyIn({ b }: Pick<Scene, 'b'>, shot: Shot, points: Point[], before: number[]): { first: number; drawings: number[] } | null {
+    const own = points.filter(({ image }) => within(shot, image)).sort((x, y) => x.image - y.image);
+    const [start, end] = [own[0], own.at(-1)];
+    if (own.length < MIN_STEADY || !start || !end) return null;
+    const pace = (end.drawing - start.drawing) / (end.image - start.image);
+    if (pace <= 0 || pace > MAX_PACE || Math.abs(pace - 1) < OWN_PACE) return null;
+    if (own.some(({ image, drawing }) => Math.abs(start.drawing + (image - start.image) * pace - drawing) > SLACK * Math.max(1, pace))) return null;
+    const lineAt = (image: number) => {
+        const after = own.findIndex(point => point.image >= image);
+        const [from, to] = [own[after - 1], own[after]];
+        // Au-delà des images montrées, au même rythme.
+        if (!from || !to) {
+            const near = to ?? end;
+            return Math.round(near.drawing + (image - near.image) * pace);
+        }
+        return Math.round(from.drawing + (image - from.image) * (to.drawing - from.drawing) / (to.image - from.image));
+    };
+    const images = Array.from({ length: shot[1] - shot[0] + 1 }, (_, at) => shot[0] + at).filter(image => within([0, b.images.length - 1], lineAt(image)));
+    const gapAt = ({ image, drawing }: Point) => drawing - before[image]!;
+    const isClose = own.every(point => before[point.image]! >= 0 && Math.abs(gapAt(point)) <= HOLE) && images.filter(image => before[image]! >= 0).length >= images.length * MOSTLY;
+    if (!isClose) return { first: images[0]!, drawings: images.map(lineAt) };
+    let highest = 0;
+    return { first: images[0]!, drawings: images.map(image => {
+        if (before[image]! < 0) return -1;
+        const after = own.findIndex(point => point.image >= image);
+        const [from, to] = [own[after - 1], own[after]];
+        const gap = from && to ? gapAt(from) + (image - from.image) * (gapAt(to) - gapAt(from)) / (to.image - from.image) : gapAt(to ?? end);
+        // Jamais en arrière, ni hors des dessins.
+        highest = Math.min(b.images.length - 1, Math.max(highest, Math.round(before[image]! + gap)));
+        return highest;
+    }) };
+}
+
 /** Plan sans dessins, jusqu'aux images où le visiteur en a montré un. */
 function emptyAround([first, last]: Shot, { image }: Mark, points: Point[]): Shot {
     const [before, after] = [points.some(point => within([first, image], point.image)), points.some(point => within([image, last], point.image))];
@@ -267,10 +311,12 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
     };
 
     // Le passage de l'image montrée. Un plan voisin qui n'avait aucun dessin n'en reçoit pas : la recherche se trompe rarement là-dessus.
-    const own = drawing === null ? null : passageAt(lines, shown) ?? { first: shot[0], last: shot[1], sure: shot };
+    const steady = drawing === null ? null : steadyIn(scene, shot, points, before);
+    const steadyShot: Shot | null = steady && [steady.first, steady.first + steady.drawings.length - 1];
+    const own = drawing === null ? null : steadyShot ? { first: steadyShot[0], last: steadyShot[1], sure: steadyShot } : passageAt(lines, shown) ?? { first: shot[0], last: shot[1], sure: shot };
     const had = ([first, last]: Shot) => before.slice(first, last + 1).some(other => other >= 0);
     const bare = chosen.filter(mark => mark.drawing === null).flatMap(bareWith);
-    const parts = own ? partsOf(scene, own, image => !bare.includes(image) && (!had(shot) || had(shotOf(scene, image)))) : [];
+    const parts = own && !steady ? partsOf(scene, own, image => !bare.includes(image) && (!had(shot) || had(shotOf(scene, image)))) : [];
 
     // Les autres morceaux : ceux qui avaient la même erreur que l'image montrée, et ceux qui vont nettement mieux ailleurs.
     const passages = passagesOf(scene, before);
@@ -293,7 +339,8 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
     steps += parts.length + others.filter(({ line }) => line).length;
     onStep(step / steps);
 
-    if (own) {
+    if (steady && steadyShot) put(steadyShot, steady.drawings.map((other, at) => (bare.includes(steady.first + at) ? -1 : other)));
+    else if (own) {
         const uneven = points.some(({ slack }) => slack === Infinity);
         const firm = points.some(({ image, slack }) => image === shown && slack <= CAREFUL);
         const done: { part: Shot; found: Followed }[] = [];
