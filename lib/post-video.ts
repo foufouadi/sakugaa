@@ -25,7 +25,7 @@ export interface CleanVideo {
 }
 
 /** Deux minutes à 120 images par seconde. */
-const MAX_FRAMES = POST_MAX_SECONDS * 120;
+const MAX_FRAMES = (POST_MAX_SECONDS + 1) * 120;
 /** Les profils H.264 que tous les navigateurs lisent : 8 bits, couleurs ordinaires. */
 const PROFILES = [66, 77, 88, 100];
 const MAX_SETTINGS = 4_000;
@@ -92,7 +92,8 @@ function rewrite(index: Bytes, fileSize: number): CleanVideo | VideoProblem {
     const length = Math.max(...all.map(i => shownAt(i) + (durations[i] ?? 0))) - first;
     const decoded = durations.slice(0, count).reduce((sum, value) => sum + value, 0);
     if (!mediaScale || !(length > 0) || Math.max(length, decoded) > 0xffffffff || Math.min(...durations) < 0) return 'format';
-    if (length / mediaScale > POST_MAX_SECONDS) return 'long';
+    // Un extrait coupé à 30 secondes finit souvent quelques images plus loin.
+    if (length / mediaScale > POST_MAX_SECONDS + 0.5) return 'long';
 
     const parts: CleanVideo['parts'] = [];
     for (const i of all) {

@@ -1,6 +1,6 @@
 /** Clips proposés par les visiteurs : règles communes au navigateur et au serveur ; seul le serveur fait foi. */
 export const POST_MAX_BYTES = 80_000_000;
-export const POST_MAX_SECONDS = 120;
+export const POST_MAX_SECONDS = 30;
 /** Image de la carte : côté le plus long, en pixels, et poids maximal. */
 export const POST_IMAGE_SIZE = 1280;
 export const POST_IMAGE_MAX_BYTES = 600_000;

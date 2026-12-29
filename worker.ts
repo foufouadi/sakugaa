@@ -51,8 +51,8 @@ const PAGE_CACHE_CONTROL = 'private, no-cache, no-store, max-age=0, must-revalid
 const ADMIN_PAGE = '/admin';
 const FRAME = /^\/api\/frame\/([a-f0-9]{32}\.mp4)$/i;
 const SMALL = '/api/small/';
-/** Pages des clips proposés par les visiteurs. */
-const POSTS = /^\/(posts|clips\/9\d{8})(\/|$)/;
+/** Pages où se trouvent les clips postés par les visiteurs : les listes, et leur propre page. */
+const POSTS = /^\/(posts|animations|clips\/9\d{8})(\/|$)|^\/(anime|artists)\/./;
 /** Robots qui cherchent des failles WordPress ou des fichiers secrets. */
 const SCANNER = /\/(wp-|wordpress|xmlrpc|\.env|\.git)|\.php$/i;
 /**
@@ -148,9 +148,9 @@ async function servePage(request: Request, url: URL, version: string, env: Env, 
     return response;
 }
 
-/** Ce qui change les pages sans nouvelle mise en ligne. Les autres n'ont qu'un lien de plus quand il y a des clips de visiteurs. */
-function changes(url: URL, removed: Removed, { open, count, version }: Posting, tags: AddedTags): string {
-    return removed.version + addedVersion(tags, url) + (POSTS.test(url.pathname) ? version : open || count ? '-posts' : '');
+/** Ce qui change les pages sans nouvelle mise en ligne. Les autres n'ont qu'un bouton de plus quand tout le monde peut poster. */
+function changes(url: URL, removed: Removed, { open, version }: Posting, tags: AddedTags): string {
+    return removed.version + addedVersion(tags, url) + (POSTS.test(url.pathname) ? version : open ? '-posts' : '');
 }
 
 async function handle(request: Request, url: URL, env: Env, ctx: Context): Promise<Response> {

@@ -2,6 +2,7 @@ import { BrowsingStarted } from "@/components/images-ready";
 import type { Metadata } from "next";
 import { DM_Sans } from "next/font/google";
 import "./globals.css";
+import { getPosting } from "@/lib/posted-clips";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { PageViews } from "@/components/page-views";
@@ -61,7 +62,7 @@ export default function RootLayout({
         </head>
         <body className={`${dmSans.variable} font-sans antialiased bg-background text-foreground`}>
         <BrowsingStarted />
-        <Navbar />
+        <Navbar posting={getPosting().open} />
         {children}
         <Footer />
         <Suspense fallback={null}><PageViews /></Suspense>

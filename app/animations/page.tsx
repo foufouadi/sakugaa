@@ -15,7 +15,6 @@ import { animeHref, artistHref } from '@/lib/featured-artists';
 import { isSeasonTag, seasonOf } from '@/lib/season';
 import { COMPARABLE, isComparableSearch, NEWEST } from '@/lib/comparable';
 import { getAddedSeries, getAddedTags, getClipCount, getClips, getRelated, hasComparable, isFull, PAGE_SIZE, prettyTag, resolveAnime, resolveArtist } from '@/lib/sakuga';
-import { getPosting } from '@/lib/visitor-clips';
 
 export const dynamic = 'force-dynamic';
 
@@ -211,9 +210,6 @@ export default async function AnimationsPage({ searchParams }: PageProps) {
                             }`}
                         >
                             <PendingLabel>Compare with drawings</PendingLabel>
-                        </Link>}
-                        {!tags.length && getPosting().count > 0 && <Link href="/posts" prefetch={false} className="btn-smooth text-xs px-3.5 py-1.5 rounded-full font-medium border bg-card text-foreground border-border hover:border-white/30">
-                            <PendingLabel>From visitors</PendingLabel>
                         </Link>}
                         <SortToggle
                             selected={top ? 1 : 0}

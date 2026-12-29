@@ -16,7 +16,7 @@ const label = "block text-sm font-medium text-foreground";
 const field = "mt-2 w-full rounded-xl border border-border bg-card px-4 py-3 text-base text-foreground focus:border-white/40 focus:outline-none";
 const mainButton = "btn-smooth inline-flex h-12 items-center rounded-full border border-white/15 bg-[#23232C] px-8 font-semibold text-foreground hover:border-white/30 hover:bg-[#2E2E3A] aria-disabled:opacity-60";
 const link = "text-foreground underline underline-offset-4";
-const LIMITS = `up to ${POST_MAX_SECONDS / 60} minutes and ${POST_MAX_BYTES / 1e6} MB`;
+const LIMITS = `up to ${POST_MAX_SECONDS} seconds and ${POST_MAX_BYTES / 1e6} MB`;
 
 /** Ce qui se règle en changeant de fichier. */
 const FILE_PROBLEMS: Record<string, string> = {
@@ -62,6 +62,7 @@ function Form({ onSent }: { onSent: () => void }) {
     const playerRef = useRef<ClipPlayerHandle>(null);
     const [video, setVideo] = useState<Video | null>(null);
     const [problem, setProblem] = useState('');
+    const [unknown, setUnknown] = useState(false);
     /** Part déjà envoyée ; null quand rien ne part. */
     const [progress, setProgress] = useState<number | null>(null);
     const sending = useRef<AbortController | null>(null);
@@ -99,7 +100,7 @@ function Form({ onSent }: { onSent: () => void }) {
         setProblem('');
         setProgress(0);
         try {
-            const { id } = await api<{ id: number }>('posts', 'POST', { ...texts, size: video.size });
+            const { id } = await api<{ id: number }>('posts', 'POST', { ...texts, unknown, size: video.size });
             await sendFile(`posts/${id}/video`, video.video, signal, setProgress);
             await sendFile(`posts/${id}/image`, image, signal);
             onSent();
@@ -141,12 +142,16 @@ function Form({ onSent }: { onSent: () => void }) {
                     <SuggestInput id="post-title" name="title" kind="s" required maxLength={POST_TEXTS.title} className={field} />
                 </div>
                 <div>
-                    <label htmlFor="post-animators" className={label}>Animator <span className="font-normal text-muted-foreground">(optional, with commas between several names)</span></label>
-                    <SuggestInput id="post-animators" name="animators" kind="a" several maxLength={POST_TEXTS.animators} className={field} />
+                    <label htmlFor="post-animators" className={label}>Animator <span className="font-normal text-muted-foreground">(with commas between several names)</span></label>
+                    <SuggestInput id="post-animators" name="animators" kind="a" several required={!unknown} disabled={unknown} maxLength={POST_TEXTS.animators} className={`${field} disabled:opacity-40`} />
+                    <label className="mt-1 inline-flex min-h-11 cursor-pointer items-center gap-3 text-sm text-muted-foreground">
+                        <input type="checkbox" checked={unknown} onChange={event => setUnknown(event.target.checked)} className="h-5 w-5 shrink-0 accent-white" />
+                        I don&apos;t know who animated it
+                    </label>
                 </div>
                 <div>
-                    <label htmlFor="post-source" className={label}>Where it comes from <span className="font-normal text-muted-foreground">(optional: an episode, a time or a link)</span></label>
-                    <input id="post-source" name="source" maxLength={POST_TEXTS.source} autoComplete="off" className={field} />
+                    <label htmlFor="post-source" className={label}>Where it comes from <span className="font-normal text-muted-foreground">(an episode, a time or a link)</span></label>
+                    <input id="post-source" name="source" required maxLength={POST_TEXTS.source} autoComplete="off" className={field} />
                 </div>
                 <label className="flex items-start gap-3 text-sm text-muted-foreground">
                     <input type="checkbox" required className="mt-0.5 h-5 w-5 shrink-0 accent-white" />

@@ -109,7 +109,6 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
     const added = byClip.get(clip.id) ?? [];
     const parts = timed.get(clip.id) ?? [];
     const artists = clip.tags.filter(t => t.type === 'artist' && t.name !== 'artist_unknown');
-    // Les noms écrits par un visiteur n'ont pas tous leur page.
     // Ajoutés par les visiteurs, dans les étiquettes ou sur un passage : Sakugabooru ne les connaît pas forcément, ils mènent donc à la recherche.
     const credited = new Set(artists.map(artist => artist.name));
     const others = [...new Set([...added.filter(({ kind }) => kind === 'animator').map(({ tag }) => tag), ...parts.map(part => part.artist)])].filter(tag => !credited.has(tag));
@@ -117,7 +116,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
     const people: { name: string; href?: string | undefined }[] = posted
         ? clip.animators.split(', ').filter(Boolean).map(name => {
             const tag = artists.find(artist => artist.name === toTag(name))?.name;
-            return { name, href: tag && artistHref(tag) };
+            return { name, href: tag ? artistHref(tag) : personHref(toTag(name)) };
         })
         : [...credited, ...others].map(tag => ({ name: prettyTag(tag), href: personHref(tag) }));
     const series = clip.tags.filter(t => t.type === 'copyright');
@@ -162,7 +161,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
             {shelf.length > 0 && <Trail steps={[...shelf, [clipLabel(clip)]]} />}
 
             <div className={`${CONTAINER} pt-28 pb-16`}>
-                <BackLink href={posted ? '/posts' : '/animations'}>Back to collection</BackLink>
+                <BackLink href="/animations">Back to collection</BackLink>
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-10 mt-6">
                     <div className="lg:col-span-2 space-y-8 min-w-0">
@@ -233,7 +232,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                             </Detail>
                             {(posted || series.length > 0) && (
                                 <Detail icon={Clapperboard} label="Series">
-                                    <dd className="font-semibold text-foreground">{mainSeries ? <Link href={animeHref(mainSeries.name)} prefetch={false} className="underline decoration-white/30 underline-offset-4 hover:text-white">{clip.title}</Link> : clip.title}{clip.source && !isLink(clip.source) && <span className="font-normal text-muted-foreground"> {clip.source}</span>}</dd>
+                                    <dd className="font-semibold text-foreground">{mainSeries ? <Link href={animeHref(mainSeries.name)} prefetch={false} className="underline decoration-white/30 underline-offset-4 hover:text-white">{clip.title}</Link> : posted ? <Link href={`/animations?${new URLSearchParams({ search: toTag(clip.title) })}`} prefetch={false} className="underline decoration-white/30 underline-offset-4 hover:text-white">{clip.title}</Link> : clip.title}{clip.source && !isLink(clip.source) && <span className="font-normal text-muted-foreground"> {clip.source}</span>}</dd>
                                 </Detail>
                             )}
                             <Detail icon={Calendar} label="Added">

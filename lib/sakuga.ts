@@ -10,6 +10,7 @@ import { addedTagsOf, type AddedTags } from '@/lib/clip-tags';
 import { readCredits, unknownNames, type Credit, type Nicknames } from '@/lib/credits';
 import { cachedFetch, fetchWithRetry, PAUSED, remembered } from '@/lib/edge-cache';
 import { keepIncomplete } from '@/lib/incomplete';
+import { findPosted } from '@/lib/posted-clips';
 import { prettyTag } from '@/lib/pretty-tag';
 import { frameUrl, imageUrl, smallUrl, videoUrl } from '@/lib/proxy';
 import { isRemoved } from '@/lib/removed';
@@ -131,25 +132,62 @@ function withoutRefused(posts: SakugabooruPost[], search: string): SakugabooruPo
     return refused.length ? posts.filter(post => !refused.some(({ clips }) => clips.has(post.id))) : posts;
 }
 
-/** Une page de recherche, avec à leur place les clips trouvés grâce aux visiteurs. Elle peut en avoir un peu plus que les autres. */
+/** Clips postés sur le site, sous la même forme que ceux de Sakugabooru. Ils n'ont pas de note. */
+const cards = new WeakMap<SakugabooruPost, ClipCardData>();
+async function getPostedPosts(search: string): Promise<SakugabooruPost[]> {
+    const clips = await findPosted(search).catch(() => {
+        markIncomplete();
+        return [];
+    });
+    return clips.map(({ id, at, tags, card, row }) => {
+        const post: SakugabooruPost = { id, tags: tags.join(' '), created_at: at, author: row.name, source: row.source, score: 0, file_size: row.size, file_ext: 'mp4', file_url: card.videoSrc, rating: 's', width: row.width, height: row.height };
+        cards.set(post, card);
+        return post;
+    });
+}
+
+/** Ce que Sakugabooru ne donne pas pour cette recherche : les clips étiquetés par les visiteurs, et ceux qu'ils ont postés. */
+const getExtras = cache(async (search: string) => {
+    const [added, posted] = await Promise.all([getAddedPosts(search), getPostedPosts(search)]);
+    return { added, posted, count: added.posts.length + posted.length };
+});
+
+const timeOf = ({ created_at: at }: SakugabooruPost) => (typeof at === 'number' ? at : Date.parse(at) / 1000);
+
+/**
+ * Une page de recherche, avec à leur place les clips venus des visiteurs. Elle peut en avoir un peu plus que les autres.
+ * Après la dernière page de Sakugabooru, ceux qui restent ont les leurs.
+ */
 async function getMixed(search: string, page: number, limit: number, revalidate: number): Promise<Found> {
-    const [found, added] = await Promise.all([getPosts(search, limit, page, revalidate), getAddedPosts(search)]);
-    const posts = withoutRefused(found.posts, search);
-    if (!added.posts.length) return { posts, types: found.types };
-    const best = search.split(' ').includes('order:score');
-    const rank = (post: SakugabooruPost) => (best ? post.score : post.id);
-    const sorted = (list: SakugabooruPost[]) => list.toSorted((a, b) => rank(b) - rank(a) || b.id - a.id);
-    const types = { ...added.types, ...found.types };
-    const before = page > 1 ? (await getPosts(search, limit, page - 1, revalidate)).posts.at(-1) : undefined;
-    if (!found.posts.length && !before) {
-        // Sakugabooru n'a rien : tout vient des visiteurs, et se découpe ici.
-        const none = page === 1 || !(await getPosts(search, limit, 1, revalidate)).posts.length;
-        return { posts: none ? sorted(added.posts).slice((page - 1) * limit, page * limit) : [], types };
+    const read = (number: number) => getPosts(search, limit, number, revalidate);
+    const [asked, { added, posted, count }] = await Promise.all([read(page), getExtras(search)]);
+    if (!count) return { posts: withoutRefused(asked.posts, search), types: asked.types };
+
+    // La page de Sakugabooru où se placer : celle demandée, ou la dernière qui a des clips.
+    let [at, found] = [page, asked];
+    for (let back = Math.ceil(count / limit) + 1; at > 0 && !found.posts.length; at--) {
+        if (at > 1 && --back < 0) return { posts: [], types: asked.types };
+        if (at > 1) found = await read(at - 1);
     }
-    // Entre la fin de la page d'avant et la fin de celle-ci. La dernière page prend tout le reste.
-    const last = found.posts.length > limit * 0.8 ? found.posts.at(-1) : undefined;
-    const here = added.posts.filter(post => (!before || rank(post) < rank(before)) && (!last || rank(post) >= rank(last)));
-    return { posts: sorted([...posts, ...here]), types };
+    const before = at > 1 ? (await read(at - 1)).posts.at(-1) : undefined;
+    const last = found.posts.at(-1);
+    const best = search.split(' ').includes('order:score');
+    // Par date, un clip posté vient juste après ceux de Sakugabooru mis en ligne avant lui. Par note, à la fin.
+    const known = [...(before ? [before] : []), ...found.posts, ...added.posts];
+    const ranks = new Map(posted.map(post => [post, best ? -1 : Math.max(-1, ...known.filter(other => timeOf(other) <= post.created_at).map(other => other.id + 0.5))]));
+    const rank = (post: SakugabooruPost) => ranks.get(post) ?? (best ? post.score : post.id);
+    const sorted = (list: SakugabooruPost[]) => list.toSorted((a, b) => rank(b) - rank(a) || timeOf(b) - timeOf(a) || b.id - a.id);
+    const extras = [...added.posts, ...posted].filter(post => !before || rank(post) < rank(before));
+    const all = (list: SakugabooruPost[]) => sorted([...withoutRefused(found.posts, search), ...list]);
+    const cut = (list: SakugabooruPost[], index: number) => list.slice(index * limit, (index + 1) * limit);
+    const types = { ...added.types, ...found.types };
+
+    const full = found.posts.length >= limit;
+    // Rien que des clips de visiteurs, ou la suite d'une page déjà pleine.
+    if (!last) return { posts: cut(sorted(extras), page - 1), types };
+    if (at < page && full) return { posts: cut(sorted(extras.filter(post => rank(post) < rank(last))), page - at - 1), types };
+    const isLast = at < page || (!full && !(await read(page + 1)).posts.length);
+    return { posts: isLast ? cut(all(extras), page - at) : all(extras.filter(post => rank(post) >= rank(last))), types };
 }
 
 /** Anime le plus présent parmi les clips que les visiteurs ont étiquetés ainsi. */
@@ -178,6 +216,8 @@ function describe(post: SakugabooruPost, types: TagTypes) {
 }
 
 function toCard(post: SakugabooruPost, types: TagTypes): ClipCardData {
+    const posted = cards.get(post);
+    if (posted) return posted;
     const { title, animators } = describe(post, types);
     const isVideo = VIDEO_EXTS.has(post.file_ext);
     return {
@@ -564,7 +604,7 @@ export async function getClipCount(tags: string): Promise<number | null> {
         const res = await cachedFetch(`${API}/post.xml?${query}`, 3600, { headers: SOURCE_HEADERS });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const match = /<posts count="(\d+)"/.exec(await res.text());
-        return match ? Number(match[1]) + (await getAddedPosts(tags)).posts.length : null;
+        return match ? Number(match[1]) + (await getExtras(tags)).count : null;
     } catch {
         markIncomplete();
         return null;

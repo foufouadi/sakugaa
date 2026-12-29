@@ -1,7 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { animeHref, artistHref } from '@/lib/featured-artists';
 import { getClips, getTopArtists, getTopSeries } from '@/lib/sakuga';
-import { getPosting } from '@/lib/visitor-clips';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,7 +24,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         { url: `${BASE}/anime`, changeFrequency: 'daily', priority: 0.8 },
         { url: `${BASE}/artists`, changeFrequency: 'weekly', priority: 0.8 },
         { url: `${BASE}/sakuga`, changeFrequency: 'monthly', priority: 0.8 },
-        ...(getPosting().count ? [{ url: `${BASE}/posts`, changeFrequency: 'weekly' as const, priority: 0.5 }] : []),
         { url: `${BASE}/updates`, changeFrequency: 'weekly', priority: 0.4 },
         { url: `${BASE}/about`, changeFrequency: 'yearly', priority: 0.3 },
         { url: `${BASE}/contact`, changeFrequency: 'yearly', priority: 0.3 },

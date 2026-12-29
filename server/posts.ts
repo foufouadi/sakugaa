@@ -77,7 +77,7 @@ function parseTexts(body: Record<string, unknown> | null) {
     const [title, animators, source] = (['title', 'animators', 'source'] as const).map(name => parseLine(body?.[name], POST_TEXTS[name]));
     if (!title || typeof animators !== 'string' || typeof source !== 'string') return null;
     // Chaque nom est cherché sur Sakugabooru quand la page se prépare : une seule fois, et pas trop.
-    const people = new Set(animators.split(',').map(name => name.trim()).filter(Boolean));
+    const people = new Set(animators.split(',').map(name => name.trim()).filter(name => name && !/^unknown( animator)?$/i.test(name)));
     return people.size > POST_MAX_ANIMATORS ? null : { title, animators: [...people].join(', '), source };
 }
 
@@ -87,7 +87,8 @@ async function createPost(request: Request, env: ReadyEnv, user: SessionUser): P
     const body = await readJson(request, MAX_TEXTS);
     const texts = parseTexts(body);
     const size = Number(body?.size);
-    if (!texts || !Number.isInteger(size) || size <= 0 || size > POST_MAX_BYTES) return fail(400, 'invalid');
+    // L'animateur et l'origine sont demandés à l'envoi ; l'administrateur, lui, peut les laisser vides.
+    if (!texts || !texts.source || (!texts.animators && body?.unknown !== true) || !Number.isInteger(size) || size <= 0 || size > POST_MAX_BYTES) return fail(400, 'invalid');
     if (!await allowed(env.COMMENT_LIMIT, `post:${user.id}`)) return fail(429, 'slow');
     const { results: drafts } = await env.DB.prepare("SELECT file FROM posts WHERE user_id = ? AND status = 'draft'").bind(user.id).all<{ file: string | null }>();
     const used = await env.DB.prepare(`SELECT COUNT(iif(status = 'waiting' AND user_id = ?, 1, NULL)) AS mine, COUNT(iif(status = 'waiting' AND user_id NOT IN (SELECT id FROM users WHERE banned = 1), 1, NULL)) AS waiting,

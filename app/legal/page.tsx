@@ -56,7 +56,7 @@ export default function LegalNoticePage() {
 
             <LegalSection title="Clips posted by visitors" id="posts">
                 <p>
-                    A clip must show one short animated cut, and say which anime it comes from. No whole scenes, episodes or films, no
+                    A clip must show one short animated cut, 30 seconds at most, and say which anime it comes from. No whole scenes, episodes or films, no
                     private videos, nothing sexual, hateful or illegal. You are responsible for what you post: only send a clip you
                     are allowed to share.
                 </p>

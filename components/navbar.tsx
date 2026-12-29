@@ -1,6 +1,6 @@
 "use client"
 
-import { Heart, Menu, UserRound, X, ArrowRight } from "lucide-react"
+import { Heart, Menu, Plus, UserRound, X, ArrowRight } from "lucide-react"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -22,7 +22,8 @@ const navLinks = [
     { name: "About", href: "/about", desc: "About Sakugaa" },
 ]
 
-export function Navbar() {
+/** « posting » : tout le monde peut poster un clip en ce moment. */
+export function Navbar({ posting }: { posting: boolean }) {
     const pathname = usePathname()
     const account = useAccount()
     const [menuMounted, setMenuMounted] = useState(false)
@@ -126,7 +127,7 @@ export function Navbar() {
                         : 'bg-transparent border-b border-transparent'
                 }`}
             >
-                <div className={`${CONTAINER} pt-4 pb-3 grid grid-cols-2 lg:grid-cols-[1fr_auto_1fr] items-center`}>
+                <div className={`${CONTAINER} pt-4 pb-3 grid grid-cols-[auto_1fr] lg:grid-cols-[1fr_auto_1fr] items-center`}>
                     <Link href="/" onClick={close} className="justify-self-start flex items-center gap-2.5 text-foreground transition-transform duration-200 active:scale-95">
                         <LogoMark className="h-[22px] w-auto shrink-0" />
                         <span className="text-xl font-bold tracking-[-0.04em]">
@@ -172,6 +173,19 @@ export function Navbar() {
                     </div>
 
                     <div className="justify-self-end flex items-center gap-2">
+                        {posting && (
+                            <Link
+                                href="/posts/new"
+                                prefetch={false}
+                                onClick={close}
+                                aria-label="Post a clip"
+                                title="Post a clip"
+                                aria-current={pathname === '/posts/new' ? 'page' : undefined}
+                                className="btn-smooth hidden h-10 min-w-10 items-center justify-center gap-1.5 rounded-full bg-foreground text-sm font-semibold text-background hover:bg-white min-[22.5rem]:flex sm:px-4"
+                            >
+                                <Plus size={18} aria-hidden="true" /> <span className="hidden sm:inline">Post</span>
+                            </Link>
+                        )}
                         <Link
                             href="/favorites"
                             prefetch={false}
@@ -225,7 +239,7 @@ export function Navbar() {
                         }`}
                     >
                         <div className="flex flex-col gap-1">
-                            {navLinks.map((link) => (
+                            {[...navLinks, ...(posting ? [{ name: 'Post a clip', href: '/posts/new', desc: 'Share a cut you love' }] : [])].map((link) => (
                                 <Link
                                     key={link.name}
                                     href={link.href}

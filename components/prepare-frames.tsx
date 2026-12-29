@@ -17,7 +17,7 @@ export function PrepareFrames({ frames }: { frames: string[] }) {
         let timer: ReturnType<typeof setTimeout> | undefined;
         const stop = () => GESTURES.forEach(name => window.removeEventListener(name, onGesture));
         const send = () => {
-            const missing = list.split(',').filter(frame => !asked.has(frame)).slice(0, MAX_PREPARED);
+            const missing = list.split(',').filter(frame => !asked.has(frame) && !frame.startsWith('/api/posts/')).slice(0, MAX_PREPARED);
             if (!missing.length) return;
             for (const frame of missing) asked.add(frame);
             fetch('/api/prepare', { method: 'POST', body: JSON.stringify(missing), keepalive: true, priority: 'low' }).catch(() => {});
