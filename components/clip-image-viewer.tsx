@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { X, ZoomIn, ZoomOut } from "lucide-react";
 import { FullImage } from "@/components/full-image";
+import { calm } from "@/components/wipe";
 
 interface ClipImageViewerProps {
     src: string;
@@ -30,6 +31,10 @@ const KEYS: Record<string, [number, number, number]> = {
     ArrowLeft: [1, 80, 0], ArrowRight: [1, -80, 0], ArrowUp: [1, 0, 80], ArrowDown: [1, 0, -80],
 };
 
+/** L'image grandit depuis sa place dans la page, et y retourne. */
+const GROW = { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+const SHRINK = { duration: 300, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' } as const;
+
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const middle = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
@@ -43,6 +48,9 @@ export function ClipImageViewer({ src, fullSrc, alt, width, height, fill = false
     const [view, setView] = useState(WHOLE);
     /** Doigts posés, ou souris enfoncée. */
     const fingers = useRef(new Map<number, Point>());
+    /** Bouton de la page, d'où part l'image. */
+    const sourceRef = useRef<HTMLButtonElement>(null);
+    const [closing, setClosing] = useState(false);
     const press = useRef({ from: { x: 0, y: 0 }, onImage: false, moved: false });
 
     /** Agrandit « factor » fois ; le point « from » de l'écran arrive en « to ». Sans point : le milieu. */
@@ -95,6 +103,46 @@ export function ClipImageViewer({ src, fullSrc, alt, width, height, fill = false
         };
     }, [open, move]);
 
+    /** De quoi poser la grande image exactement sur celle de la page. */
+    const onSource = useCallback(() => {
+        const box = sourceRef.current?.querySelector('img')?.getBoundingClientRect();
+        const dialog = dialogRef.current;
+        const frame = frameRef.current;
+        if (!box?.width || !dialog || !frame?.offsetWidth || calm()) return null;
+        const scale = Math.min(box.width / width, box.height / height) * width / frame.offsetWidth;
+        const x = box.left + box.width / 2 - dialog.clientWidth / 2;
+        const y = box.top + box.height / 2 - dialog.clientHeight / 2;
+        return `translate(${x}px, ${y}px) scale(${scale})`;
+    }, [width, height]);
+
+    useLayoutEffect(() => {
+        const from = open && onSource();
+        if (!from) return;
+        const source = sourceRef.current;
+        const animation = frameRef.current?.animate([{ transform: from }, { transform: 'none' }], GROW);
+        // Une seule image à l'écran : sa place reste vide tant qu'elle est en grand.
+        source?.classList.add('invisible');
+        return () => {
+            animation?.cancel();
+            source?.classList.remove('invisible');
+        };
+    }, [open, onSource]);
+
+    const closeViewer = () => {
+        if (closing) return;
+        const to = onSource();
+        const animation = to && frameRef.current?.animate([{}, { transform: to }], SHRINK);
+        if (!animation) return dialogRef.current?.close();
+        setClosing(true);
+        setView(WHOLE);
+        animation.onfinish = () => {
+            // Avant de fermer : ni clignotement, ni focus perdu.
+            sourceRef.current?.classList.remove('invisible');
+            dialogRef.current?.close();
+            animation.cancel();
+        };
+    };
+
     const openViewer = () => {
         setView(WHOLE);
         setOpen(true);
@@ -131,7 +179,7 @@ export function ClipImageViewer({ src, fullSrc, alt, width, height, fill = false
     const click = () => {
         const { from, onImage, moved } = press.current;
         if (moved) return;
-        if (!onImage) dialogRef.current?.close();
+        if (!onImage) closeViewer();
         else if (view.scale > 1) setView(WHOLE);
         else move(CLICK_SCALE, true, from);
     };
@@ -142,6 +190,7 @@ export function ClipImageViewer({ src, fullSrc, alt, width, height, fill = false
     return (
         <>
             <button
+                ref={sourceRef}
                 type="button"
                 onClick={openViewer}
                 aria-label={`Click to zoom: ${alt}`}
@@ -164,13 +213,18 @@ export function ClipImageViewer({ src, fullSrc, alt, width, height, fill = false
             <dialog
                 ref={dialogRef}
                 aria-label={alt}
+                onCancel={event => {
+                    event.preventDefault();
+                    closeViewer();
+                }}
                 onClose={() => {
                     setOpen(false);
+                    setClosing(false);
                     fingers.current.clear();
                 }}
-                className="fixed inset-0 m-0 w-full h-full max-w-none max-h-none overflow-hidden bg-black/92 backdrop-blur-md text-foreground select-none touch-none opacity-0 open:opacity-100 starting:open:opacity-0 transition-[opacity,overlay,display] transition-discrete duration-200 motion-reduce:transition-none"
+                className={`fixed inset-0 m-0 w-full h-full max-w-none max-h-none overflow-hidden text-foreground select-none touch-none starting:open:bg-black/0 transition-[background-color] duration-300 motion-reduce:transition-none ${closing ? 'bg-black/0' : 'bg-black/92'}`}
             >
-                <div className="absolute top-4 right-4 z-10 flex items-center gap-1.5">
+                <div className={`absolute top-4 right-4 z-10 flex items-center gap-1.5 starting:opacity-0 transition-opacity duration-300 motion-reduce:transition-none ${closing ? 'opacity-0' : ''}`}>
                     <button type="button" onClick={() => move(1 / STEP, true)} aria-label="Zoom out" className={`${control} w-9`}>
                         <ZoomOut className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -180,7 +234,7 @@ export function ClipImageViewer({ src, fullSrc, alt, width, height, fill = false
                     <button type="button" onClick={() => move(STEP, true)} aria-label="Zoom in" className={`${control} w-9`}>
                         <ZoomIn className="w-4 h-4" aria-hidden="true" />
                     </button>
-                    <button type="button" onClick={() => dialogRef.current?.close()} aria-label="Close zoom view" className={`${control} px-3.5 ml-1`}>
+                    <button type="button" onClick={closeViewer} aria-label="Close zoom view" className={`${control} px-3.5 ml-1`}>
                         <X className="w-4 h-4" aria-hidden="true" />
                         Close
                     </button>
