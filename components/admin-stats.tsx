@@ -381,6 +381,22 @@ function Comparator({ stats: { comparisons: c } }: { stats: Stats }) {
     );
 }
 
+const TOUCHED: Record<string, string> = { play: 'Play all', compare: 'Compare', more: '650 more like this', clip: 'La page du clip', player: 'La vidéo' };
+
+/** « How the Dandadan opening was drawn », sur l'accueil. */
+function Showcase({ stats: { showcase: s } }: { stats: Stats }) {
+    if (!s) return null;
+    return (
+        <Card title="Dandadan, sur l'accueil" hint="Le bloc « How the Dandadan opening was drawn ». Des personnes, pas des clics : chacune compte une fois par jour. Compté depuis le 29 décembre 2026.">
+            <Facts rows={[
+                ['L\'ont eu à l\'écran', fmt(s.seen)],
+                ['Ont cliqué dessus', `${fmt(s.touched)}${s.seen ? ` (${Math.round(s.touched / s.seen * 100)} %)` : ''}`],
+                ...s.on.map(({ name, count }): [string, string] => [TOUCHED[name] ?? `Étape ${name}`, fmt(count)]),
+            ]} />
+        </Card>
+    );
+}
+
 function Likes({ stats: { likes } }: { stats: Stats }) {
     if (!likes) return null;
     return (
@@ -405,6 +421,7 @@ function Content({ stats }: { stats: Stats }) {
             <Ranking title="Pages les plus vues" hint="Nombre de personnes" rows={stats.pages.map(watched)} />
             <Likes stats={stats} />
             <Comparator stats={stats} />
+            <Showcase stats={stats} />
             {stats.visits && <PlaceTimes visits={stats.visits} />}
             <Rising stats={stats} />
         </TwoColumns>

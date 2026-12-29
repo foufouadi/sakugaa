@@ -10,6 +10,7 @@ import { ClipVersions } from "@/components/clip-versions";
 import { HeroVideo } from "@/components/hero-video";
 import { HomeSearch } from "@/components/home-search";
 import { LinkPending, PendingLabel } from "@/components/link-pending";
+import { ShowcaseCount } from "@/components/showcase-count";
 import { CompareBadge, MediaCard, ScoreBadge } from "@/components/media-card";
 import { ReadyFrames } from "@/components/ready-frames";
 import { animeHref } from "@/lib/featured-artists";
@@ -90,24 +91,24 @@ function MakingOf({ clip }: { clip: ClipDetail | null }) {
     if (!clip || !current) return null;
     return (
         <section aria-labelledby="making-title" className="pb-20 lg:pb-24">
-            <div className={`${CONTAINER} grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-10`}>
+            <ShowcaseCount className={`${CONTAINER} grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-10`}>
                 <div className="lg:self-center">
                     <h2 id="making-title" className="text-2xl md:text-4xl font-bold tracking-tight text-foreground">How the Dandadan opening was drawn</h2>
                     <p className="mt-3 text-muted-foreground leading-relaxed">
                         Same shots, from the first drawings to what aired. Click a stage or hit Play all
                     </p>
-                    <Link href={ALL_STAGED} prefetch={false} className="group btn-smooth mt-6 inline-flex items-center gap-2 px-6 py-3 rounded-full bg-foreground text-background text-sm font-semibold hover:bg-white">
+                    <Link href={ALL_STAGED} data-count="more" prefetch={false} className="group btn-smooth mt-6 inline-flex items-center gap-2 px-6 py-3 rounded-full bg-foreground text-background text-sm font-semibold hover:bg-white">
                         <PendingLabel>650 more like this <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" /></PendingLabel>
                     </Link>
                     <p className="mt-6 text-sm text-muted-foreground">
-                        On screen: <Link href={`/clips/${clip.id}`} prefetch={false} className="text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">{clip.title}</Link>{clip.animators && `, ${clip.animators}`}
+                        On screen: <Link href={`/clips/${clip.id}`} data-count="clip" prefetch={false} className="text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">{clip.title}</Link>{clip.animators && `, ${clip.animators}`}
                     </p>
                 </div>
                 <div className="min-w-0 lg:col-span-2">
                     <ClipStage guest groups={groups} current={current} title={clipLabel(clip)} start={{}} credits={undefined} />
                     <ClipVersions hidden versions={clip.versions} currentId={clip.id} />
                 </div>
-            </div>
+            </ShowcaseCount>
         </section>
     );
 }

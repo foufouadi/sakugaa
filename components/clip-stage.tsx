@@ -215,11 +215,11 @@ export function ClipStage({ groups, current, title, start, credits, guest = fals
                                 ))}
                             </div>
                         )}
-                        <button type="button" onClick={tour} className={`${pill} flex-1 border border-border bg-surface-muted text-foreground hover:border-white/35 @2xl:flex-none`}>
+                        <button type="button" data-count={touring ? undefined : 'play'} onClick={tour} className={`${pill} flex-1 border border-border bg-surface-muted text-foreground hover:border-white/35 @2xl:flex-none`}>
                             {touring ? <Square size={13} className="fill-current" aria-hidden="true" /> : <Play size={14} className="fill-current" aria-hidden="true" />}
                             <span>{touring ? 'Stop' : 'Play all'}</span>
                         </button>
-                        <button type="button" onClick={() => { setTouring(false); openCompare(shown.id); }} onPointerEnter={prepareTool} onFocus={prepareTool} className={`${pill} bg-foreground text-background hover:bg-white`}>
+                        <button type="button" data-count="compare" onClick={() => { setTouring(false); openCompare(shown.id); }} onPointerEnter={prepareTool} onFocus={prepareTool} className={`${pill} bg-foreground text-background hover:bg-white`}>
                             <Columns2 size={16} aria-hidden="true" /> <span>Compare</span>
                         </button>
                     </div>

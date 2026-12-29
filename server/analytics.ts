@@ -180,9 +180,9 @@ async function visitor(env: AnalyticsEnv, request: Request): Promise<string> {
     return [...new Uint8Array(mac, 0, 8)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-const EVENTS = new Set(['compare', 'empty', 'favorite', 'share', 'download', 'error', 'search', 'comparable']);
+const EVENTS = new Set(['compare', 'empty', 'favorite', 'share', 'download', 'error', 'search', 'comparable', 'showcase', 'showcase-seen']);
 /** Comptés, mais pas montrés dans le déroulé des visites. */
-const QUIET = new Set(['comparable']);
+const QUIET = new Set(['comparable', 'showcase', 'showcase-seen']);
 /** Au-delà, la page est sans doute restée ouverte sans personne devant. */
 const MAX_SECONDS = 1_800;
 const SEARCH_PARAMS = ['search', 'tags'];
@@ -362,6 +362,8 @@ export interface Stats {
     likes?: LikeStats | null;
     /** Comparateur : ouvert par un lien (accueil, Updates) ou depuis un clip, et pages où il est proposé. */
     comparisons?: { link: number; clip: number; offered: number };
+    /** Le grand plan de l'accueil : personnes qui l'ont eu à l'écran, qui y ont touché, et à quoi. Absent des anciens résumés. */
+    showcase?: { seen: number; touched: number; on: Share[] };
     searches: (Omit<Searched, 'people'> & { people?: number })[];
     /** « last » : dernière fois, en secondes ; absent des anciens résumés. */
     empty: { query: string; count: number; last?: number }[];
@@ -454,6 +456,17 @@ function robotList(rows: Row[], pages: Row[], hourly: boolean): Robot[] {
     return [...list.values()].sort((a, b) => b.count - a.count).slice(0, 20).map(({ slots: _, ...robot }) => robot);
 }
 
+/** Des personnes, et non des clics : chacune ne compte qu'une fois par jour. */
+function showcaseStats(rows: Row[]): NonNullable<Stats['showcase']> {
+    const touches = rows.filter(row => row.name === 'showcase');
+    const people = (list: Row[]) => new Set(list.map(row => row.visitor)).size;
+    return {
+        seen: people(rows),
+        touched: people(touches),
+        on: [...Map.groupBy(touches, row => String(row.what))].map(([name, list]) => ({ name, count: people(list) })).sort((a, b) => b.count - a.count),
+    };
+}
+
 export async function collectStats(env: AnalyticsEnv, id: PeriodId): Promise<Stats> {
     const problems: string[] = [];
     const { since, until, hourly, before, slots } = periodOf(id, Math.floor(Date.now() / 1000));
@@ -472,7 +485,7 @@ export async function collectStats(env: AnalyticsEnv, id: PeriodId): Promise<Sta
         [], problems, table,
     );
 
-    const [requests, visitors, views, earlier, origins, events, empty, typed, referrers, countries, cities, devices, browsers, systems, languages, errors, notes, users, comments, totalFavorites, totalAccounts, cloud, members, visits, visitsBefore, active, tidiedAt, robots, robotPages, made, networks, likes, budget] = await Promise.all([
+    const [requests, visitors, views, earlier, origins, events, empty, typed, showcase, referrers, countries, cities, devices, browsers, systems, languages, errors, notes, users, comments, totalFavorites, totalAccounts, cloud, members, visits, visitsBefore, active, tidiedAt, robots, robotPages, made, networks, likes, budget] = await Promise.all([
         q('requêtes', `SELECT ${day} AS day, blob5 AS bot, double1 >= 500 AS failed, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'req' AND ${period} GROUP BY day, bot, failed`),
         q('visiteurs', `SELECT ${day} AS day, blob6 AS visitor, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'view' AND blob5 = '' AND ${period} GROUP BY day, visitor LIMIT 50000`),
         q('pages', `SELECT blob2 AS path, blob8 AS title, blob3 AS query, blob6 AS visitor, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'view' AND blob5 = '' AND ${period} GROUP BY path, title, query, visitor ORDER BY n DESC LIMIT ${MAX_VIEWS}`),
@@ -481,6 +494,7 @@ export async function collectStats(env: AnalyticsEnv, id: PeriodId): Promise<Sta
         q('événements', `SELECT blob1 AS name, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'event' AND blob5 = '' AND ${period} GROUP BY name`),
         q('sans résultat', `SELECT blob3 AS query, toStartOfInterval(timestamp, INTERVAL '1' MINUTE) AS slot, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'event' AND blob1 = 'empty' AND blob5 = '' AND ${period} GROUP BY query, slot ORDER BY slot DESC LIMIT 5000`),
         q('textes tapés', `SELECT blob3 AS query, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'event' AND blob1 = 'search' AND blob5 = '' AND ${period} GROUP BY query ORDER BY n DESC LIMIT 300`),
+        q('plan de l\'accueil', `SELECT blob1 AS name, blob3 AS what, blob6 AS visitor, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'event' AND (blob1 = 'showcase' OR blob1 = 'showcase-seen') AND blob5 = '' AND ${period} GROUP BY name, what, visitor LIMIT 50000`),
         q('provenances', `SELECT blob7 AS host, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'view' AND blob5 = '' AND blob7 != '' AND ${period} GROUP BY host ORDER BY n DESC LIMIT 10`),
         q('pays', `SELECT blob4 AS country, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'view' AND blob5 = '' AND ${period} GROUP BY country ORDER BY n DESC LIMIT 10`),
         q('villes', `SELECT blob9 AS city, blob4 AS country, blob6 AS visitor, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'view' AND blob5 = '' AND blob9 != '' AND ${period} GROUP BY city, country, visitor ORDER BY n DESC LIMIT ${MAX_VIEWS}`),
@@ -595,6 +609,7 @@ export async function collectStats(env: AnalyticsEnv, id: PeriodId): Promise<Sta
             link: n(origins.find(row => row.origin === 'link')?.n), clip: origins.reduce((total, row) => total + (row.origin === 'link' ? 0 : n(row.n)), 0),
             offered: event('comparable'),
         },
+        showcase: showcaseStats(showcase),
         searches: searched(viewed, MAX_LIST),
         empty: emptyList(empty, tidiedAt),
         tidiedAt,
