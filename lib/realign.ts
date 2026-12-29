@@ -351,6 +351,54 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
             first = last;
         }
     };
+    const placed = points.toSorted((x, y) => x.image - y.image);
+    /**
+     * Des dessins de la scène montrée, restés à un endroit où ils iraient à rebours : après un dessin montré, mais avant lui dans
+     * l'animation, ou l'inverse. C'est l'ancien calage qui se trompait de moment, sauf si la scène se répète vraiment.
+     */
+    const dropBackward = () => {
+        const sceneAt = (other: number) => scene.drawnCuts.findLastIndex(cut => cut <= other);
+        const shownScenes = placed.map(point => sceneAt(point.drawing));
+        const [lowest, highest] = [Math.min(...shownScenes), Math.max(...shownScenes)];
+        const isBackward = (image: number) => {
+            const other = now[image]!;
+            if (other < 0 || within([own!.first, own!.last], image) || elsewhere.some(part => within(part, image))) return false;
+            if (sceneAt(other) < lowest || sceneAt(other) > highest) return false;
+            const near = placed.reduce((best, point) => (Math.abs(point.image - image) < Math.abs(best.image - image) ? point : best));
+            return image < near.image ? other >= near.drawing : other <= near.drawing;
+        };
+        const fit = (image: number, other: number) => route.fit(sampleOf(a, image), sampleOf(b, other));
+        const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+        /** Ressemblance là où le visiteur a montré ces dessins. */
+        const there = mean(placed.map(point => fit(point.image, point.drawing)));
+        const places = passagesOf(scene, now);
+        for (let first = 0; first < all.length; first++) {
+            if (!isBackward(first)) continue;
+            let last = first;
+            while (isBackward(last + 1) && places[last + 1] === places[first]) last++;
+            const run = all.slice(first, last + 1);
+            const here = mean(run.map(image => fit(image, now[image]!)));
+            if (here < Math.max(EXPECTED, there * AS_GOOD)) put([first, last], run.map(() => -1));
+            first = last;
+        }
+    };
+    /** Entre deux images montrées, un trou très court fait partie du passage : ses dessins avancent d'un bord à l'autre. */
+    const fillHoles = () => {
+        placed.slice(1).forEach((after, index) => {
+            const before = placed[index]!;
+            if (after.drawing <= before.drawing) return;
+            for (let first = before.image + 1; first < after.image; first++) {
+                if (now[first]! >= 0) continue;
+                let last = first;
+                while (now[last + 1]! < 0) last++;
+                const [from, to] = [now[first - 1]!, now[last + 1]!];
+                const hole = all.slice(first, last + 1);
+                if (last < after.image && hole.length <= HOLE && from >= 0 && to > from && !hole.some(image => bare.includes(image)))
+                    put([first, last], hole.map((_, at) => Math.round(from + (to - from) * (at + 1) / (hole.length + 1))));
+                first = last;
+            }
+        });
+    };
     const far = ([first, last]: Shot) => Math.max(first - shown, shown - last);
     // Tous à la fois, en commençant par les plus proches.
     await Promise.all(others.sort((x, y) => far(x.part) - far(y.part)).map(async ({ part, line }) => {
@@ -368,5 +416,9 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
         }
         onStep(++step / steps);
     }));
-    if (own) dropTwice();
+    if (own) {
+        dropTwice();
+        dropBackward();
+        fillHoles();
+    }
 }
