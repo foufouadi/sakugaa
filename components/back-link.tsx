@@ -11,6 +11,7 @@ export function BackLink({ href, children }: { href: string; children: React.Rea
     return (
         <Link
             href={href}
+            prefetch={false}
             onClick={(e) => {
                 if (e.metaKey || e.ctrlKey || e.shiftKey || !canGoBack()) return;
                 e.preventDefault();

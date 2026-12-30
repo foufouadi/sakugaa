@@ -132,7 +132,7 @@ export function Navbar({ posting }: { posting: boolean }) {
                 }`}
             >
                 <div className={`${CONTAINER} pt-4 pb-3 grid grid-cols-[auto_1fr] lg:grid-cols-[1fr_auto_1fr] items-center`}>
-                    <Link href="/" onClick={close} className="justify-self-start flex items-center gap-2.5 text-foreground transition-transform duration-200 active:scale-95">
+                    <Link href="/" prefetch={false} onClick={close} className="justify-self-start flex items-center gap-2.5 text-foreground transition-transform duration-200 active:scale-95">
                         <LogoMark className="h-[22px] w-auto shrink-0" />
                         <span className="text-xl font-bold tracking-[-0.04em]">
                             sakugaa

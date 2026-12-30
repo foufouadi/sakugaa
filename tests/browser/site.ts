@@ -24,8 +24,10 @@ interface Site {
 const address = () => ({ 'cf-connecting-ip': `10.${process.pid % 250}.${++visitors >> 8}.${visitors & 255}` });
 
 /** Les fichiers de Sakugabooru sont imités ; tout autre site est coupé. */
-async function prepare(context: BrowserContext, errors: string[]) {
+async function prepare(context: BrowserContext, errors: string[], url: string) {
     await context.setExtraHTTPHeaders(address());
+    // Déjà venu : la suite ouvre tant de pages d'un coup que le site ferait patienter les nouveaux.
+    await context.addCookies([{ name: 'real_browser', value: '1', url }]);
     await context.route(url => url.hostname !== 'localhost' && url.protocol.startsWith('http'), async route => {
         const url = new URL(route.request().url());
         if (!/(^|\.)sakugabooru\.com$/.test(url.hostname)) return route.abort();
@@ -49,7 +51,7 @@ export const test = base.extend<{ site: Site }>({
         const allowed: RegExp[] = [];
         const others: BrowserContext[] = [];
         const phone = info.project.name === 'téléphone';
-        await prepare(context, errors);
+        await prepare(context, errors, baseURL!);
         await use({
             phone,
             shot: name => shotId(name, phone),
@@ -60,7 +62,7 @@ export const test = base.extend<{ site: Site }>({
             someoneElse: async () => {
                 const other = await browser.newContext({ ...contextOptions, baseURL: baseURL! });
                 others.push(other);
-                await prepare(other, errors);
+                await prepare(other, errors, baseURL!);
                 return other.newPage();
             },
             moveAway: () => context.setExtraHTTPHeaders(address()),
