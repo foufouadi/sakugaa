@@ -3,7 +3,7 @@
 import { Check, Clock, Plus, Search, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type SubmitEvent } from "react";
 import { api, errorCode, useAccount } from "@/lib/account";
-import { GROUP_IDS, KNOWN_TAGS, knownGroup, loadedGroups, MAX_SENT, parseTag, TAG_GROUPS, TAG_MAX, type AddedList, type TagGroup } from "@/lib/clip-tags";
+import { GROUP_IDS, KNOWN_TAGS, knownGroup, loadedGroups, MAX_SENT, parseTag, STUDIO_NAMES, TAG_GROUPS, TAG_MAX, type AddedList, type TagGroup } from "@/lib/clip-tags";
 import { fullyTimed } from "@/lib/credits";
 import { openParts, useVideoLength } from "@/lib/part-panel";
 import { nameKey } from "@/lib/name-key";
@@ -18,6 +18,8 @@ interface AddTagsProps {
     image: string;
     /** Étiquettes que ce clip a déjà. */
     has: string[];
+    /** Celles que les visiteurs ont ajoutées, et le clip d'où elles viennent : on peut les dire fausses. */
+    added: { clip: number; tag: string }[];
     /** Ses anime : leurs personnages sont proposés. */
     series: string[];
     /** Sa saison, si on la connaît : un studio vaut pour toute la saison. */
@@ -51,7 +53,7 @@ function charactersOf(lists: Record<string, string[]>, series: string[]): string
 }
 
 /** Bouton « Add a tag », et de quoi en choisir ou en proposer. Sans compte aussi. */
-export function AddTags({ clipId, title, image, has, series, season, artists, isVideo, timed }: AddTagsProps) {
+export function AddTags({ clipId, title, image, has, added: visible, series, season, artists, isVideo, timed }: AddTagsProps) {
     const account = useAccount();
     const id = useId();
     const [open, setOpen] = useState(false);
@@ -69,6 +71,7 @@ export function AddTags({ clipId, title, image, has, series, season, artists, is
     const [animators, setAnimators] = useState<string[]>([]);
     const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
     const [problem, setProblem] = useState('');
+    const [reported, setReported] = useState<string[]>([]);
     const inputRef = useRef<HTMLInputElement>(null);
     const signedIn = Boolean(account);
     const videoLength = useVideoLength();
@@ -104,6 +107,7 @@ export function AddTags({ clipId, title, image, has, series, season, artists, is
         const found: Choice[] = [
             ...people.filter(starts).map(name => ({ name, kind: 'character' as const })),
             ...added.filter(([name]) => starts(name)).map(([name, kind]) => ({ name, kind })),
+            ...(KNOWN_TAGS.studio ?? []).filter(name => starts(name) || Object.entries(STUDIO_NAMES).some(([other, tag]) => tag === name && other.startsWith(key))).map(name => ({ name, kind: 'studio' as const })),
             ...suggest(index, text, (name, kind) => kind === 'a' || (kind === 't' && knownGroup(name) !== undefined), 8).map(({ name, kind }) => ({ name, kind: kind === 'a' ? 'animator' as const : knownGroup(name)! })),
         ];
         return found.filter(({ name }, i) => found.findIndex(other => other.name === name) === i);
@@ -150,6 +154,17 @@ export function AddTags({ clipId, title, image, has, series, season, artists, is
         } catch (error) {
             setState('idle');
             setProblem(problems[errorCode(error)] ?? 'This did not work. Please try again.');
+        }
+    };
+
+    const report = async ({ clip: from, tag }: { clip: number; tag: string }) => {
+        setProblem('');
+        setReported(list => [...list, tag]);
+        try {
+            await api('tags/wrong', 'POST', { clip: clipId, title, image, from, tag });
+        } catch (error) {
+            setReported(list => list.filter(other => other !== tag));
+            setProblem(errorCode(error) === 'day' ? 'That\'s a lot of reports for one day, thank you! Please come back tomorrow.' : problems[errorCode(error)] ?? 'This did not work. Please try again.');
         }
     };
 
@@ -265,6 +280,20 @@ export function AddTags({ clipId, title, image, has, series, season, artists, is
                 </button>
             ))}
             {state === 'sent' && <p role="status" className="mt-5 flex items-center gap-2 text-sm text-foreground"><Check size={16} className="text-emerald-400" aria-hidden="true" /> Thanks! You&apos;ll see them here once I&apos;ve checked them.</p>}
+            {visible.length > 0 && (
+                <div className="mt-5 border-t border-border pt-4">
+                    <p className="text-sm text-muted-foreground">Added by visitors</p>
+                    <ul className="mt-1">
+                        {visible.map(row => (
+                            <li key={row.tag} className="flex min-h-11 items-center justify-between gap-3 text-sm text-foreground">
+                                <span className="min-w-0 [overflow-wrap:anywhere]">{pretty(row.tag)}</span>
+                                {reported.includes(row.tag) ? <span role="status" className="shrink-0 text-muted-foreground">Thanks, I&apos;ll check it</span>
+                                    : <button type="button" onClick={() => void report(row)} aria-label={`${pretty(row.tag)} is wrong`} className="btn-smooth -mr-2 min-h-11 shrink-0 px-2 text-muted-foreground underline underline-offset-4 hover:text-foreground touch-manipulation">Wrong?</button>}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
             {problem && <p role="alert" className="mt-4 text-sm text-rose-400">{problem}</p>}
             {waiting.length > 0 && <p className="mt-4 text-sm text-muted-foreground">Waiting to be checked: {waiting.map(pretty).join(', ')}</p>}
         </div>

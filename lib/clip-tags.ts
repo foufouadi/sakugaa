@@ -20,13 +20,19 @@ export type TagGroup = keyof typeof TAG_GROUPS;
 export const GROUP_IDS = Object.keys(TAG_GROUPS) as TagGroup[];
 export const isGroup = (value: unknown): value is TagGroup => typeof value === 'string' && Object.hasOwn(TAG_GROUPS, value);
 
-/** Étiquettes de Sakugabooru qu'on propose, rangées. Les plus courantes d'abord. */
+/** Étiquettes de Sakugabooru qu'on propose, rangées. Les plus courantes d'abord. Il ne connaît pas les studios : ceux-là évitent d'écrire le nom. */
 export const KNOWN_TAGS: Partial<Record<TagGroup, string[]>> = {
+    studio: ['mappa', 'ufotable', 'bones', 'toei_animation', 'studio_ghibli', 'wit_studio', 'madhouse', 'kyoto_animation', 'studio_trigger', 'studio_pierrot', 'a-1_pictures', 'cloverworks', 'production_i.g', 'sunrise', 'j.c.staff',
+        'science_saru', 'gainax', 'shaft', 'tms_entertainment', 'p.a._works', 'doga_kobo', 'olm', 'studio_khara', 'comix_wave_films'],
     action: ['fighting', 'running', 'character_acting', 'walk_cycle', 'flying', 'falling', 'dancing', 'crying', 'performance', 'sports', 'henshin', 'gattai', 'henkei'],
     thing: ['creatures', 'mecha', 'animals', 'vehicle', 'food', 'crowd', 'instruments', 'missiles'],
     effect: ['smoke', 'fire', 'explosions', 'debris', 'sparks', 'lightning', 'liquid', 'wind', 'ice', 'beams', 'hair', 'fabric', 'kanada_light_flare', 'kutsuna_lightning'],
     technique: ['smears', 'impact_frames', 'background_animation', '3d_background', 'morphing', 'rotation', 'cgi', 'rotoscope', 'black_and_white', 'stop_motion', 'itano_circus', 'yutapon_cubes', 'obari_punch', 'wakame_shadows', 'kanada_dragon', 'umakoshi_eye', 'ebata_walk', 'live_action'],
     format: ['genga', 'layout', 'storyboard', 'settei', 'correction', 'character_design', 'mechanical_design', 'background_design', 'concept_art', 'illustration', 'douga', 'rough', 'title_animation', 'color_script', 'timesheet'],
+};
+/** Autres façons d'écrire un studio. */
+export const STUDIO_NAMES: Record<string, string> = {
+    'kyoani': 'kyoto_animation', 'jc staff': 'j.c.staff', 'production ig': 'production_i.g', 'pa works': 'p.a._works', 'a1 pictures': 'a-1_pictures', 'toei': 'toei_animation', 'tms': 'tms_entertainment', 'comix wave': 'comix_wave_films',
 };
 const groupOf = new Map(Object.entries(KNOWN_TAGS).flatMap(([group, tags]) => tags.map(tag => [tag, group as TagGroup] as const)));
 export const knownGroup = (tag: string): TagGroup | undefined => groupOf.get(tag);
@@ -63,10 +69,14 @@ export function parseWork(value: unknown): StudioWork | null {
 const isPartOf = (tags: ReadonlySet<string>, source: string) => ({ anime, season }: StudioWork) => tags.has(anime) && (season === null || clipSeason(source) === season);
 
 /** Studios d'un clip qui viennent de son anime. */
-export const studiosOf = ({ studios }: AddedTags, tags: string[], source: string): string[] => {
+export const studioRows = ({ studios }: AddedTags, tags: string[], source: string): AddedRow[] => {
     const covers = isPartOf(new Set(tags), source);
-    return [...studios].flatMap(([studio, works]) => (works.some(covers) ? [studio] : []));
+    return [...studios].flatMap(([tag, works]) => {
+        const work = works.find(covers);
+        return work ? [{ clip: work.clip, tag, kind: 'studio', at: 0, series: '' } satisfies AddedRow] : [];
+    });
 };
+export const studiosOf = (added: AddedTags, tags: string[], source: string): string[] => studioRows(added, tags, source).map(({ tag }) => tag);
 
 /** Passage d'un clip, en secondes ; null s'il n'a pas de sens. */
 export function parsePart(start: unknown, stop: unknown): { start: number; stop: number } | null {
@@ -92,8 +102,8 @@ export interface AddedTags {
     byClip: ReadonlyMap<number, readonly AddedRow[]>;
     /** Passages de chaque clip. */
     parts: ReadonlyMap<number, readonly AddedPart[]>;
-    /** Anime et saisons de chaque studio. */
-    studios: ReadonlyMap<string, readonly StudioWork[]>;
+    /** Anime et saisons de chaque studio, et le clip où il a été ajouté. */
+    studios: ReadonlyMap<string, readonly (StudioWork & { clip: number })[]>;
 }
 
 const versionOf = (rows: readonly { at: number }[]) => `${rows.length}.${Math.max(...rows.map(row => row.at))}`;
@@ -105,7 +115,7 @@ export function toAddedTags(lines: AddedLine[]): AddedTags {
         byTag: new Map([...Map.groupBy(rows, row => row.tag)].map(([tag, list]) => [tag, { kind: list[0]!.kind, clips: new Set(list.map(row => row.clip)), series: new Set(list.flatMap(row => row.series.split(' ').filter(name => name && !isSeasonTag(name)))), version: versionOf(list) }])),
         byClip: Map.groupBy(rows, row => row.clip),
         parts: Map.groupBy(parts, part => part.clip),
-        studios: new Map([...Map.groupBy(rows.filter(row => row.kind === 'studio'), row => row.tag)].map(([tag, list]) => [tag, [...new Set(list.map(row => row.series))].flatMap(series => parseWork(series) ?? [])])),
+        studios: new Map([...Map.groupBy(rows.filter(row => row.kind === 'studio'), row => row.tag)].map(([tag, list]) => [tag, [...new Map(list.map(row => [row.series, row.clip]))].flatMap(([series, clip]) => { const work = parseWork(series); return work ? [{ ...work, clip }] : []; })])),
     };
 }
 

@@ -5,7 +5,7 @@
  * noms des anime (« Attack on Titan », « AoT » pour shingeki_no_kyojin).
  */
 import { familyOf, seasonNumber, type AnimeParts } from '@/lib/anime-parts';
-import { TAG_GROUPS, type AddedList } from '@/lib/clip-tags';
+import { STUDIO_NAMES, TAG_GROUPS, type AddedList } from '@/lib/clip-tags';
 import SHORT from '@/data/short-titles.json';
 import { nameKey } from '@/lib/name-key';
 import { shortTitle, toTag } from '@/lib/pretty-tag';
@@ -154,9 +154,9 @@ export function buildIndex({ tags, aliases, names, parts = {}, characters = {}, 
     for (const { entry, key } of own) {
         byName.set(entry[0], entry);
         const [first] = key.split(' ');
-        const short = key.replace(/^studio /, '');
+        const short = key.replace(/^studio | studio$/, '');
         // « ghibli » et « studio ghibli » sont le même. « sasuke » menait à tout Naruto : il mène maintenant à ses propres clips.
-        for (const name of new Set([key, ...(groups.get(entry[0]) === TAG_GROUPS.character.label && people.has(first!) ? [first!] : []), ...(groups.get(entry[0]) === TAG_GROUPS.studio.label ? [short, `studio ${short}`] : [])])) {
+        for (const name of new Set([key, ...(groups.get(entry[0]) === TAG_GROUPS.character.label && people.has(first!) ? [first!] : []), ...(groups.get(entry[0]) === TAG_GROUPS.studio.label ? [short, `studio ${short}`, ...Object.keys(STUDIO_NAMES).filter(name => STUDIO_NAMES[name] === entry[0])] : [])])) {
             if (taken(byKey, name) || own.some(other => other.entry !== entry && byKey.get(name) === other.entry)) continue;
             byKey.set(name, entry);
             people.delete(name);
@@ -415,6 +415,8 @@ const OBSCURE = 20;
 function betterKnown(index: TagIndex, entry: Entry, text: string): Entry | undefined {
     // Un personnage étiqueté par les visiteurs garde son nom, même avec un seul clip.
     if (entry[2] >= KNOWN || index.groups.get(entry[0]) === TAG_GROUPS.character.label) return undefined;
+    // Un studio aussi, quand on l'écrit en entier.
+    if (index.groups.get(entry[0]) === TAG_GROUPS.studio.label && nameKey(text) === nameKey(entry[0])) return undefined;
     const known = keyword(index, nameKey(text).split(' '));
     return known && known[2] >= entry[2] * OBSCURE ? known : undefined;
 }

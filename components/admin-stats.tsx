@@ -147,7 +147,7 @@ function Dashboard() {
 
     const toMatch = matches?.filter(({ state }) => state === 'flagged').length ?? 0;
     const toPublish = posts?.waiting.length ?? 0;
-    const toTag = tags ? tags.waiting.length + tags.parts.waiting.length : 0;
+    const toTag = tags ? tags.waiting.length + tags.reports.length + tags.parts.waiting.length : 0;
     const toRead = searches?.open.length ?? 0;
     const badges: Partial<Record<Tab, number>> = { clips: toPublish + toTag + toMatch, recherche: toRead, technique: stats ? problemsOf(stats).length : 0 };
 

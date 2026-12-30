@@ -8,7 +8,7 @@ import { CLIP_END, clock, GROUP_IDS, TAG_MAX, type TagGroup } from "@/lib/clip-t
 import { playerLink } from "@/lib/player-link";
 import { loadAnimeParts } from "@/lib/tag-index";
 import type { PartRow } from "@/server/clip-parts";
-import type { TagList } from "@/server/clip-tags";
+import type { ReportRow, TagList } from "@/server/clip-tags";
 
 const GROUP_NAMES: Record<TagGroup, string> = {
     character: 'Personnage', animator: 'Animateur', studio: 'Studio', action: 'Action', thing: 'Sujet', effect: 'Effet', technique: 'Technique', format: 'Type de dessin', other: 'Sans catégorie',
@@ -133,6 +133,27 @@ function PartToCheck({ row, onDone }: { row: PartRow; onDone: () => Promise<void
     );
 }
 
+/** Une étiquette acceptée que des visiteurs disent fausse. */
+function Report({ row, onRemove, onKeep }: { row: ReportRow; onRemove: () => void; onKeep: () => void }) {
+    const wide = row.kind === 'studio' && row.series !== '';
+    return (
+        <li className="grid gap-4 py-5 first:pt-0 last:pb-0 sm:grid-cols-[11rem_1fr]">
+            <a href={`/clips/${row.seen}`} target="_blank" className="group min-w-0 text-sm font-medium text-foreground">
+                {row.image && <img src={row.image} alt="" width={352} height={198} loading="lazy" className="mb-2 aspect-video w-full rounded-xl bg-white/5 object-cover" />}
+                <span className="group-hover:underline [overflow-wrap:anywhere]">{row.title || `Clip ${row.seen}`}</span>
+            </a>
+            <div className="min-w-0">
+                <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]"><strong className="font-medium text-foreground">{words(row.tag)}</strong> ({GROUP_NAMES[row.kind]}){wide && ` sur tout ${workName(row.series)}`}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" onClick={onRemove} className={button}>{wide ? 'Retirer partout' : 'Retirer'}</button>
+                    <button type="button" onClick={onKeep} className={button}>Garder</button>
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">Signalé {plural(row.count, 'fois', 'fois')}, la première le {moment.format(new Date(row.at * 1000))}</p>
+            </div>
+        </li>
+    );
+}
+
 /** Étiquettes et passages proposés par les visiteurs, et les derniers acceptés. */
 export function AdminTags({ list, onDone }: { list: TagList | null; onDone: () => Promise<void> }) {
     const [problem, setProblem] = useState('');
@@ -148,8 +169,20 @@ export function AdminTags({ list, onDone }: { list: TagList | null; onDone: () =
         setProblem('');
         api('admin/parts/refuse', 'POST', { id }).then(onDone, (error: unknown) => setProblem(errorCode(error)));
     };
+    const keep = (clip: number, tag: string) => {
+        setProblem('');
+        api('admin/tags/keep', 'POST', { clip, tags: [{ tag }] }).then(onDone, (error: unknown) => setProblem(errorCode(error)));
+    };
     return (
         <>
+        {list.reports.length > 0 && (
+            <Section title="Tags signalés faux" hint="Rien ne change sur le site avant ta réponse. « Garder » ignore les prochains signalements pendant 30 jours.">
+                <Card>
+                    <ul className="divide-y divide-border">{list.reports.map(row => <Report key={`${row.clip}-${row.tag}`} row={row} onRemove={() => remove(row.clip, row.tag)} onKeep={() => keep(row.clip, row.tag)} />)}</ul>
+                    {problem && <p role="alert" className="mt-3 text-sm text-rose-400">Ça n&apos;a pas marché ({problem}).</p>}
+                </Card>
+            </Section>
+        )}
         <Section title="Tags proposés par les visiteurs" hint="Personne ne les voit avant « Accepter ». Tu peux corriger le nom ou la catégorie avant.">
             <Card>
                 {clips.length ? <ul className="divide-y divide-border">{clips.map(rows => <ClipTagsToCheck key={rows[0]!.clip} rows={rows} animeParts={animeParts} onDone={onDone} />)}</ul>

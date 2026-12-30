@@ -11,7 +11,7 @@ import { isPostId } from '../lib/posts';
 import { isRemoved } from '../lib/removed';
 import { rateLimitKey } from '../lib/rate-limit';
 import { collectStats, tidyEmpty, type AnalyticsEnv } from './analytics';
-import { moderateParts, moderateTags, PART_PATH, tagsResponse } from './clip-tags';
+import { moderateParts, moderateTags, PART_PATH, tagsResponse, WRONG_PATH } from './clip-tags';
 import { dailyReport } from './daily';
 import { saveAvatar, serveAvatar } from './avatar';
 import { allowed, isReady, siteOrigin, type AccountEnv, type ReadyEnv } from './env';
@@ -415,7 +415,7 @@ export async function accountResponse(request: Request, url: URL, env: AccountEn
     if (!ROUTES.test(url.pathname)) return null;
     // Proposer une étiquette ou aimer un clip ne demande pas de compte.
     const liking = LIKES_PATH.test(url.pathname);
-    const open = (liking || url.pathname === '/api/tags' || url.pathname === PART_PATH) && env.DB ? { ...env, DB: env.DB } : null;
+    const open = (liking || ['/api/tags', PART_PATH, WRONG_PATH].includes(url.pathname)) && env.DB ? { ...env, DB: env.DB } : null;
     try {
         if (open) return await (liking ? likesResponse : tagsResponse)(request, url, open);
         if (!isReady(env)) return fail(503, 'unavailable');

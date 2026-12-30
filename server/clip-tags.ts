@@ -14,6 +14,8 @@ import { currentUser, now } from './session';
 
 /** Proposer qui a animé un passage. */
 export const PART_PATH = '/api/tags/part';
+/** Signaler une étiquette fausse. */
+export const WRONG_PATH = '/api/tags/wrong';
 const MAX_BODY = 10_000;
 /** Propositions en attente au plus, tous visiteurs réunis. */
 const MAX_QUEUE = 1_000;
@@ -36,6 +38,9 @@ async function prepare(db: Database): Promise<void> {
         db.prepare('CREATE INDEX IF NOT EXISTS clip_tags_status ON clip_tags (status, decided_at)'),
         db.prepare('CREATE INDEX IF NOT EXISTS clip_tags_user ON clip_tags (user_id)'),
         db.prepare(PARTS_TABLE),
+        // « clip » et « tag » : l'étiquette acceptée. « seen » : le clip d'où on la signale. « decided_at » : gardée malgré tout.
+        db.prepare(`CREATE TABLE IF NOT EXISTS tag_reports (clip INTEGER NOT NULL, tag TEXT NOT NULL, seen INTEGER NOT NULL, title TEXT NOT NULL, image TEXT NOT NULL, count INTEGER NOT NULL,
+            created_at INTEGER NOT NULL, decided_at INTEGER, PRIMARY KEY (clip, tag)) WITHOUT ROWID`),
     ]);
     ready = true;
 }
@@ -72,6 +77,16 @@ export async function tagsResponse(request: Request, url: URL, env: AccountEnv &
     if (!clip || title === null) return fail(400, 'invalid');
     const withinDay = (count: number) => withinBudget(request, env, user ? 'tag' : 'openTag', count);
     if (url.pathname === PART_PATH) return proposePart(env.DB, { clip, title, image, userId: user?.id ?? null, body }, () => withinDay(1));
+    if (url.pathname === WRONG_PATH) {
+        const [from, tag] = [parseClip(body?.from), parseTag(body?.tag)];
+        if (!from || !tag) return fail(400, 'invalid');
+        // Déjà retirée : la page du visiteur datait un peu.
+        if (!await env.DB.prepare("SELECT 1 AS found FROM clip_tags WHERE clip = ? AND tag = ? AND status = 'accepted'").bind(from, tag).first()) return json({ ok: true });
+        if (!await withinBudget(request, env, 'report', 1)) return fail(429, 'day');
+        await env.DB.prepare(`INSERT INTO tag_reports (clip, tag, seen, title, image, count, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)
+            ON CONFLICT (clip, tag) DO UPDATE SET count = count + 1`).bind(from, tag, clip, title, image, now()).run();
+        return json({ ok: true });
+    }
     // Anime du clip, et sa saison : ses personnages ne sont proposés que là, et son studio vaut pour toute la saison.
     const series = Array.isArray(body?.series) ? body.series.slice(0, 6).filter(name => typeof name === 'string' && /^\S{1,100}$/.test(name)).join(' ') : '';
     const sent: unknown[] = Array.isArray(body?.tags) ? body.tags : [];
@@ -93,20 +108,24 @@ export async function tagsResponse(request: Request, url: URL, env: AccountEnv &
 }
 
 export interface TagRow { clip: number; tag: string; kind: TagGroup; series: string; title: string; image: string; at: number; name: string | null }
+/** Étiquette acceptée que des visiteurs disent fausse. */
+export interface ReportRow { clip: number; tag: string; kind: TagGroup; series: string; seen: number; title: string; image: string; count: number; at: number }
 /** « uses » : clips qui portent déjà cette étiquette. */
-export interface TagList { waiting: (TagRow & { uses: number })[]; accepted: TagRow[]; count: number; parts: PartList }
+export interface TagList { waiting: (TagRow & { uses: number })[]; accepted: TagRow[]; count: number; reports: ReportRow[]; parts: PartList }
 
 async function listAll(db: Database): Promise<TagList> {
     const columns = 't.clip, t.tag, t.kind, t.series, t.title, t.image, u.name';
     const from = 'FROM clip_tags t LEFT JOIN users u ON u.id = t.user_id WHERE';
-    const [waiting, accepted, total, parts] = await Promise.all([
+    const [waiting, accepted, total, reports, parts] = await Promise.all([
         db.prepare(`SELECT ${columns}, t.created_at AS at, (SELECT COUNT(*) FROM clip_tags o WHERE o.tag = t.tag AND o.status = 'accepted') AS uses
             ${from} t.status = 'waiting' AND COALESCE(u.banned, 0) = 0 ORDER BY t.created_at, t.clip, t.tag LIMIT ?`).bind(MAX_QUEUE).all<TagRow & { uses: number }>(),
         db.prepare(`SELECT ${columns}, t.decided_at AS at ${from} t.status = 'accepted' ORDER BY t.decided_at DESC, t.clip, t.tag LIMIT ?`).bind(LISTED).all<TagRow>(),
         db.prepare("SELECT COUNT(*) AS count FROM clip_tags WHERE status = 'accepted'").first<{ count: number }>(),
+        db.prepare(`SELECT r.clip, r.tag, t.kind, t.series, r.seen, r.title, r.image, r.count, r.created_at AS at FROM tag_reports r
+            JOIN clip_tags t ON t.clip = r.clip AND t.tag = r.tag AND t.status = 'accepted' WHERE r.decided_at IS NULL ORDER BY r.count DESC, r.created_at LIMIT 200`).all<ReportRow>(),
         listParts(db),
     ]);
-    return { waiting: waiting.results, accepted: accepted.results, count: total?.count ?? 0, parts };
+    return { waiting: waiting.results, accepted: accepted.results, count: total?.count ?? 0, reports: reports.results, parts };
 }
 
 /** Pareil pour un passage. */
@@ -138,7 +157,16 @@ export async function moderateTags(request: Request, action: string | undefined,
             db.prepare("UPDATE clip_tags SET tag = ?1, kind = ?2, status = 'accepted', decided_at = ?3, series = COALESCE(?6, series) WHERE clip = ?4 AND tag = ?5 AND status = 'waiting'").bind(name, kind, now(), clip, tag, series),
         ]));
     } else if (action === 'refuse') {
-        await db.batch(items.map(({ tag }) => db.prepare("UPDATE clip_tags SET status = 'refused', decided_at = ? WHERE clip = ? AND tag = ?").bind(now(), clip, tag)));
+        await db.batch(items.flatMap(({ tag }) => [
+            // Un studio accepté depuis plusieurs clips de la même saison en part d'un coup.
+            db.prepare(`UPDATE clip_tags SET status = 'refused', decided_at = ?1 WHERE tag = ?3 AND (clip = ?2 OR (status = 'accepted' AND kind = 'studio' AND series <> ''
+                AND series = (SELECT series FROM clip_tags WHERE clip = ?2 AND tag = ?3 AND status = 'accepted')))`).bind(now(), clip, tag),
+            db.prepare("DELETE FROM tag_reports WHERE tag = ?1 AND NOT EXISTS (SELECT 1 FROM clip_tags t WHERE t.clip = tag_reports.clip AND t.tag = ?1 AND t.status = 'accepted')").bind(tag),
+        ]));
+    } else if (action === 'keep') {
+        // Les prochains signalements sont ignorés un moment.
+        await db.batch(items.map(({ tag }) => db.prepare('UPDATE tag_reports SET decided_at = ? WHERE clip = ? AND tag = ?').bind(now(), clip, tag)));
+        return json({ ok: true });
     } else {
         return fail(404, 'missing');
     }
@@ -150,5 +178,5 @@ export async function moderateTags(request: Request, action: string | undefined,
 export async function cleanTags({ DB: db }: { DB?: Database }): Promise<void> {
     if (!db) return;
     await prepare(db);
-    await db.prepare("DELETE FROM clip_tags WHERE status = 'refused' AND decided_at < ?").bind(now() - REFUSED_SECONDS).run();
+    await db.batch(['clip_tags WHERE status = \'refused\' AND', 'tag_reports WHERE'].map(from => db.prepare(`DELETE FROM ${from} decided_at < ?`).bind(now() - REFUSED_SECONDS)));
 }
