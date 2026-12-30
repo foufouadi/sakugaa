@@ -30,7 +30,11 @@ export default function AboutPage() {
                                 I&apos;m a French dev, still a student, and I live in Lyon. I love animation and sakuga, so I ended up
                                 making a site for it
                             </p>
-                            <p>It&apos;s a little side project that I build alone, and I keep adding new tools to it. I hope you like it</p>
+                            <p>
+                                It&apos;s a little side project that I build alone, and I keep adding new tools to it. All the code
+                                is <a href="https://github.com/foufouadi/sakugaa" target="_blank" rel="noopener noreferrer" className={link}>public on GitHub</a> if
+                                you&apos;re curious. I hope you like it
+                            </p>
                             <p>
                                 If you enjoy using it, you can <a href={KOFI} target="_blank" rel="noopener noreferrer" className={link}>leave me a tip</a> to
                                 say thanks for the work. Even without that, thanks for using it!
