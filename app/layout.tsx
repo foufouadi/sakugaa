@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     keywords: ["sakuga", "anime", "animation", "sakugabooru", "animators", "clips", "japanese animation"],
     metadataBase: new URL("https://sakugaa.com"),
     openGraph: {
-        title: "Sakugaa: anime sakuga clips",
+        title: "Anime sakuga clips | Sakugaa",
         description: "The best animated scenes in anime, and who drew them",
         url: "https://sakugaa.com",
         siteName: "Sakugaa",

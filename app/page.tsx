@@ -29,7 +29,7 @@ const SITE = {
 /** L'aperçu du lien montre le clip vedette. */
 export async function generateMetadata(): Promise<Metadata> {
     const image = (await getTrending().catch(() => null))?.clips[0]?.frame;
-    const title = 'Sakugaa: anime sakuga clips';
+    const title = 'Anime sakuga clips | Sakugaa';
     const description = 'The best animated scenes in anime, and who drew them';
     const images = image ? { images: [{ url: image }] } : {};
     return {
