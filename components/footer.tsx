@@ -14,6 +14,7 @@ export function Footer() {
                 <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
                     <Link href="/about" prefetch={false} className="hover:text-foreground transition-colors">About</Link>
                     <Link href="/sakuga" prefetch={false} className="hover:text-foreground transition-colors">What is sakuga?</Link>
+                    <Link href="/studios" prefetch={false} className="hover:text-foreground transition-colors">Studios</Link>
                     <Link href="/updates" prefetch={false} className="hover:text-foreground transition-colors">Updates</Link>
                     <Link href="/contact" prefetch={false} className="hover:text-foreground transition-colors">Contact</Link>
                     <Link href="/privacy" prefetch={false} className="hover:text-foreground transition-colors">Privacy</Link>
