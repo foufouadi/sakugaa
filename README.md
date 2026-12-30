@@ -24,6 +24,19 @@ You can save clips to your favorites. With a Google account, they follow you on 
 
 Next.js 16, React 19, TypeScript and Tailwind CSS, running on Cloudflare Workers through [OpenNext](https://opennext.js.org/cloudflare), with D1 for accounts, favorites and comments.
 
+## Tests
+
+```bash
+npm install
+npm test
+```
+
+`npm test` checks types, code style, server rules and searches, then builds the site and opens it in a real browser, at computer and phone sizes. It takes a few minutes and runs on your machine only, with made-up videos and a fake Sakugabooru. It needs Node 22.13 or later, and Chrome or Edge.
+
+- `npm run test:quick`: everything except the browser.
+- `npm run test:search`: searches only. It compares thousands of searches with the saved answers. If a change is intended, `npm run test:search -- --accept` saves the new ones.
+- `npm test -- --only=compar`: browser tests with this word in their name.
+
 ## License
 
 The code is open source under the [AGPL-3.0](./LICENSE): you can reuse it, and if you run a modified version as a site, you share its code too. The clips are not covered by it.
