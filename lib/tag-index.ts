@@ -154,8 +154,9 @@ export function buildIndex({ tags, aliases, names, parts = {}, characters = {}, 
     for (const { entry, key } of own) {
         byName.set(entry[0], entry);
         const [first] = key.split(' ');
-        // « sasuke » menait à tout Naruto : il mène maintenant à ses propres clips.
-        for (const name of new Set([key, ...(groups.get(entry[0]) === TAG_GROUPS.character.label && people.has(first!) ? [first!] : [])])) {
+        const short = key.replace(/^studio /, '');
+        // « ghibli » et « studio ghibli » sont le même. « sasuke » menait à tout Naruto : il mène maintenant à ses propres clips.
+        for (const name of new Set([key, ...(groups.get(entry[0]) === TAG_GROUPS.character.label && people.has(first!) ? [first!] : []), ...(groups.get(entry[0]) === TAG_GROUPS.studio.label ? [short, `studio ${short}`] : [])])) {
             if (taken(byKey, name) || own.some(other => other.entry !== entry && byKey.get(name) === other.entry)) continue;
             byKey.set(name, entry);
             people.delete(name);
@@ -412,7 +413,8 @@ function keywords(index: TagIndex, words: string[], found: Entry[]): Entry[] {
 /** Nom exact presque inconnu (« clover », 8 clips) alors que le mot désigne un anime bien plus connu (Black Clover). */
 const OBSCURE = 20;
 function betterKnown(index: TagIndex, entry: Entry, text: string): Entry | undefined {
-    if (entry[2] >= KNOWN) return undefined;
+    // Un personnage étiqueté par les visiteurs garde son nom, même avec un seul clip.
+    if (entry[2] >= KNOWN || index.groups.get(entry[0]) === TAG_GROUPS.character.label) return undefined;
     const known = keyword(index, nameKey(text).split(' '));
     return known && known[2] >= entry[2] * OBSCURE ? known : undefined;
 }

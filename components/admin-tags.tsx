@@ -9,7 +9,7 @@ import type { PartRow } from "@/server/clip-parts";
 import type { TagList } from "@/server/clip-tags";
 
 const GROUP_NAMES: Record<TagGroup, string> = {
-    character: 'Personnage', animator: 'Animateur', action: 'Action', thing: 'Sujet', effect: 'Effet', technique: 'Technique', format: 'Type de dessin', other: 'Sans catégorie',
+    character: 'Personnage', animator: 'Animateur', studio: 'Studio', action: 'Action', thing: 'Sujet', effect: 'Effet', technique: 'Technique', format: 'Type de dessin', other: 'Sans catégorie',
 };
 const field = "min-h-11 min-w-0 rounded-xl border border-border bg-background px-3 text-base text-foreground focus:border-white/40 focus:outline-none md:min-h-9 md:text-sm";
 

@@ -5,6 +5,7 @@
 export const TAG_GROUPS = {
     character: { label: 'Character', many: 'Characters', hint: 'Who is on screen' },
     animator: { label: 'Animator', many: 'Animators', hint: 'Who drew it' },
+    studio: { label: 'Studio', many: 'Studios', hint: 'Who made the anime' },
     action: { label: 'Action', many: 'Actions', hint: 'What happens' },
     thing: { label: 'Subject', many: 'Subjects', hint: 'What we see' },
     effect: { label: 'Effect', many: 'Effects', hint: 'Fire, smoke, water…' },

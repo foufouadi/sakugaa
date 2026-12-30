@@ -16,8 +16,9 @@ function groups(tags: Tags, added: readonly AddedRow[]): [label: string, tags: T
     return [
         ['Anime', ofType('copyright')],
         ['Animator', [...ofType('artist'), ...own(kind => kind === 'animator')]],
+        ['Studio', own(kind => kind === 'studio')],
         ['Characters', own(kind => kind === 'character')],
-        ['Tags', [...visible.filter(tag => tag.type !== 'copyright' && tag.type !== 'artist'), ...own(kind => kind !== 'character' && kind !== 'animator')]],
+        ['Tags', [...visible.filter(tag => tag.type !== 'copyright' && tag.type !== 'artist'), ...own(kind => kind !== 'character' && kind !== 'animator' && kind !== 'studio')]],
     ];
 }
 

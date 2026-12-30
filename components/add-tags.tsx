@@ -211,7 +211,7 @@ export function AddTags({ clipId, title, image, has, series, artists, isVideo, t
                     </button>
                 ))}
             </div>
-            {!text.trim() && !shown.length && <p className="mt-4 text-sm text-muted-foreground">{group === 'animator' ? 'Type the name of the animator above.' : 'Nothing in this category yet. Type the first one above.'}</p>}
+            {!text.trim() && !shown.length && <p className="mt-4 text-sm text-muted-foreground">{group === 'animator' || group === 'studio' ? `Type the name of the ${group} above.` : 'Nothing in this category yet. Type the first one above.'}</p>}
             {!text.trim() && free.length > shown.length && <p className="mt-3 text-sm text-muted-foreground">And {free.length - shown.length} more. Type a name to find it.</p>}
             {there.length > 0 && <p role="status" className="mt-4 text-sm text-muted-foreground">Already there: <span className="text-foreground">{there.map(({ name }) => pretty(name)).join(', ')}</span></p>}
 

@@ -136,8 +136,9 @@ async function Results({ tags, page, anime, top }: { tags: string[]; page: numbe
         );
     }
 
-    // Un personnage vient des visiteurs : tous ses clips n'ont pas encore son nom.
+    // Un personnage ou un studio vient des visiteurs : tous ses clips n'ont pas encore son nom.
     const character = page === 1 && !anime.length ? tags.find(tag => getAddedTags().byTag.get(tag)?.kind === 'character') : undefined;
+    const studio = page === 1 ? tags.find(tag => getAddedTags().byTag.get(tag)?.kind === 'studio') : undefined;
     const series = character ? await getAddedSeries(character).catch(() => null) : null;
 
     return (
@@ -145,6 +146,11 @@ async function Results({ tags, page, anime, top }: { tags: string[]; page: numbe
             {character && series && (
                 <p className="mb-6 text-sm text-muted-foreground">
                     Clips tagged <span className="text-foreground">{prettyTag(character)}</span> by visitors. Not all of them are tagged yet: <Link href={animeHref(series)} prefetch={false} className="text-foreground underline underline-offset-4">see all of {prettyTag(series.replace(/_series$/, ''))}</Link>.
+                </p>
+            )}
+            {studio && (
+                <p className="mb-6 text-sm text-muted-foreground">
+                    Clips tagged <span className="text-foreground">{prettyTag(studio)}</span> by visitors. Not all of them are tagged yet.
                 </p>
             )}
             <ReadyFrames clips={clips} />
