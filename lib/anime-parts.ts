@@ -65,8 +65,8 @@ export function studioWorks(data: AnimeParts, series: string): { works: AnimePar
         return { whole: [anime, '', whole?.[2] ?? 0] satisfies AnimePart as AnimePart, seasons, extra: missing ? [[`${anime} ${season}`, '', 0] satisfies AnimePart as AnimePart] : [] };
     }).sort((a, b) => Number(a.seasons.length > 0) - Number(b.seasons.length > 0) || b.whole[0].length - a.whole[0].length);
     const first = works[0];
-    // « #05 » est la saison 1, ou un anime qui n'en a qu'une : sans saison connue, c'est tout l'anime.
-    const own = first && [...first.seasons, ...(season === 'season:1' && !first.seasons.length ? [] : first.extra)].find(([query]) => query.split(' ')[1] === season);
+    // La saison d'abord, dès que le clip la dit : un anime peut changer de studio ensuite.
+    const own = first && [...first.seasons, ...first.extra].find(([query]) => query.split(' ')[1] === season);
     const all = works.flatMap(({ whole, seasons, extra }) => [whole, ...seasons, ...extra]);
     if (first?.seasons.length) all.push(all.shift()!);
     return { works: own ? [own, ...all.filter(part => part !== own)] : all, sure: Boolean(first && (own || !first.seasons.length)) };
