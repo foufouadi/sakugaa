@@ -134,7 +134,8 @@ function PartToCheck({ row, onDone }: { row: PartRow; onDone: () => Promise<void
 }
 
 /** Une étiquette acceptée que des visiteurs disent fausse. */
-function Report({ row, onRemove, onKeep }: { row: ReportRow; onRemove: () => void; onKeep: () => void }) {
+function Report({ row, onReplace, onRemove, onKeep }: { row: ReportRow; onReplace: (name: string) => void; onRemove: () => void; onKeep: () => void }) {
+    const [name, setName] = useState(words(row.better ?? ''));
     const wide = row.kind === 'studio' && row.series !== '';
     return (
         <li className="grid gap-4 py-5 first:pt-0 last:pb-0 sm:grid-cols-[11rem_1fr]">
@@ -144,6 +145,12 @@ function Report({ row, onRemove, onKeep }: { row: ReportRow; onRemove: () => voi
             </a>
             <div className="min-w-0">
                 <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]"><strong className="font-medium text-foreground">{words(row.tag)}</strong> ({GROUP_NAMES[row.kind]}){wide && ` sur tout ${workName(row.series)}`}</p>
+                {row.better && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                        <label className="flex w-full items-center gap-2 sm:w-auto">Ce serait <input value={name} onChange={event => setName(event.target.value)} maxLength={TAG_MAX} autoComplete="off" autoCapitalize="none" spellCheck={false} className={`${field} flex-1 sm:w-48`} /></label>
+                        <button type="button" disabled={!name.trim()} onClick={() => onReplace(name)} className={`${button} !border-white !bg-white !text-black disabled:opacity-50`}>Remplacer</button>
+                    </div>
+                )}
                 <div className="mt-3 flex flex-wrap gap-2">
                     <button type="button" onClick={onRemove} className={button}>{wide ? 'Retirer partout' : 'Retirer'}</button>
                     <button type="button" onClick={onKeep} className={button}>Garder</button>
@@ -169,6 +176,10 @@ export function AdminTags({ list, onDone }: { list: TagList | null; onDone: () =
         setProblem('');
         api('admin/parts/refuse', 'POST', { id }).then(onDone, (error: unknown) => setProblem(errorCode(error)));
     };
+    const replace = (clip: number, tag: string, name: string) => {
+        setProblem('');
+        api('admin/tags/replace', 'POST', { clip, tags: [{ tag, name }] }).then(onDone, (error: unknown) => setProblem(errorCode(error)));
+    };
     const keep = (clip: number, tag: string) => {
         setProblem('');
         api('admin/tags/keep', 'POST', { clip, tags: [{ tag }] }).then(onDone, (error: unknown) => setProblem(errorCode(error)));
@@ -178,7 +189,7 @@ export function AdminTags({ list, onDone }: { list: TagList | null; onDone: () =
         {list.reports.length > 0 && (
             <Section title="Tags signalés faux" hint="Rien ne change sur le site avant ta réponse. « Garder » ignore les prochains signalements pendant 30 jours.">
                 <Card>
-                    <ul className="divide-y divide-border">{list.reports.map(row => <Report key={`${row.clip}-${row.tag}`} row={row} onRemove={() => remove(row.clip, row.tag)} onKeep={() => keep(row.clip, row.tag)} />)}</ul>
+                    <ul className="divide-y divide-border">{list.reports.map(row => <Report key={`${row.clip}-${row.tag}-${row.better}`} row={row} onReplace={name => replace(row.clip, row.tag, name)} onRemove={() => remove(row.clip, row.tag)} onKeep={() => keep(row.clip, row.tag)} />)}</ul>
                     {problem && <p role="alert" className="mt-3 text-sm text-rose-400">Ça n&apos;a pas marché ({problem}).</p>}
                 </Card>
             </Section>

@@ -3,7 +3,7 @@
 import { Check, Clock, Plus, Search, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type SubmitEvent } from "react";
 import { api, errorCode, useAccount } from "@/lib/account";
-import { GROUP_IDS, KNOWN_TAGS, knownGroup, loadedGroups, MAX_SENT, parseTag, STUDIO_NAMES, TAG_GROUPS, TAG_MAX, type AddedList, type TagGroup } from "@/lib/clip-tags";
+import { GROUP_IDS, KNOWN_TAGS, knownGroup, loadedGroups, MAX_SENT, parseStudio, parseTag, STUDIO_NAMES, TAG_GROUPS, TAG_MAX, type AddedList, type TagGroup } from "@/lib/clip-tags";
 import { fullyTimed } from "@/lib/credits";
 import { openParts, useVideoLength } from "@/lib/part-panel";
 import { nameKey } from "@/lib/name-key";
@@ -12,6 +12,8 @@ import { loadAddedTags, loadTagIndex, readList, suggest, type TagIndex } from "@
 
 interface Choice { name: string; kind: TagGroup }
 
+interface Reported { clip: number; tag: string; kind: TagGroup }
+
 interface AddTagsProps {
     clipId: number;
     title: string;
@@ -19,7 +21,7 @@ interface AddTagsProps {
     /** Étiquettes que ce clip a déjà. */
     has: string[];
     /** Celles que les visiteurs ont ajoutées, et le clip d'où elles viennent : on peut les dire fausses. */
-    added: { clip: number; tag: string }[];
+    added: Reported[];
     /** Ses anime : leurs personnages sont proposés. */
     series: string[];
     /** Sa saison, si on la connaît : un studio vaut pour toute la saison. */
@@ -72,6 +74,9 @@ export function AddTags({ clipId, title, image, has, added: visible, series, sea
     const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
     const [problem, setProblem] = useState('');
     const [reported, setReported] = useState<string[]>([]);
+    /** Le bon studio, si le visiteur le connaît. */
+    const [better, setBetter] = useState('');
+    const [corrected, setCorrected] = useState<string[]>([]);
     const inputRef = useRef<HTMLInputElement>(null);
     const signedIn = Boolean(account);
     const videoLength = useVideoLength();
@@ -157,7 +162,7 @@ export function AddTags({ clipId, title, image, has, added: visible, series, sea
         }
     };
 
-    const report = async ({ clip: from, tag }: { clip: number; tag: string }) => {
+    const report = async ({ clip: from, tag }: Reported) => {
         setProblem('');
         setReported(list => [...list, tag]);
         try {
@@ -165,6 +170,20 @@ export function AddTags({ clipId, title, image, has, added: visible, series, sea
         } catch (error) {
             setReported(list => list.filter(other => other !== tag));
             setProblem(errorCode(error) === 'day' ? 'That\'s a lot of reports for one day, thank you! Please come back tomorrow.' : problems[errorCode(error)] ?? 'This did not work. Please try again.');
+        }
+    };
+
+    const correct = async (event: SubmitEvent, { clip: from, tag }: Reported) => {
+        event.preventDefault();
+        const name = parseStudio(better);
+        if (!name || name === tag) return setProblem(name ? 'That is the one you just reported.' : 'Please use plain letters and numbers, like “Wit Studio”.');
+        setProblem('');
+        try {
+            await api('tags/wrong', 'POST', { clip: clipId, title, image, from, tag, better: name });
+            setCorrected([...corrected, tag]);
+            setBetter('');
+        } catch (error) {
+            setProblem(problems[errorCode(error)] ?? 'This did not work. Please try again.');
         }
     };
 
@@ -285,10 +304,23 @@ export function AddTags({ clipId, title, image, has, added: visible, series, sea
                     <p className="text-sm text-muted-foreground">Added by visitors</p>
                     <ul className="mt-1">
                         {visible.map(row => (
-                            <li key={row.tag} className="flex min-h-11 items-center justify-between gap-3 text-sm text-foreground">
+                            <li key={row.tag} className="text-sm text-foreground">
+                                <div className="flex min-h-11 items-center justify-between gap-3">
                                 <span className="min-w-0 [overflow-wrap:anywhere]">{pretty(row.tag)}</span>
                                 {reported.includes(row.tag) ? <span role="status" className="shrink-0 text-muted-foreground">Thanks, I&apos;ll check it</span>
                                     : <button type="button" onClick={() => void report(row)} aria-label={`${pretty(row.tag)} is wrong`} className="btn-smooth -mr-2 min-h-11 shrink-0 px-2 text-muted-foreground underline underline-offset-4 hover:text-foreground touch-manipulation">Wrong?</button>}
+                                </div>
+                                {row.kind === 'studio' && reported.includes(row.tag) && !corrected.includes(row.tag) && (
+                                    <form onSubmit={event => void correct(event, row)} className="mb-2 mt-1">
+                                        <label htmlFor={`${id}-better`} className="text-muted-foreground">Which studio is it? (optional)</label>
+                                        <div className="mt-2 flex gap-2">
+                                            <input id={`${id}-better`} list={`${id}-studios`} value={better} onChange={event => setBetter(event.target.value)} maxLength={TAG_MAX} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="Wit Studio"
+                                                className="h-11 min-w-0 flex-1 rounded-full border border-border bg-background px-4 text-base text-foreground placeholder:text-muted-foreground focus:border-white/35 focus:outline-none" />
+                                            <button type="submit" disabled={!better.trim()} className="btn-smooth h-11 shrink-0 rounded-full border border-white/25 px-5 font-semibold text-foreground hover:border-white/50 disabled:opacity-40 touch-manipulation">Send</button>
+                                        </div>
+                                        <datalist id={`${id}-studios`}>{(KNOWN_TAGS.studio ?? []).filter(name => name !== row.tag).map(name => <option key={name} value={pretty(name)} />)}</datalist>
+                                    </form>
+                                )}
                             </li>
                         ))}
                     </ul>

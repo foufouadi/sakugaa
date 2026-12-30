@@ -55,6 +55,15 @@ export const NOTE_MAX = 200;
 /** Fin du clip, dont le visiteur n'a pas à donner l'instant. */
 export const CLIP_END = 36_000;
 
+/** « Ghibli », « wit », « Kyoani » → le nom que le site utilise déjà, sinon celui qu'on a écrit. */
+export function parseStudio(value: unknown): string | null {
+    const tag = parseTag(value);
+    if (!tag) return null;
+    const plain = (text: string) => text.replace(/^studio_|_studio$/g, '').replace(/[^a-z0-9]/g, '');
+    const other = Object.entries(STUDIO_NAMES).find(([name]) => plain(name) === plain(tag));
+    return other?.[1] ?? KNOWN_TAGS.studio?.find(name => plain(name) === plain(tag)) ?? tag;
+}
+
 /**
  * Un studio fait en général toute une saison : accepté une fois, il vaut pour tous ses clips, même ceux ajoutés plus tard.
  * « series » dit alors lesquels : « shingeki_no_kyojin season:2 », ou l'anime seul. Vide : ce clip seulement.
