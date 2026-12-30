@@ -1,11 +1,11 @@
 export const CONTACT_LIMITS = { email: 254, message: 5000 } as const;
 
-/** De quoi parle le message. « subject » : ce que lit le propriétaire du site. */
+/** De quoi parle le message. « pencil » : un crayon de couleur par sujet. « subject » : ce que lit le propriétaire du site. */
 export const CONTACT_TOPICS = {
-    opinion: { label: "What I think", hint: "What you like, what annoys you, what's missing…", subject: 'Avis' },
-    idea: { label: "An idea", hint: "It would be nice if…", subject: 'Idée' },
-    problem: { label: "Something's broken", hint: "What happened, and on which page or clip?", subject: 'Problème' },
-    removal: { label: "Remove a clip", hint: "The link of the clip, and why it should go", subject: 'Retrait d’un clip' },
+    opinion: { label: "What I think", question: "What do you think of the site?", pencil: '#D23B2A', hint: "What you like, what annoys you, what's missing…", subject: 'Avis' },
+    idea: { label: "An idea", question: "What's your idea?", pencil: '#2B5FC7', hint: "It would be nice if…", subject: 'Idée' },
+    problem: { label: "A bug", question: "What's broken?", pencil: '#B45309', hint: "What happened, and on which page or clip?", subject: 'Problème' },
+    removal: { label: "Remove a clip", question: "Which clip should go?", pencil: '#23784B', hint: "The link of the clip, and why it should go", subject: 'Retrait d’un clip' },
 } as const;
 export type ContactTopic = keyof typeof CONTACT_TOPICS;
 
