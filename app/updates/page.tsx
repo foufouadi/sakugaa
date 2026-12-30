@@ -4,7 +4,7 @@ import { UPDATES } from "@/lib/updates";
 
 export const metadata: Metadata = {
     title: "Updates",
-    description: "What's new on Sakugaa: the latest features and improvements.",
+    description: "What's new on Sakugaa",
     alternates: { canonical: "/updates" },
 };
 

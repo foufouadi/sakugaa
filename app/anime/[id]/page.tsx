@@ -14,9 +14,6 @@ export const dynamic = 'force-dynamic';
 /** Films dont le nom court perd celui de la série, que les gens tapent dans Google : « Conan Movie 29 ». */
 const FULL_IN_SEARCH = /^(detective_conan|my_hero_academia|naruto_shippuuden)_movie/;
 
-/** Au-delà, Google coupe le titre. */
-const TITLE_ROOM = 60;
-
 interface PageProps {
     params: Promise<{ id: string }>;
     searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -29,10 +26,9 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
     const name = long && FULL_IN_SEARCH.test(resolved.tag) ? long : prettyTag(resolved.tag);
     const full = long === name ? null : long;
     const state = parseListState(await searchParams);
-    const title = `${name} sakuga: best animation cuts`;
     return {
-        title: (title.length > TITLE_ROOM ? `${name} sakuga` : title) + (state.page > 1 ? `, page ${state.page}` : ''),
-        description: `The best animation cuts from ${name}${full && full.length <= TITLE_ROOM ? ` (${full})` : ''}, frame by frame and with their animators`,
+        title: `${name} sakuga clips` + (state.page > 1 ? `, page ${state.page}` : ''),
+        description: `The best animated scenes in ${full ?? name}`,
         alternates: { canonical: animeHref(resolved.tag) },
         ...(isPlainList(state) ? {} : { robots: { index: false, follow: true } }),
     };

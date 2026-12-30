@@ -29,8 +29,8 @@ const SITE = {
 /** L'aperçu du lien montre le clip vedette. */
 export async function generateMetadata(): Promise<Metadata> {
     const image = (await getTrending().catch(() => null))?.clips[0]?.frame;
-    const title = 'Sakugaa: anime sakuga clips, frame by frame';
-    const description = 'Watch the best sakuga cuts from Sakugabooru frame by frame, slow them down, and see them next to their key animation.';
+    const title = 'Sakugaa: anime sakuga clips';
+    const description = 'The best animated scenes in anime, and who drew them';
     const images = image ? { images: [{ url: image }] } : {};
     return {
         title: { absolute: title },

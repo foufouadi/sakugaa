@@ -23,12 +23,12 @@ export const metadata: Metadata = {
         default: "Sakugaa",
         template: "%s | Sakugaa",
     },
-    description: "Watch the best sakuga cuts from Sakugabooru frame by frame, slow them down, and see them next to their key animation.",
+    description: "The best animated scenes in anime, and who drew them",
     keywords: ["sakuga", "anime", "animation", "sakugabooru", "animators", "clips", "japanese animation"],
     metadataBase: new URL("https://sakugaa.com"),
     openGraph: {
-        title: "Sakugaa: anime sakuga clips, frame by frame",
-        description: "Watch the best sakuga cuts from Sakugabooru frame by frame, slow them down, and see them next to their key animation.",
+        title: "Sakugaa: anime sakuga clips",
+        description: "The best animated scenes in anime, and who drew them",
         url: "https://sakugaa.com",
         siteName: "Sakugaa",
         type: "website",
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
     twitter: {
         card: "summary_large_image",
         title: "Sakugaa",
-        description: "Watch the best sakuga cuts from Sakugabooru frame by frame, slow them down, and see them next to their key animation.",
+        description: "The best animated scenes in anime, and who drew them",
     },
     robots: {
         index: true,

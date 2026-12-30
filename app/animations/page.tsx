@@ -64,10 +64,10 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     const anime = single && !artist ? await resolveAnime(single).catch(() => null) : null;
     const own = artist ? artistHref(artist.tag) : anime ? animeHref(anime.tag) : null;
     return {
-        title: (subject ? `${subject} sakuga clips` : 'Browse all sakuga clips') + suffix,
+        title: (subject ? `${subject} sakuga clips` : 'All sakuga clips') + suffix,
         description: subject
-            ? `Watch the best ${subject} sakuga: animation cuts from Sakugabooru, with animator credits.`
-            : 'Browse thousands of anime sakuga clips by animator, series or technique.',
+            ? `The best ${subject} animated scenes`
+            : 'Search 100,000+ clips by anime or animator',
         alternates: { canonical: own ?? listHref(canonicalTags, page) },
         ...(tags.length > 1 || page > 1 ? { robots: { index: false, follow: true } } : {}),
     };

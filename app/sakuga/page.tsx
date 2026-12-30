@@ -15,8 +15,8 @@ import { getClips, SAFE_TAGS } from '@/lib/sakuga';
 
 export const dynamic = 'force-dynamic';
 
-const title = 'What is sakuga? Anime animation explained';
-const description = 'Sakuga are the cuts where you stop following the story to watch the animation. Smears, impact frames, debris: what to look for, with clips.';
+const title = 'What is sakuga?';
+const description = 'The moments in anime where the animation suddenly gets really good, with examples';
 
 export const metadata: Metadata = {
     title,

@@ -51,14 +51,7 @@ function Detail({ icon: Icon, label, children }: { icon: LucideIcon; label: stri
     );
 }
 
-function describe(clip: ClipDetail) {
-    const techniques = clip.tags
-        .filter(t => t.type === 'general' && !['animated', 'presumed'].includes(t.name))
-        .slice(0, 5).map(t => t.name.replace(/_/g, ' '));
-    const by = clip.animators ? ` animated by ${clip.animators}` : '';
-    const features = techniques.length ? ` Features ${techniques.join(', ')}.` : '';
-    return `Watch this ${clip.title} sakuga cut${by}.${features}`;
-}
+const describe = (clip: ClipDetail) => `${clip.title} scene${clip.animators ? ` animated by ${clip.animators}` : ''}`;
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
     const clip = await getAnyClip((await params).id);

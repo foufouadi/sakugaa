@@ -6,7 +6,7 @@ import { LinkRows, type LinkRow } from "@/components/link-rows";
 
 export const metadata: Metadata = {
     title: "About",
-    description: "Sakugaa is a site for watching anime animation clips from Sakugabooru, frame by frame and next to their original drawings.",
+    description: "Who makes Sakugaa and how to reach me",
 };
 
 const LINKS: LinkRow[] = [

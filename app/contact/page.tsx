@@ -4,7 +4,7 @@ import { LinkRows } from "@/components/link-rows";
 
 export const metadata: Metadata = {
     title: "Contact",
-    description: "Share an idea or what you think of the site, report a problem or request the removal of a clip.",
+    description: "Write to me about Sakugaa",
     alternates: { canonical: "/contact" },
 };
 

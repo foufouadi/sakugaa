@@ -30,8 +30,8 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
     const { tag, name } = artistDetails(resolved.tag);
     const state = parseListState(await searchParams);
     return {
-        title: `${name}: best sakuga clips` + (state.page > 1 ? `, page ${state.page}` : ''),
-        description: `${name}'s best animation cuts, frame by frame and next to the original drawings when they exist`,
+        title: `${name} sakuga clips` + (state.page > 1 ? `, page ${state.page}` : ''),
+        description: `The best scenes animated by ${name}`,
         alternates: { canonical: artistHref(tag) },
         ...(isPlainList(state) ? {} : { robots: { index: false, follow: true } }),
     };

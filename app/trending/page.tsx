@@ -41,7 +41,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     const { period, page, comparing } = await parse(searchParams);
     return {
         title: `Top sakuga clips this ${period}${page > 1 ? `, page ${page}` : ''}`,
-        description: `The best-rated anime animation clips of the ${period}, with animator credits.`,
+        description: `The best animated scenes of the ${period}`,
         alternates: { canonical: trendingHref(period, page) },
         ...((page > 1 || comparing) && { robots: { index: false, follow: true } }),
     };
