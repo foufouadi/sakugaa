@@ -7,7 +7,7 @@ import { MOVING, STILL } from '../site/booru';
 import { expect, test } from './site';
 
 const PAGES: Record<string, { who?: 'visitor' | 'admin'; paths: string[] }> = {
-    'listes et accueil': { paths: ['/', '/animations', '/animations?search=naruto', '/trending', '/anime', '/artists', '/anime/my-hero-academia', '/artists/yutaka-nakamura'] },
+    'listes et accueil': { paths: ['/', '/animations', '/animations?search=naruto', '/trending', '/anime', '/artists', '/anime/my-hero-academia', '/artists/yutaka-nakamura', '/studios', '/studios/mappa'] },
     'pages de clips': { paths: ['/clips/400001', '/clips/{steps}', '/clips/{color}', `/clips/${STILL}`, `/clips/${MOVING}`] },
     'autres pages': { paths: ['/favorites', '/account', '/about', '/sakuga', '/updates', '/contact', '/privacy', '/legal', '/posts', '/posts/new', '/nowhere'] },
     'avec un compte': { who: 'visitor', paths: ['/account', '/favorites', '/posts/new', '/clips/400003'] },

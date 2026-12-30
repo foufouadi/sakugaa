@@ -12,9 +12,13 @@ interface Post { id: number; tags: string; score: number; rating: string; parent
 
 const TYPES = { artist: 1, copyright: 3, general: 0 } as const;
 const ANIME = ['my_hero_academia', 'one_piece', 'naruto', 'jujutsu_kaisen', 'dandadan', 'bleach', 'mob_psycho_100', 'chainsaw_man'];
-const ARTISTS = ['yutaka_nakamura', 'norio_matsumoto', 'yoshihiko_umakoshi', 'bahi_jd'];
+/** Ceux-là servent aux essais des studios (tests/browser/studios.spec.ts) : un anime qui en change, et d'autres à corriger. */
+export const SEASONS = 'shingeki_no_kyojin';
+export const LAST_SEASON = 'shingeki_no_kyojin_the_final_season';
+const STUDIO_ANIME = [SEASONS, LAST_SEASON, 'space_dandy', 'kill_la_kill', 'mawaru_penguindrum', 'flip_flappers', 'dennou_coil', 'ninku', 'soul_eater', 'cowboy_bebop'];
+const ARTISTS = ['yutaka_nakamura', 'norio_matsumoto', 'yoshihiko_umakoshi', 'bahi_jd', 'arifumi_imai'];
 const TECHNIQUES = ['effects', 'fighting', 'smears', 'debris', 'running', 'hair', 'fabric', 'smoke', 'fire', 'explosions', 'liquid', 'character_acting'];
-const typeOf = (tag: string): keyof typeof TYPES => (ANIME.includes(tag.replace(/_series$/, '')) ? 'copyright' : ARTISTS.includes(tag) ? 'artist' : 'general');
+const typeOf = (tag: string): keyof typeof TYPES => ([...ANIME, ...STUDIO_ANIME].includes(tag.replace(/_series$/, '')) ? 'copyright' : ARTISTS.includes(tag) ? 'artist' : 'general');
 
 /** Chaque clip a son propre fichier : deux essais ne se gênent jamais. */
 export const fileName = (id: number) => id.toString(16).padStart(32, '0');
@@ -51,6 +55,12 @@ export const STILL = 420_101;
 add(STILL, 'still.png', ['chainsaw_man', 'bahi_jd', 'production_materials', 'settei']);
 export const MOVING = 420_102;
 add(MOVING, 'moving.gif', ['chainsaw_man', 'bahi_jd', 'production_materials', 'genga']);
+/** Trois clips par saison, écrite dans leur source comme chez Sakugabooru. */
+export const seasonClip = (season: 1 | 2 | 3 | 4, n = 0) => 430_000 + season * 10 + n;
+for (const season of [1, 2, 3, 4] as const) for (let n = 0; n < 3; n++) add(seasonClip(season, n), n % 2 ? 'other.mp4' : 'finished.mp4', [season === 4 ? LAST_SEASON : SEASONS, 'arifumi_imai', 'animated', 'fighting'], { source: season === 1 || season === 4 ? `#0${n + 1}` : `#${season}${n} (S${season} #0${n + 1})` });
+/** Trois clips pour chacun des autres. */
+export const animeClip = (anime: string, n = 0) => 430_100 + STUDIO_ANIME.indexOf(anime) * 10 + n;
+for (const anime of STUDIO_ANIME.slice(2)) for (let n = 0; n < 3; n++) add(animeClip(anime, n), 'finished.mp4', [anime, 'arifumi_imai', 'animated', 'running']);
 posts.sort((a, b) => b.id - a.id);
 
 function toJson({ file, md5, ...post }: Post) {
@@ -61,8 +71,11 @@ function toJson({ file, md5, ...post }: Post) {
 }
 
 function search(query: string): Post[] {
-    let list = [...posts];
-    for (const word of query.split(' ').filter(Boolean)) {
+    const words = query.split(' ').filter(Boolean);
+    // « ~a ~b » : l'un ou l'autre.
+    const either = words.filter(word => word.startsWith('~')).map(word => word.slice(1));
+    let list = posts.filter(post => !either.length || either.some(tag => post.tags.split(' ').includes(tag)));
+    for (const word of words.filter(word => !word.startsWith('~'))) {
         const [name = '', value = ''] = word.split(/:(.*)/s);
         if (name === 'order') { if (value === 'score') list.sort((a, b) => b.score - a.score); }
         else if (name === 'id') { const ids = value.split(',').map(Number); list = list.filter(post => ids.includes(post.id)); }
@@ -70,7 +83,7 @@ function search(query: string): Post[] {
         else if (name === 'parent') list = list.filter(post => post.parent_id === Number(value) || post.id === Number(value));
         else if (name === 'rating') list = list.filter(post => post.rating === value[0]);
         else if (name === 'date') list = list.filter(post => post.created_at >= Date.parse(value.replace('>=', '')) / 1000);
-        else if (name === 'source') list = value.includes('(S') ? [] : list.filter(post => post.source.startsWith('#'));
+        else if (name === 'source') list = list.filter(post => (value.startsWith('*') ? post.source.includes(value.replaceAll('*', '')) : post.source.startsWith(value.replace(/\*$/, ''))));
         else if (name === 'vote') continue;
         else if (word.startsWith('-')) list = list.filter(post => !post.tags.split(' ').includes(word.slice(1)));
         else list = list.filter(post => post.tags.split(' ').includes(word));
@@ -114,7 +127,7 @@ export function booru(url: URL, range: string | null): Response {
     }
     if (url.pathname === '/post.xml') return new Response(`<?xml version="1.0"?><posts count="${search(tags).length}" offset="0"></posts>`, { headers: { 'content-type': 'application/xml' } });
     if (url.pathname === '/tag.json') {
-        const all = [...ANIME, ...ARTISTS, ...TECHNIQUES].map((name, id) => ({ id: id + 1, name, count: search(name).length, type: TYPES[typeOf(name)] }));
+        const all = [...ANIME, ...STUDIO_ANIME, ...ARTISTS, ...TECHNIQUES].map((name, id) => ({ id: id + 1, name, count: search(name).length, type: TYPES[typeOf(name)] }));
         const wanted = all.filter(({ name, type }) => name.includes(q.get('name') ?? '') && (!q.has('type') || type === Number(q.get('type'))));
         return json(wanted.sort((a, b) => b.count - a.count).slice(0, Number(q.get('limit') ?? 50)));
     }
