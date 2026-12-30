@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Minus, Search, X } from "lucide-react";
 import { TrackEmpty } from "@/components/page-views";
 import { familyOf, partHref } from "@/lib/anime-parts";
+import { TAG_GROUPS } from "@/lib/clip-tags";
 import { nameKey } from "@/lib/name-key";
 import { askedSeason, isSeasonTag } from "@/lib/season";
 import { toTag } from "@/lib/pretty-tag";
@@ -242,7 +243,7 @@ export function SuggestionList({ id, suggestions, selected, onPick }: { id: stri
                         {via && !(title ?? label(name)).includes(label(via).toLowerCase()) && <span className="ml-1.5 text-xs text-muted-foreground">({label(via)})</span>}
                     </span>
                     <span className="shrink-0 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{group ?? KIND_LABEL[kind]}</span>
-                    <span className="shrink-0 w-16 text-right text-xs tabular-nums text-muted-foreground">{count.toLocaleString('en-US')}</span>
+                    <span className="shrink-0 w-16 text-right text-xs tabular-nums text-muted-foreground">{group !== TAG_GROUPS.studio.label && count.toLocaleString('en-US')}</span>
                 </li>
             ))}
         </ul>

@@ -6,7 +6,7 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { cache } from 'react';
 import hiddenAnime from '@/data/hidden-anime.json';
-import { addedTagsOf, type AddedTags } from '@/lib/clip-tags';
+import { addedTagsOf, studiosOf, type AddedTags, type StudioWork } from '@/lib/clip-tags';
 import { readCredits, unknownNames, type Credit, type Nicknames } from '@/lib/credits';
 import { cachedFetch, fetchWithRetry, PAUSED, remembered } from '@/lib/edge-cache';
 import { keepIncomplete } from '@/lib/incomplete';
@@ -98,41 +98,92 @@ export function getAddedTags(): AddedTags {
 
 /** Filtres de recherche, que seul Sakugabooru sait lire (« order:score »). */
 const FILTER = /^-?(order|date|rating|source|id|vote|parent|season|sort):/;
+/** Pages de 100 clips lues au plus pour les saisons d'un studio. */
+const STUDIO_PAGES = 5;
+/** Une recherche qui nomme trop d'anime serait refusée. */
+const MAX_WORKS = 100;
 /** Clips lus au plus pour les étiquettes des visiteurs, les plus récents d'abord. */
 const MAX_ADDED = 1_000;
 interface Found { posts: SakugabooruPost[]; types: TagTypes }
+
+const worksOf = (tag: string): readonly StudioWork[] => getAddedTags().studios.get(tag) ?? [];
+const wholeAnime = (tag: string) => worksOf(tag).filter(({ season }) => season === null).map(({ anime }) => anime).slice(0, MAX_WORKS);
+
+/** La même recherche pour Sakugabooru, qui ne connaît pas les studios : « studio_ghibli » → « ~ponyo ~arrietty ». Un seul studio à la fois. */
+function forSource(search: string): string {
+    const list = search.split(' ').filter(Boolean);
+    const studio = list.find(tag => wholeAnime(tag).length);
+    return list.flatMap(tag => (tag === studio ? wholeAnime(tag).map(anime => `~${anime}`) : tag.startsWith('-') ? [tag, ...wholeAnime(tag.slice(1)).map(anime => `-${anime}`)] : [tag])).join(' ');
+}
+
+/** Clips des saisons d'un studio, que Sakugabooru ne cherche que saison par saison. « others » : le reste de la recherche. */
+async function getSeasons(studio: string, others: string[], filters: string[]): Promise<Found[]> {
+    const seasons = Map.groupBy(worksOf(studio).filter(({ season }) => season !== null), ({ season }) => season!);
+    const rating = filters.filter(tag => /^-?rating:/.test(tag)).join(' ');
+    // Un seul filtre de source à la fois : une autre saison demandée est vérifiée ensuite.
+    const rest = [...others, ...filters.filter(tag => !tag.startsWith('source:'))].join(' ');
+    return (await Promise.all([...seasons].map(async ([season, works]): Promise<Found[]> => {
+        const readAll = async (query: string) => {
+            const pages: Found[] = [];
+            while (pages.length < STUDIO_PAGES && (pages.at(-1)?.posts.length ?? 100) >= 95) pages.push(await getPosts(query, 100, pages.length + 1, 21_600));
+            return pages;
+        };
+        // Sans autre saison, la première est tout l'anime.
+        if (season === 1) return (await Promise.all(works.map(async ({ anime }) => {
+            const first = await getFirstSeason(`${anime} ${rating}`.trim());
+            return first ? [first] : readAll(`${anime} ${rest}`.trim());
+        }))).flat();
+        return readAll(withSource(`${works.slice(0, MAX_WORKS).map(({ anime }) => `~${anime}`).join(' ')} ${rest}`.trim(), season));
+    }))).flat();
+}
 
 /**
  * Clips qu'une recherche trouve seulement grâce aux étiquettes des visiteurs. Sakugabooru ne les connaît pas : on lui demande
  * ces clips par leur numéro, puis on compare leurs étiquettes ici.
  */
 const getAddedPosts = cache(async (search: string): Promise<Found> => {
-    const { byTag } = getAddedTags();
+    const all = getAddedTags();
+    const { byTag } = all;
     const list = search.split(' ').filter(Boolean);
     const plain = list.filter(tag => !FILTER.test(tag));
     const wanted = plain.filter(tag => !tag.startsWith('-'));
     const refused = plain.filter(tag => tag.startsWith('-')).map(tag => tag.slice(1));
     const ids = [...new Set(wanted.flatMap(tag => [...byTag.get(tag)?.clips ?? []]))].sort((a, b) => b - a).slice(0, MAX_ADDED);
+    const studio = wanted.find(tag => worksOf(tag).length);
     if (!ids.length) return { posts: [], types: {} };
     const filters = list.filter(tag => FILTER.test(tag) && !tag.startsWith('order:')).join(' ');
     const chunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, (i + 1) * 100));
-    const results = await Promise.all(chunks.map(chunk => getPosts(`id:${chunk.join(',')} ${filters}`.trim(), 100, 1, 21_600)));
+    const others = plain.filter(tag => tag !== studio && !byTag.has(tag.replace(/^-/, '')));
+    const [tagged, seasons] = await Promise.all([
+        Promise.all(chunks.map(chunk => getPosts(`id:${chunk.join(',')} ${filters}`.trim(), 100, 1, 21_600))),
+        studio ? getSeasons(studio, others, list.filter(tag => FILTER.test(tag))) : [],
+    ]);
+    const results = [...tagged, ...seasons];
+    const season = /(?:^| )source:\*(\(S\d+)\*/.exec(search)?.[1];
+    const whole = new Set(studio ? wholeAnime(studio) : []);
+    const seen = new Set<number>();
     return {
         types: Object.assign({}, ...results.map(result => result.types)) as TagTypes,
         posts: results.flatMap(result => result.posts).filter(post => {
             const own = new Set(post.tags.split(' '));
-            const has = (tag: string) => own.has(tag) || Boolean(byTag.get(tag)?.clips.has(post.id));
+            const studios = studiosOf(all, [...own], post.source ?? '');
+            const has = (tag: string) => own.has(tag) || Boolean(byTag.get(tag)?.clips.has(post.id)) || studios.includes(tag);
+            const isNew = !seen.has(post.id) && (!season || post.source?.includes(season));
+            seen.add(post.id);
             // S'il les a toutes chez Sakugabooru, sa recherche le donne déjà.
-            return wanted.every(has) && !refused.some(has) && !wanted.every(tag => own.has(tag));
+            return isNew && wanted.every(has) && !refused.some(has) && !wanted.every(tag => own.has(tag) || (tag === studio && [...whole].some(anime => own.has(anime))));
         }),
     };
 });
 
 /** « -sasuke » écarte aussi les clips que les visiteurs ont étiquetés ainsi. */
 function withoutRefused(posts: SakugabooruPost[], search: string): SakugabooruPost[] {
-    const { byTag } = getAddedTags();
-    const refused = byTag.size ? search.split(' ').flatMap(tag => (tag.startsWith('-') ? byTag.get(tag.slice(1)) ?? [] : [])) : [];
-    return refused.length ? posts.filter(post => !refused.some(({ clips }) => clips.has(post.id))) : posts;
+    const all = getAddedTags();
+    const refused = search.split(' ').flatMap(tag => (tag.startsWith('-') && all.byTag.has(tag.slice(1)) ? [tag.slice(1)] : []));
+    return refused.length ? posts.filter(post => {
+        const studios = studiosOf(all, post.tags.split(' '), post.source ?? '');
+        return !refused.some(tag => all.byTag.get(tag)?.clips.has(post.id) || studios.includes(tag));
+    }) : posts;
 }
 
 /** Clips postés sur le site, sous la même forme que ceux de Sakugabooru. Leur note : leurs likes. */
@@ -162,7 +213,7 @@ const timeOf = ({ created_at: at }: SakugabooruPost) => (typeof at === 'number' 
  * Après la dernière page de Sakugabooru, ceux qui restent ont les leurs.
  */
 async function getMixed(search: string, page: number, limit: number, revalidate: number): Promise<Found> {
-    const read = (number: number) => getPosts(search, limit, number, revalidate);
+    const read = (number: number) => getPosts(forSource(search), limit, number, revalidate);
     const [asked, { added, posted, count }] = await Promise.all([read(page), getExtras(search)]);
     if (!count) return { posts: withoutRefused(asked.posts, search), types: asked.types };
 
@@ -695,7 +746,7 @@ export async function getClipCount(tags: string): Promise<number | null> {
     if (season && season > 1) return getClipCount(withSource(others, season));
     if (season) return (await getFirstSeason(withoutOrder(others)).catch(() => null))?.posts.length ?? getClipCount(others);
     try {
-        const query = new URLSearchParams({ tags, limit: '1' });
+        const query = new URLSearchParams({ tags: forSource(tags), limit: '1' });
         const res = await cachedFetch(`${API}/post.xml?${query}`, 3600, { headers: SOURCE_HEADERS });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const match = /<posts count="(\d+)"/.exec(await res.text());

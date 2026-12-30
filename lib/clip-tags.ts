@@ -2,6 +2,8 @@
  * Étiquettes ajoutées aux clips par les visiteurs, une fois acceptées dans /admin. worker.ts les lit (server/clip-tags.ts)
  * et les range ici pour les pages, comme lib/removed.ts. Sakugabooru n'en sait rien : lib/sakuga.ts les ajoute à ses réponses.
  */
+import { clipSeason, isSeasonTag, seasonOf } from './season';
+
 export const TAG_GROUPS = {
     character: { label: 'Character', many: 'Characters', hint: 'Who is on screen' },
     animator: { label: 'Animator', many: 'Animators', hint: 'Who drew it' },
@@ -47,6 +49,25 @@ export const NOTE_MAX = 200;
 /** Fin du clip, dont le visiteur n'a pas à donner l'instant. */
 export const CLIP_END = 36_000;
 
+/**
+ * Un studio fait en général toute une saison : accepté une fois, il vaut pour tous ses clips, même ceux ajoutés plus tard.
+ * « series » dit alors lesquels : « shingeki_no_kyojin season:2 », ou l'anime seul. Vide : ce clip seulement.
+ */
+export interface StudioWork { anime: string; /** Null : tout l'anime. */ season: number | null }
+export function parseWork(value: unknown): StudioWork | null {
+    if (typeof value !== 'string') return null;
+    const [anime, season, ...rest] = value.split(' ');
+    if (!anime || rest.length || !/^[^\s~*-][^\s*]{0,99}$/.test(anime) || isSeasonTag(anime) || (season !== undefined && !isSeasonTag(season))) return null;
+    return { anime, season: season ? seasonOf(season) : null };
+}
+const isPartOf = (tags: ReadonlySet<string>, source: string) => ({ anime, season }: StudioWork) => tags.has(anime) && (season === null || clipSeason(source) === season);
+
+/** Studios d'un clip qui viennent de son anime. */
+export const studiosOf = ({ studios }: AddedTags, tags: string[], source: string): string[] => {
+    const covers = isPartOf(new Set(tags), source);
+    return [...studios].flatMap(([studio, works]) => (works.some(covers) ? [studio] : []));
+};
+
 /** Passage d'un clip, en secondes ; null s'il n'a pas de sens. */
 export function parsePart(start: unknown, stop: unknown): { start: number; stop: number } | null {
     const valid = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= CLIP_END;
@@ -71,6 +92,8 @@ export interface AddedTags {
     byClip: ReadonlyMap<number, readonly AddedRow[]>;
     /** Passages de chaque clip. */
     parts: ReadonlyMap<number, readonly AddedPart[]>;
+    /** Anime et saisons de chaque studio. */
+    studios: ReadonlyMap<string, readonly StudioWork[]>;
 }
 
 const versionOf = (rows: readonly { at: number }[]) => `${rows.length}.${Math.max(...rows.map(row => row.at))}`;
@@ -79,9 +102,10 @@ export function toAddedTags(lines: AddedLine[]): AddedTags {
     const rows = lines.filter(line => line.start === null);
     const parts = lines.flatMap(({ clip, tag, at, start, stop }) => (start === null || stop === null ? [] : [{ clip, artist: tag, from: start, to: stop, at }]));
     return {
-        byTag: new Map([...Map.groupBy(rows, row => row.tag)].map(([tag, list]) => [tag, { kind: list[0]!.kind, clips: new Set(list.map(row => row.clip)), series: new Set(list.flatMap(row => row.series.split(' ').filter(Boolean))), version: versionOf(list) }])),
+        byTag: new Map([...Map.groupBy(rows, row => row.tag)].map(([tag, list]) => [tag, { kind: list[0]!.kind, clips: new Set(list.map(row => row.clip)), series: new Set(list.flatMap(row => row.series.split(' ').filter(name => name && !isSeasonTag(name)))), version: versionOf(list) }])),
         byClip: Map.groupBy(rows, row => row.clip),
         parts: Map.groupBy(parts, part => part.clip),
+        studios: new Map([...Map.groupBy(rows.filter(row => row.kind === 'studio'), row => row.tag)].map(([tag, list]) => [tag, [...new Set(list.map(row => row.series))].flatMap(series => parseWork(series) ?? [])])),
     };
 }
 

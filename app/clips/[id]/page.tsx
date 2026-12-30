@@ -27,6 +27,8 @@ import { playerLink, readPlayerStart } from '@/lib/player-link';
 import { isPostId } from '@/lib/posts';
 import { toTag } from '@/lib/pretty-tag';
 import { bothStages, groupSteps } from '@/lib/stage';
+import { studiosOf, type AddedRow } from '@/lib/clip-tags';
+import { clipSeason } from '@/lib/season';
 import { getAddedTags, getCredits, getMoreFrom, prettyTag } from '@/lib/sakuga';
 import { getAnyClip, getLinked } from '@/lib/visitor-clips';
 import type { ClipCardData, ClipDetail } from '@/app/type/sakugabooru';
@@ -100,8 +102,12 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
 
     /** Proposé par un visiteur : le site l'héberge lui-même, et Sakugabooru ne le connaît pas. */
     const posted = isPostId(clip.id);
-    const { byClip, parts: timed } = getAddedTags();
-    const added = byClip.get(clip.id) ?? [];
+    const all = getAddedTags();
+    const timed = all.parts;
+    const own = all.byClip.get(clip.id) ?? [];
+    // Le studio d'une saison vaut pour tous ses clips.
+    const studios = studiosOf(all, clip.tags.map(tag => tag.name), clip.source).filter(studio => !own.some(({ tag }) => tag === studio));
+    const added = [...own, ...studios.map((tag): AddedRow => ({ clip: clip.id, tag, kind: 'studio', at: 0, series: '' }))];
     const parts = timed.get(clip.id) ?? [];
     const artists = clip.tags.filter(t => t.type === 'artist' && t.name !== 'artist_unknown');
     // Ajoutés par les visiteurs, dans les étiquettes ou sur un passage : Sakugabooru ne les connaît pas forcément, ils mènent donc à la recherche.
@@ -218,7 +224,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
 
                         <section aria-label="Tags">
                             <ClipTags tags={clip.tags} added={added} />
-                            {!posted && <AddTags key={clip.id} clipId={clip.id} title={clipLabel(clip)} image={clip.frame || clip.poster} has={[...clip.tags.map(tag => tag.name), ...added.map(({ tag }) => tag)]} series={series.map(tag => tag.name)} artists={[...credited, ...others]} isVideo={clip.isVideo} timed={timedUntil(timings)} />}
+                            {!posted && <AddTags key={clip.id} clipId={clip.id} title={clipLabel(clip)} image={clip.frame || clip.poster} has={[...clip.tags.map(tag => tag.name), ...added.map(({ tag }) => tag)]} series={series.map(tag => tag.name)} season={clipSeason(clip.source)} artists={[...credited, ...others]} isVideo={clip.isVideo} timed={timedUntil(timings)} />}
                         </section>
 
                         <Comments key={clip.id} clipId={clip.id} />

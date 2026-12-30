@@ -7,6 +7,7 @@ import { GROUP_IDS, KNOWN_TAGS, knownGroup, loadedGroups, MAX_SENT, parseTag, TA
 import { fullyTimed } from "@/lib/credits";
 import { openParts, useVideoLength } from "@/lib/part-panel";
 import { nameKey } from "@/lib/name-key";
+import { seasonTag } from "@/lib/season";
 import { loadAddedTags, loadTagIndex, readList, suggest, type TagIndex } from "@/lib/tag-index";
 
 interface Choice { name: string; kind: TagGroup }
@@ -19,6 +20,8 @@ interface AddTagsProps {
     has: string[];
     /** Ses anime : leurs personnages sont proposés. */
     series: string[];
+    /** Sa saison, si on la connaît : un studio vaut pour toute la saison. */
+    season: number | null;
     /** Animateurs connus : à partir de deux, sur une vidéo, on peut dire qui a fait quel passage. */
     artists: string[];
     isVideo: boolean;
@@ -48,7 +51,7 @@ function charactersOf(lists: Record<string, string[]>, series: string[]): string
 }
 
 /** Bouton « Add a tag », et de quoi en choisir ou en proposer. Sans compte aussi. */
-export function AddTags({ clipId, title, image, has, series, artists, isVideo, timed }: AddTagsProps) {
+export function AddTags({ clipId, title, image, has, series, season, artists, isVideo, timed }: AddTagsProps) {
     const account = useAccount();
     const id = useId();
     const [open, setOpen] = useState(false);
@@ -139,7 +142,7 @@ export function AddTags({ clipId, title, image, has, series, artists, isVideo, t
         setState('sending');
         setProblem('');
         try {
-            await api('tags', 'POST', { clip: clipId, title, image, series, tags: chosen });
+            await api('tags', 'POST', { clip: clipId, title, image, series: [...(season ? [seasonTag(season)] : []), ...series], tags: chosen });
             setAnimators([...animators, ...chosen.filter(({ kind }) => kind === 'animator').map(({ name }) => name)]);
             setWaiting([...waiting, ...chosen.map(({ name }) => name)]);
             setChosen([]);
@@ -249,6 +252,7 @@ export function AddTags({ clipId, title, image, has, series, artists, isVideo, t
                             </li>
                         ))}
                     </ul>
+                    {chosen.some(({ kind }) => kind === 'studio') && series.length > 0 && <p className="mt-3 text-sm text-muted-foreground">The studio goes on the whole anime or season, not just this clip</p>}
                     <button type="button" onClick={() => void send()} disabled={state === 'sending'}
                         className={`btn-smooth mt-4 h-11 w-full rounded-full border px-6 text-sm font-semibold disabled:opacity-60 sm:w-auto touch-manipulation ${text.trim() ? 'border-white/25 text-foreground hover:border-white/50' : 'border-transparent bg-foreground text-background hover:bg-white'}`}>
                         {state === 'sending' ? 'Sending…' : `Send ${chosen.length === 1 ? 'this tag' : `these ${chosen.length} tags`}`}

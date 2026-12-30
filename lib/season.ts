@@ -38,3 +38,6 @@ export function seasonNames(base: string, season: Season): string[] {
 
 /** Épisode sans saison écrite : « #005 (BD) » oui, « #014 (S2 #01) » et « NCOP14 » non. */
 export const isFirstSeason = (source: string) => /^#\d/.test(source) && !/\(S(?!1\b)\d/.test(source);
+
+/** Saison d'un clip d'après sa source : « #32 (S2 #07) » → 2, « #18 (BD) » → 1. Null si elle n'en dit rien. */
+export const clipSeason = (source: string): number | null => Number(/\(S([1-9]\d?)\b/.exec(source)?.[1] ?? 0) || (isFirstSeason(source) ? 1 : null);

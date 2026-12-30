@@ -2,7 +2,7 @@
  * Étiquettes proposées par les visiteurs (règles : lib/clip-tags.ts). Rien n'est visible avant que l'administrateur ne l'accepte.
  */
 import { parseLine } from '../lib/account-rules';
-import { isGroup, MAX_SENT, MAX_WAITING_TAGS, parseTag, toAddedTags, type AddedLine, type AddedTags, type TagGroup } from '../lib/clip-tags';
+import { isGroup, MAX_SENT, MAX_WAITING_TAGS, parseTag, parseWork, toAddedTags, type AddedLine, type AddedTags, type TagGroup } from '../lib/clip-tags';
 import { isPostId } from '../lib/posts';
 import { rateLimitKey } from '../lib/rate-limit';
 import { decidePart, listParts, PARTS_TABLE, proposePart, type PartList } from './clip-parts';
@@ -72,8 +72,8 @@ export async function tagsResponse(request: Request, url: URL, env: AccountEnv &
     if (!clip || title === null) return fail(400, 'invalid');
     const withinDay = (count: number) => withinBudget(request, env, user ? 'tag' : 'openTag', count);
     if (url.pathname === PART_PATH) return proposePart(env.DB, { clip, title, image, userId: user?.id ?? null, body }, () => withinDay(1));
-    // Anime du clip : ses personnages ne sont proposés que là.
-    const series = Array.isArray(body?.series) ? body.series.slice(0, 5).filter(name => typeof name === 'string' && /^\S{1,100}$/.test(name)).join(' ') : '';
+    // Anime du clip, et sa saison : ses personnages ne sont proposés que là, et son studio vaut pour toute la saison.
+    const series = Array.isArray(body?.series) ? body.series.slice(0, 6).filter(name => typeof name === 'string' && /^\S{1,100}$/.test(name)).join(' ') : '';
     const sent: unknown[] = Array.isArray(body?.tags) ? body.tags : [];
     const tags = sent.slice(0, MAX_SENT).flatMap(item => {
         const { name, kind } = (item ?? {}) as { name?: unknown; kind?: unknown };
@@ -92,12 +92,12 @@ export async function tagsResponse(request: Request, url: URL, env: AccountEnv &
     return json({ ok: true });
 }
 
-export interface TagRow { clip: number; tag: string; kind: TagGroup; title: string; image: string; at: number; name: string | null }
+export interface TagRow { clip: number; tag: string; kind: TagGroup; series: string; title: string; image: string; at: number; name: string | null }
 /** « uses » : clips qui portent déjà cette étiquette. */
 export interface TagList { waiting: (TagRow & { uses: number })[]; accepted: TagRow[]; count: number; parts: PartList }
 
 async function listAll(db: Database): Promise<TagList> {
-    const columns = 't.clip, t.tag, t.kind, t.title, t.image, u.name';
+    const columns = 't.clip, t.tag, t.kind, t.series, t.title, t.image, u.name';
     const from = 'FROM clip_tags t LEFT JOIN users u ON u.id = t.user_id WHERE';
     const [waiting, accepted, total, parts] = await Promise.all([
         db.prepare(`SELECT ${columns}, t.created_at AS at, (SELECT COUNT(*) FROM clip_tags o WHERE o.tag = t.tag AND o.status = 'accepted') AS uses
@@ -126,15 +126,16 @@ export async function moderateTags(request: Request, action: string | undefined,
     if (request.method !== 'POST') return fail(405, 'method');
     const body = await readJson(request, 100_000);
     const clip = parseClip(body?.clip);
-    const items = Array.isArray(body?.tags) ? body.tags as { tag?: unknown; name?: unknown; kind?: unknown }[] : [];
+    const items = Array.isArray(body?.tags) ? body.tags as { tag?: unknown; name?: unknown; kind?: unknown; work?: unknown }[] : [];
     if (!clip || !items.length || items.length > 100 || !items.every(item => item && typeof item.tag === 'string')) return fail(400, 'invalid');
     if (action === 'accept') {
-        const fixed = items.map(item => ({ tag: String(item.tag), name: parseTag(item.name), kind: item.kind }));
+        const fixed = items.map(item => ({ tag: String(item.tag), name: parseTag(item.name), kind: item.kind, series: item.kind === 'studio' ? item.work ?? '' : null }));
         if (!fixed.every(({ name, kind }) => name && isGroup(kind))) return fail(400, 'name');
-        await db.batch(fixed.flatMap(({ tag, name, kind }) => [
+        if (!fixed.every(({ series }) => !series || parseWork(series))) return fail(400, 'work');
+        await db.batch(fixed.flatMap(({ tag, name, kind, series }) => [
             // Corrigée vers un nom que ce clip a déjà : les deux n'en font plus qu'une.
             ...(name === tag ? [] : [db.prepare("DELETE FROM clip_tags WHERE clip = ?1 AND tag = ?2 AND EXISTS (SELECT 1 FROM clip_tags WHERE clip = ?1 AND tag = ?3 AND status = 'waiting')").bind(clip, name, tag)]),
-            db.prepare("UPDATE clip_tags SET tag = ?1, kind = ?2, status = 'accepted', decided_at = ?3 WHERE clip = ?4 AND tag = ?5 AND status = 'waiting'").bind(name, kind, now(), clip, tag),
+            db.prepare("UPDATE clip_tags SET tag = ?1, kind = ?2, status = 'accepted', decided_at = ?3, series = COALESCE(?6, series) WHERE clip = ?4 AND tag = ?5 AND status = 'waiting'").bind(name, kind, now(), clip, tag, series),
         ]));
     } else if (action === 'refuse') {
         await db.batch(items.map(({ tag }) => db.prepare("UPDATE clip_tags SET status = 'refused', decided_at = ? WHERE clip = ? AND tag = ?").bind(now(), clip, tag)));

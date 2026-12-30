@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { button, Card, moment, Nothing, plural, Section, words } from "@/components/admin-ui";
 import { api, errorCode } from "@/lib/account";
+import { studioWorks, type AnimePart, type AnimeParts } from "@/lib/anime-parts";
 import { CLIP_END, clock, GROUP_IDS, TAG_MAX, type TagGroup } from "@/lib/clip-tags";
 import { playerLink } from "@/lib/player-link";
+import { loadAnimeParts } from "@/lib/tag-index";
 import type { PartRow } from "@/server/clip-parts";
 import type { TagList } from "@/server/clip-tags";
 
@@ -15,18 +17,32 @@ const field = "min-h-11 min-w-0 rounded-xl border border-border bg-background px
 
 type Waiting = TagList['waiting'][number];
 
+/** « work » : ce qu'un studio couvre, rien pour ce clip seulement. */
+interface Change { name?: string; kind?: TagGroup; work?: string }
+
+/** « shingeki_no_kyojin season:2 » → « shingeki no kyojin, saison 2 » */
+const workName = (work: string) => {
+    const [anime, season] = work.split(' ');
+    return words(anime!) + (season ? `, saison ${season.split(':')[1]}` : '');
+};
+const workLabel = ([query, , count]: AnimePart) => (query.includes(' ') ? workName(query) : `Tout ${words(query)}`) + (count ? ` (${plural(count, 'clip')})` : '');
+
 /** Les propositions faites sur un même clip, à corriger si besoin, puis à accepter ou refuser. */
-function ClipTagsToCheck({ rows, onDone }: { rows: Waiting[]; onDone: () => Promise<void> }) {
-    const [changes, setChanges] = useState<Record<string, { name?: string; kind?: TagGroup }>>({});
+function ClipTagsToCheck({ rows, animeParts, onDone }: { rows: Waiting[]; animeParts: AnimeParts; onDone: () => Promise<void> }) {
+    const [changes, setChanges] = useState<Record<string, Change>>({});
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState('');
     const { clip, title, image } = rows[0]!;
-    const change = (tag: string, next: { name?: string; kind?: TagGroup }) => setChanges({ ...changes, [tag]: { ...changes[tag], ...next } });
+    const change = (tag: string, next: Change) => setChanges({ ...changes, [tag]: { ...changes[tag], ...next } });
+    const workOf = ({ tag, series }: Waiting) => {
+        const { works, sure } = studioWorks(animeParts, series);
+        return changes[tag]?.work ?? (sure ? works[0]![0] : '');
+    };
     const act = async (action: 'accept' | 'refuse', list: Waiting[]) => {
         setBusy(true);
         setProblem('');
         try {
-            await api(`admin/tags/${action}`, 'POST', { clip, tags: list.map(({ tag, kind }) => ({ tag, name: changes[tag]?.name ?? tag, kind: changes[tag]?.kind ?? kind })) });
+            await api(`admin/tags/${action}`, 'POST', { clip, tags: list.map(row => ({ tag: row.tag, name: changes[row.tag]?.name ?? row.tag, kind: changes[row.tag]?.kind ?? row.kind, work: workOf(row) })) });
             await onDone();
         } catch (error) {
             const code = errorCode(error);
@@ -50,6 +66,12 @@ function ClipTagsToCheck({ rows, onDone }: { rows: Waiting[]; onDone: () => Prom
                                 <select aria-label="Catégorie" defaultValue={row.kind} onChange={event => change(row.tag, { kind: event.target.value as TagGroup })} className={`${field} w-full sm:w-40`}>
                                     {GROUP_IDS.map(id => <option key={id} value={id}>{GROUP_NAMES[id]}</option>)}
                                 </select>
+                                {(changes[row.tag]?.kind ?? row.kind) === 'studio' && (
+                                    <select aria-label="Clips de ce studio" value={workOf(row)} onChange={event => change(row.tag, { work: event.target.value })} className={`${field} w-full sm:w-72`}>
+                                        {studioWorks(animeParts, row.series).works.map(work => <option key={work[0]} value={work[0]}>{workLabel(work)}</option>)}
+                                        <option value="">Ce clip seulement</option>
+                                    </select>
+                                )}
                                 <button type="button" disabled={busy} onClick={() => void act('accept', [row])} className={`${button} !border-white !bg-white !text-black disabled:opacity-50`}>Accepter</button>
                                 <button type="button" disabled={busy} onClick={() => void act('refuse', [row])} className={`${button} disabled:opacity-50`}>Refuser</button>
                             </div>
@@ -114,6 +136,8 @@ function PartToCheck({ row, onDone }: { row: PartRow; onDone: () => Promise<void
 /** Étiquettes et passages proposés par les visiteurs, et les derniers acceptés. */
 export function AdminTags({ list, onDone }: { list: TagList | null; onDone: () => Promise<void> }) {
     const [problem, setProblem] = useState('');
+    const [animeParts, setAnimeParts] = useState<AnimeParts>({});
+    useEffect(() => { void loadAnimeParts().then(setAnimeParts); }, []);
     if (!list) return null;
     const clips = [...Map.groupBy(list.waiting, row => row.clip).values()];
     const remove = (clip: number, tag: string) => {
@@ -128,17 +152,17 @@ export function AdminTags({ list, onDone }: { list: TagList | null; onDone: () =
         <>
         <Section title="Tags proposés par les visiteurs" hint="Personne ne les voit avant « Accepter ». Tu peux corriger le nom ou la catégorie avant.">
             <Card>
-                {clips.length ? <ul className="divide-y divide-border">{clips.map(rows => <ClipTagsToCheck key={rows[0]!.clip} rows={rows} onDone={onDone} />)}</ul>
+                {clips.length ? <ul className="divide-y divide-border">{clips.map(rows => <ClipTagsToCheck key={rows[0]!.clip} rows={rows} animeParts={animeParts} onDone={onDone} />)}</ul>
                     : <p className="text-sm text-muted-foreground">Aucun tag n&apos;attend ta réponse.</p>}
                 <details className="mt-6 border-t border-border pt-2">
                     <summary className="min-h-11 cursor-pointer content-center text-sm text-muted-foreground hover:text-foreground">{plural(list.count, 'tag accepté', 'tags acceptés')}{list.count > list.accepted.length && `, les ${list.accepted.length} derniers`}</summary>
                     {problem && <p role="alert" className="mt-2 text-sm text-rose-400">Ça n&apos;a pas marché ({problem}).</p>}
                     {!list.accepted.length && <Nothing>Aucun pour l&apos;instant.</Nothing>}
                     <ul className="divide-y divide-border text-sm">
-                        {list.accepted.map(({ clip, tag, kind, title }) => (
+                        {list.accepted.map(({ clip, tag, kind, series, title }) => (
                             <li key={`${clip}-${tag}`} className="flex items-center justify-between gap-3 py-2.5">
                                 <span className="min-w-0 [overflow-wrap:anywhere]">
-                                    <strong className="font-medium text-foreground">{words(tag)}</strong> <span className="text-muted-foreground">({GROUP_NAMES[kind]}) sur <a href={`/clips/${clip}`} target="_blank" className="underline underline-offset-4 hover:text-foreground">{title || clip}</a></span>
+                                    <strong className="font-medium text-foreground">{words(tag)}</strong> <span className="text-muted-foreground">({GROUP_NAMES[kind]}) sur {kind === 'studio' && series ? <>tout {workName(series)}, depuis </> : null}<a href={`/clips/${clip}`} target="_blank" className="underline underline-offset-4 hover:text-foreground">{title || clip}</a></span>
                                 </span>
                                 <button type="button" onClick={() => remove(clip, tag)} className={`${button} shrink-0`}>Retirer</button>
                             </li>
