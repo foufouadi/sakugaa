@@ -112,7 +112,6 @@
  "little witch academia": {"finds":"little_witch_academia","suggests":["little_witch_academia","little_witch_academia_tv","little_witch_academia_the_enchanted_parade"]},
  "hyouka": {"finds":"hyouka","suggests":["hyouka"]},
  "violet evergarden": {"finds":"violet_evergarden_series","suggests":["violet_evergarden_series","violet_evergarden","violet_evergarden_the_movie"]},
- "spice and wolf": {"finds":"spice_and_wolf","suggests":["spice_and_wolf"]},
  "ygo": {"finds":"yu-gi-oh!","suggests":["yu-gi-oh!","yu-gi-oh!_arc_v","yu-gi-oh!_duel_monsters"]},
  "castlevania": {"finds":"castlevania_series","suggests":["castlevania_series","castlevania_season_1","castlevania_season_2"]},
  "arcane": {"finds":"arcane","suggests":["corto_maltese:_secret_court_of_the_arcanes","arcane","arcane_season_1"]},
