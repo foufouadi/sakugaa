@@ -9,7 +9,7 @@ export function Footer() {
                 <div className="flex items-center gap-2.5">
                     <span className="font-bold text-sm tracking-[-0.03em] text-foreground">sakugaa</span>
                     <span>·</span>
-                    <span>© {new Date().getFullYear()} Foued Attar</span>
+                    <span>© {new Date().getFullYear()} <a href="https://foufouadi.dev/" target="_blank" rel="noopener" className="hover:text-foreground transition-colors">Foued Attar (foufouadi)</a></span>
                 </div>
                 <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
                     <Link href="/about" prefetch={false} className="hover:text-foreground transition-colors">About</Link>

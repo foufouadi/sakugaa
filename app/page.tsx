@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 import { HomeShowcase } from "@/components/home-showcase";
+import { JsonLd } from "@/components/json-ld";
 import { FEATURED } from "@/lib/staged";
 import { daysAgo, getClip, getClips, getTagCount, getTrendingSeries, SAFE_TAGS } from "@/lib/sakuga";
 
@@ -16,6 +17,14 @@ const getTrending = cache(async () => {
     const month = await getClips(`order:score date:>=${daysAgo(30)} ${SAFE_TAGS}`, 1, CLIPS, 1800);
     return { clips: month, period: 'month' as const };
 });
+
+/** Le site et son auteur, reliés à son portfolio, qui utilise le même « @id ». */
+const SITE = {
+    '@type': 'WebSite',
+    name: 'Sakugaa',
+    url: 'https://sakugaa.com/',
+    author: { '@type': 'Person', '@id': 'https://foufouadi.dev/#foued', name: 'Foued Attar', alternateName: 'foufouadi', url: 'https://foufouadi.dev/' },
+};
 
 /** L'aperçu du lien montre le clip vedette. */
 export async function generateMetadata(): Promise<Metadata> {
@@ -43,5 +52,10 @@ export default async function Home() {
         getSeries().catch(() => []),
         getClip(FEATURED).catch(() => null),
     ]);
-    return <HomeShowcase clips={trending.clips} period={trending.period} series={series} making={making} />;
+    return (
+        <>
+            <JsonLd data={SITE} />
+            <HomeShowcase clips={trending.clips} period={trending.period} series={series} making={making} />
+        </>
+    );
 }

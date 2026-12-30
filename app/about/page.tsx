@@ -9,6 +9,7 @@ export const metadata: Metadata = {
 };
 
 const LINKS = [
+    { label: "Portfolio", href: "https://foufouadi.dev/" },
     { label: "TikTok", href: "https://www.tiktok.com/@sakugaa" },
     { label: "GitHub", href: "https://github.com/foufouadi/sakugaa" },
 ];
@@ -23,7 +24,7 @@ export default function AboutPage() {
                     <div>
                         <h1 className="text-4xl sm:text-5xl xl:text-6xl font-bold tracking-tight leading-[1.05] text-balance">Hi, I&apos;m Foued, a student from Lyon</h1>
                         <div className="mt-7 max-w-md space-y-4 text-lg leading-relaxed">
-                            <p>I made Sakugaa to watch anime animation frame by frame and compare it with the original drawings. I build it alone and keep adding new tools to it</p>
+                            <p>I love animation and sakuga, so I made this site. I build it alone and keep adding new tools to it</p>
                             <p>
                                 If you enjoy using it, you can <a href={KOFI} target="_blank" rel="noopener noreferrer" className={link}>leave me a tip</a> to
                                 say thanks for the work. Even without that, thanks for using it!
