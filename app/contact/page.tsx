@@ -20,7 +20,7 @@ export default function ContactPage() {
                 <div>
                     <h1 className="text-5xl md:text-6xl font-bold tracking-tight leading-[1.05]">Write to me</h1>
                     <p className="mt-6 max-w-md text-lg text-muted-foreground leading-relaxed">
-                        It&apos;s just me working on the site and I read everything. No name or email needed, unless you want a reply
+                        It&apos;s just me working on the site and I read everything. To remove a clip, add its link
                     </p>
                 </div>
                 <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2"><ContactForm /></div>
