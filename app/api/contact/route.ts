@@ -11,7 +11,7 @@ const MAX_BODY = 30_000;
 const ALLOWED_ORIGIN = 'https://sakugaa.com';
 
 interface ContactEnv extends AnalyticsEnv {
-    EMAIL?: { send(message: { to: string; from: { email: string; name: string }; replyTo: string; subject: string; text: string; html: string }): Promise<unknown> };
+    EMAIL?: { send(message: { to: string; from: { email: string; name: string }; replyTo?: string; subject: string; text: string; html: string }): Promise<unknown> };
     CONTACT_LIMIT?: Limiter;
 }
 
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
         await env.EMAIL.send({
             to: env.CONTACT_EMAIL,
             from: { email: SENDER, name: 'Sakugaa' },
-            replyTo: contact.email,
+            ...(contact.email && { replyTo: contact.email }),
             ...contactEmail(contact),
         });
         recordServerEvent(env, request, 'contact');

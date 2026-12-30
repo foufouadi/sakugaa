@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
     return (
-        <LegalPage title="Privacy" updated="December 28, 2026">
+        <LegalPage title="Privacy" updated="December 30, 2026">
             <LegalSection title="When you visit the site">
                 <p>
                     I make Sakugaa on my own, and I&apos;d like to know if it works well for the people who use it. So the site
@@ -103,8 +103,8 @@ export default function PrivacyPage() {
 
             <LegalSection title="If you write to me">
                 <p>
-                    Messages from the contact page arrive in my mailbox with the name and email address you typed. I use
-                    them to answer you and I don&apos;t keep them longer than I need to. If you&apos;d rather not give your email, you can also
+                    Messages from the site arrive in my mailbox. You only leave your email if you want a reply, I use it to
+                    answer you and I don&apos;t keep it longer than I need to. You can also
                     open an <a href="https://github.com/foufouadi/sakugaa/issues" target="_blank" rel="noopener noreferrer" className={legalLink}>issue on GitHub</a>, but
                     everyone can read those.
                 </p>

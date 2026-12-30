@@ -22,7 +22,7 @@ export function KofiCard() {
             href={KOFI}
             target="_blank"
             rel="noopener noreferrer"
-            className="group mt-12 flex max-w-2xl flex-col gap-5 rounded-2xl border border-border bg-card p-5 transition-colors hover:border-white/25 sm:flex-row sm:items-center sm:p-6"
+            className="group mt-16 flex flex-col gap-5 rounded-3xl border border-border bg-card p-5 transition-colors hover:border-white/25 sm:flex-row sm:items-center sm:p-8"
         >
             <span className="flex min-w-0 flex-1 items-center gap-4 sm:gap-5">
                 <Cup className="h-14 w-14 shrink-0 text-white" />
