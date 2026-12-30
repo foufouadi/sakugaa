@@ -40,22 +40,15 @@ function loadList(kind: Kind, text: string) {
     return list;
 }
 
-/** Recherche d'un animateur ou d'un anime par son nom, qui mène à sa page. */
-export function ArtistSearch({ kind = 'artist' }: { kind?: Kind }) {
-    const config = KINDS[kind];
-    const router = useRouter();
-    const [pending, startTransition] = useTransition();
-    const [artists, setArtists] = useState<Artist[]>([]);
-    const [parts, setParts] = useState<AnimeParts>({});
-    const [value, setValue] = useState('');
-    const [open, setOpen] = useState(false);
-    const [selected, setSelected] = useState(0);
+const typosOf = (artists: Artist[]) => buildTypoIndex(artists.flatMap(artist => artist[2].map(key => ({ key, count: artist[1], value: artist }))));
 
+/** Ce que la liste propose pour ce texte. */
+function choicesFor(kind: Kind, value: string, artists: Artist[], parts: AnimeParts, typos: ReturnType<typeof typosOf>) {
+    const config = KINDS[kind];
     // Les mots peuvent être tapés dans n'importe quel ordre : « nakamura yutaka ».
     // « snk s2 » : on cherche « snk », puis sa saison 2.
     const asked = kind === 'anime' ? askedSeason(nameKey(value)) : null;
     const words = (asked?.rest || nameKey(value)).split(' ').filter(Boolean);
-    const typos = useMemo(() => buildTypoIndex(artists.flatMap(artist => artist[2].map(key => ({ key, count: artist[1], value: artist })))), [artists]);
     const results: Artist[] = [];
     if (words.join('').length >= 2) {
         for (const artist of artists) {
@@ -73,16 +66,41 @@ export function ArtistSearch({ kind = 'artist' }: { kind?: Kind }) {
         }));
         if (seasons.size) choices.splice(0, choices.length, ...seasons.values());
     }
-    const showList = open && words.join('').length >= 2 && artists.length > 0;
+    return choices;
+}
 
-    const go = (choice: typeof choices[number] | undefined) => {
-        if (!choice) {
-            if (value.trim()) track('empty', value.trim());
-            return;
-        }
+/** Recherche d'un animateur ou d'un anime par son nom, qui mène à sa page. */
+export function ArtistSearch({ kind = 'artist' }: { kind?: Kind }) {
+    const config = KINDS[kind];
+    const router = useRouter();
+    const [pending, startTransition] = useTransition();
+    const [artists, setArtists] = useState<Artist[]>([]);
+    const [parts, setParts] = useState<AnimeParts>({});
+    const [value, setValue] = useState('');
+    const [open, setOpen] = useState(false);
+    const [selected, setSelected] = useState(0);
+
+    const typos = useMemo(() => typosOf(artists), [artists]);
+    const choices = choicesFor(kind, value, artists, parts, typos);
+    const showList = open && nameKey(value).replace(/ /g, '').length >= 2 && artists.length > 0;
+
+    const go = (choice: typeof choices[number]) => {
         trackSearch(value, [choice.artist[0]]);
         setOpen(false);
         startTransition(() => router.push(choice.href));
+    };
+
+    const submit = () => {
+        const choice = choices[selected];
+        if (choice) return go(choice);
+        if (!value.trim()) return;
+        // Entrée avant la fin du téléchargement : on attend la liste au lieu de ne rien faire.
+        startTransition(async () => {
+            const [list, names] = await Promise.all([loadList(kind, value), kind === 'anime' ? loadAnimeParts() : {}]);
+            const [first] = choicesFor(kind, value, list, names, typosOf(list));
+            if (first) go(first);
+            else track('empty', value.trim());
+        });
     };
 
     const onKeyDown = (event: React.KeyboardEvent) => {
@@ -94,7 +112,7 @@ export function ArtistSearch({ kind = 'artist' }: { kind?: Kind }) {
     };
 
     return (
-        <form role="search" className="relative w-full lg:w-[420px]" onSubmit={(event) => { event.preventDefault(); go(choices[selected]); }}>
+        <form role="search" className="relative w-full lg:w-[420px]" onSubmit={(event) => { event.preventDefault(); submit(); }}>
             <Search className="absolute left-5 top-1/2 -translate-y-1/2 h-[18px] w-[18px] text-muted-foreground pointer-events-none" aria-hidden="true" />
             <input
                 type="text"

@@ -248,7 +248,9 @@ export function suggest(index: TagIndex, text: string, allowed: (name: string, k
     const byCount = [...via.keys(), ...people.keys()].sort((a, b) => b[2] - a[2]);
     // « mob p » : Mob Psycho 100 passe avant un épisode spécial presque vide dont l'étiquette commence pareil.
     const famous = byCount.filter(entry => nameKey(via.get(entry) ?? '').startsWith(query) && entry[2] >= (starts[0]?.[2] ?? Infinity) * OBSCURE);
-    return [...new Set([...(exact && ok(exact) ? [exact] : []), ...famous, ...starts, ...byCount, ...contains])].slice(0, limit).map(entry => {
+    // « ghibli » : les films du studio passent avant les étiquettes qui commencent pareil.
+    const same = byCount.filter(entry => nameKey(via.get(entry) ?? '') === query);
+    return [...new Set([...(exact && ok(exact) ? [exact] : []), ...same, ...famous, ...starts, ...byCount, ...contains])].slice(0, limit).map(entry => {
         const other = via.get(entry) ?? people.get(entry);
         const group = index.groups.get(entry[0]);
         return { name: entry[0], kind: entry[1], count: entry[2], ...(group && { group }), ...(other && !nameKey(entry[0]).startsWith(query) ? { via: other } : {}) };
@@ -337,7 +339,7 @@ function split(index: TagIndex, words: string[], typos: boolean) {
         const named = typos && words.slice(i).some((_, n) => n > 0 && n < size - 1 && index.byKey.has(words.slice(i, i + n + 1).join(' ')));
         for (; size > 0 && !match; size--) {
             const part = words.slice(i, i + size).join(' ');
-            const entry = index.characters.get(part)?.entry ?? index.byKey.get(part) ?? (typos ? closest(typosOf(index), part, 1, undefined, named ? 1 : 2)[0] : undefined);
+            const entry = index.characters.get(part)?.entry ?? index.byKey.get(part) ?? (typos && !SCENE.has(part) ? closest(typosOf(index), part, 1, undefined, named ? 1 : 2)[0] : undefined);
             if (entry && usable(entry, words[i]!, size)) { match = entry; break; }
         }
         const name = words.slice(i, i + size).join(' ');
@@ -365,7 +367,7 @@ const FAMOUS = 100;
 const TITLE_WORDS = 4;
 const SMALL = new Set('a an and at de for from in la le no of on san the to wa with wo x'.split(' '));
 /** Mots qui décrivent une scène : qui tape « bird » ou « smile » ne cherche pas un titre. */
-export const SCENE = new Set(`angry anime animation aura back best bike bird birds blood boat body boxing boy boys camera car cat cats city clip clips
+export const SCENE = new Set(`angry anime animation aura back best bike bird birds blood boat body boxing boy boys camera car cat cats chaos city clip clips
     cloud clouds combat cute dark death dog dogs door drawing dress drinking eating effect ending energy epic eye eyes face faces fast feet finger fish
     flower flowers forest game ghost girl girls good gun guns hand hands happy head heart horse house hug hugging jumping kick kicks kiss kissing laugh
     laughing leaf leaves legs light looking love magic man martial medieval men monkey moon morning mouth movement movie music new night ocean old opening parry piano
