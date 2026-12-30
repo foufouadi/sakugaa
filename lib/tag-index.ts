@@ -445,12 +445,16 @@ export function understand(index: TagIndex, text: string, picked = false): Under
     if (character) return { tags: [character[0]], missed: '', otherAnime: [], typed: text.trim() };
     const named = index.byName.get(typed);
     const whole = named ? (picked ? named : wholeSeries(index.byName, named)) : index.byKey.get(nameKey(text));
+    const asked = picked ? null : askedSeason(nameKey(text));
+    // « attack on titan season 3 » est aussi un autre nom de l'anime entier : la saison demandée passe avant.
+    const family = whole && !named && asked?.rest ? familyOf(index.parts, whole[0]) : null;
+    const season = family?.root === whole?.[0] ? family?.parts.find(part => seasonNumber(part) === asked?.season) : undefined;
+    if (season) return { tags: season[0].split(' '), missed: '', otherAnime: [] };
     if (whole) {
         const known = picked ? undefined : betterKnown(index, whole, text);
         return { tags: [(known ?? whole)[0]], missed: '', otherAnime: [], ...(known && { typed: text.trim() }) };
     }
 
-    const asked = picked ? null : askedSeason(nameKey(text));
     if (asked?.rest) {
         const rest = understand(index, asked.rest);
         const anime = rest.tags.find(tag => index.byName.get(tag)?.[1] === 's');
