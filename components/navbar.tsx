@@ -19,6 +19,7 @@ const navLinks = [
     { name: "Anime", href: "/anime", desc: "Most popular anime right now" },
     { name: "Animators", href: "/artists", desc: "Discover key animators" },
     { name: "Updates", href: "/updates", desc: "What's new on the site" },
+    { name: "About", href: "/about", desc: "Who makes it & how to reach me" },
 ]
 
 /** « posting » : tout le monde peut poster un clip en ce moment. */
@@ -159,7 +160,7 @@ export function Navbar({ posting }: { posting: boolean }) {
                                     href={link.href}
                                     aria-current={active ? 'page' : undefined}
                                     onPointerEnter={() => moveHoverPill(i)}
-                                    className={`relative z-10 px-4 py-1.5 rounded-full text-sm font-medium active:scale-95 transition-[transform,color] duration-200 ${
+                                    className={`relative z-10 px-3 xl:px-4 py-1.5 rounded-full text-sm font-medium active:scale-95 transition-[transform,color] duration-200 ${
                                         active
                                             ? 'text-foreground font-semibold'
                                             : 'text-foreground/75 hover:text-foreground'

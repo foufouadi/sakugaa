@@ -32,6 +32,16 @@ export default function AboutPage() {
                     </Link>
                     <p className="mt-3 text-sm text-muted-foreground">Same frame, from the drawing to the screen. Shingeki No Kyojin 3, by Obrian Bennie and Yasuyuki Ebara.</p>
 
+                    <section aria-labelledby="feedback" className="mt-10 rounded-2xl border border-border bg-card p-6 sm:flex sm:items-center sm:justify-between sm:gap-8">
+                        <div>
+                            <h2 id="feedback" className="text-xl font-bold tracking-tight">What do you think of the site?</h2>
+                            <p className="mt-2 text-muted-foreground leading-relaxed">
+                                Something annoying, something missing, an idea, tell me. It&apos;s just me working on it and I read everything
+                            </p>
+                        </div>
+                        <Link href="/contact" prefetch={false} className="btn-smooth mt-5 inline-flex h-12 shrink-0 items-center rounded-full bg-foreground px-7 text-sm font-semibold text-background hover:bg-white sm:mt-0">Tell me</Link>
+                    </section>
+
                     <div className="mt-12 max-w-2xl space-y-5 text-lg text-muted-foreground leading-relaxed">
                         <p>
                             I made Sakugaa to watch sakuga more easily. The clips and their tags all come
@@ -45,9 +55,7 @@ export default function AboutPage() {
                             they follow you on every device and you can leave comments.
                         </p>
                         <p>
-                            It&apos;s just me working on it, so if something breaks or you have an idea, tell me through
-                            the <Link href="/contact" className={link}>contact page</Link> or
-                            on <a href="https://www.tiktok.com/@sakugaa" target="_blank" rel="noopener noreferrer" className={link}>TikTok</a>.
+                            You can also find me on <a href="https://www.tiktok.com/@sakugaa" target="_blank" rel="noopener noreferrer" className={link}>TikTok</a>.
                             The code is on <a href="https://github.com/foufouadi/sakugaa" target="_blank" rel="noopener noreferrer" className={link}>GitHub</a>.
                         </p>
                         <p className="text-base font-semibold text-foreground">Foued</p>
