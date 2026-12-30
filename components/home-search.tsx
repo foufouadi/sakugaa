@@ -128,7 +128,7 @@ export function HomeSearch({ size = "normal", centered = false, quickTags }: { s
                 {suggestions.length > 0 && <SuggestionList id="home-tag-suggestions" suggestions={suggestions} selected={selected} onPick={name => submitTag(name, true)} />}
             </form>
 
-            <div className={`mt-5 flex flex-wrap items-center gap-2.5 ${centered ? "justify-center" : ""}`}>
+            <div data-nosnippet="" className={`mt-5 flex flex-wrap items-center gap-2.5 ${centered ? "justify-center" : ""}`}>
                 <span className="text-xs font-medium text-muted-foreground">Try:</span>
                 {quickTags.map(({ label, tag }) => (
                     <Link

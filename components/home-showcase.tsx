@@ -132,7 +132,8 @@ export function HomeShowcase({ clips, period, series, making }: HomeShowcaseProp
                     </h1>
                     <p className="text-sm sm:text-base text-muted-foreground mt-2.5 mb-6 max-w-xl mx-auto">
                         Search 100,000+ sakuga clips by anime, animator, or technique.{' '}
-                        <Link href="/sakuga" prefetch={false} className="whitespace-nowrap text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">New to sakuga?</Link>
+                        {/* Google recopiait cette ligne et les raccourcis de recherche dans ses résultats. */}
+                        <span data-nosnippet=""><Link href="/sakuga" prefetch={false} className="whitespace-nowrap text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-white">New to sakuga?</Link></span>
                     </p>
                     <HomeSearch size="large" centered quickTags={quickTags} />
                 </div>

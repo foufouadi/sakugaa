@@ -31,7 +31,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
     const state = parseListState(await searchParams);
     return {
         title: `${name}: best sakuga clips` + (state.page > 1 ? `, page ${state.page}` : ''),
-        description: `The best animation cuts by ${name}. Watch them frame by frame, slow them down, and see them next to their key animation when it exists.`,
+        description: `${name}'s best animation cuts, frame by frame and next to the original drawings when they exist`,
         alternates: { canonical: artistHref(tag) },
         ...(isPlainList(state) ? {} : { robots: { index: false, follow: true } }),
     };
