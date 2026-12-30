@@ -1,73 +1,77 @@
 # Studios à relire
 
-779 saisons et films, 70 studios. Pour chacun, deux sources donnent le même studio.
+915 saisons et films, 82 studios. Pour chacun, deux sources donnent le même studio.
 
 Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les cas pas sûrs sont dans [a-verifier.md](a-verifier.md) et ne sont pas dans le SQL.
 
-**Comment lire.** « Étiquette » est le nom chez Sakugabooru. « Dans le SQL » dit « oui » quand l'étiquette a sa ligne. Sinon, elle nomme l'étiquette plus large qui s'en occupe déjà, par exemple `naruto` pour ses films. Tokyo Movie Shinsha est compté avec TMS Entertainment, Production Reed avec Ashi Productions : ce sont les mêmes studios sous un ancien nom.
+**Comment lire.** « Étiquette » est le nom chez Sakugabooru. « Dans le SQL » dit « oui » quand l'étiquette a sa ligne. Sinon, elle nomme l'étiquette plus large qui s'en occupe déjà, par exemple `naruto` pour ses films. Tokyo Movie Shinsha est compté avec TMS Entertainment, Production Reed avec Ashi Productions, Cypic avec CygamesPictures : ce sont les mêmes studios sous un autre nom.
 
 | Studio | Saisons et films |
 |---|---|
-| [Toei Animation](#toei-animation) | 99 |
-| [Sunrise](#sunrise) | 87 |
-| [Bones](#bones) | 42 |
-| [A-1 Pictures](#a-1-pictures) | 40 |
-| [Production I.G](#production-ig) | 39 |
+| [Toei Animation](#toei-animation) | 108 |
+| [Sunrise](#sunrise) | 99 |
+| [Bones](#bones) | 48 |
+| [A-1 Pictures](#a-1-pictures) | 48 |
+| [Production I.G](#production-ig) | 42 |
 | [Studio Pierrot](#studio-pierrot) | 39 |
-| [J.C.Staff](#jcstaff) | 31 |
-| [OLM](#olm) | 26 |
-| [Kyoto Animation](#kyoto-animation) | 26 |
-| [TMS Entertainment](#tms-entertainment) | 24 |
+| [J.C.Staff](#jcstaff) | 36 |
+| [TMS Entertainment](#tms-entertainment) | 32 |
+| [OLM](#olm) | 31 |
+| [Kyoto Animation](#kyoto-animation) | 31 |
+| [Madhouse](#madhouse) | 24 |
 | [Shin-Ei Animation](#shin-ei-animation) | 23 |
-| [Shaft](#shaft) | 19 |
-| [Seven Arcs](#seven-arcs) | 16 |
-| [ufotable](#ufotable) | 15 |
-| [Studio Deen](#studio-deen) | 15 |
-| [Madhouse](#madhouse) | 15 |
+| [Shaft](#shaft) | 21 |
+| [MAPPA](#mappa) | 18 |
+| [Seven Arcs](#seven-arcs) | 17 |
+| [ufotable](#ufotable) | 16 |
+| [Studio Deen](#studio-deen) | 16 |
+| [Bandai Namco Pictures](#bandai-namco-pictures) | 13 |
 | [David Production](#david-production) | 12 |
 | [Xebec](#xebec) | 12 |
+| [8bit](#8bit) | 12 |
 | [Studio Trigger](#studio-trigger) | 12 |
-| [Bandai Namco Pictures](#bandai-namco-pictures) | 11 |
-| [8bit](#8bit) | 10 |
-| [CloverWorks](#cloverworks) | 9 |
-| [AIC](#aic) | 9 |
-| [MAPPA](#mappa) | 8 |
-| [Wit Studio](#wit-studio) | 8 |
+| [CloverWorks](#cloverworks) | 11 |
+| [Wit Studio](#wit-studio) | 10 |
+| [AIC](#aic) | 10 |
+| [Nippon Animation](#nippon-animation) | 10 |
+| [Satelight](#satelight) | 9 |
+| [CygamesPictures](#cygamespictures) | 8 |
 | [Studio Gallop](#studio-gallop) | 8 |
-| [Nippon Animation](#nippon-animation) | 8 |
-| [CygamesPictures](#cygamespictures) | 7 |
-| [Satelight](#satelight) | 7 |
+| [White Fox](#white-fox) | 8 |
+| [Tatsunoko Production](#tatsunoko-production) | 8 |
 | [Ashi Productions](#ashi-productions) | 7 |
+| [Kinema Citrus](#kinema-citrus) | 7 |
+| [Science SARU](#science-saru) | 6 |
 | [Actas](#actas) | 6 |
-| [Science SARU](#science-saru) | 5 |
-| [White Fox](#white-fox) | 5 |
+| [Gainax](#gainax) | 5 |
+| [Studio Bind](#studio-bind) | 5 |
 | [Sharefun Studio](#sharefun-studio) | 5 |
 | [Telecom Animation Film](#telecom-animation-film) | 4 |
 | [Studio Khara](#studio-khara) | 4 |
-| [Gainax](#gainax) | 4 |
-| [Studio Bind](#studio-bind) | 4 |
 | [HMCH](#hmch) | 4 |
-| [Kinema Citrus](#kinema-citrus) | 4 |
+| [Studio KAI](#studio-kai) | 4 |
+| [Doga Kobo](#doga-kobo) | 4 |
+| [Yumeta Company](#yumeta-company) | 3 |
 | [P.A. Works](#pa-works) | 3 |
-| [Studio KAI](#studio-kai) | 3 |
-| [Tatsunoko Production](#tatsunoko-production) | 3 |
 | [E&G Films](#eg-films) | 3 |
-| [Doga Kobo](#doga-kobo) | 3 |
-| [Yumeta Company](#yumeta-company) | 2 |
+| [M.S.C](#msc) | 3 |
+| [Radix](#radix) | 3 |
+| [Silver Link](#silver-link) | 2 |
 | [APPP](#appp) | 2 |
 | [SynergySP](#synergysp) | 2 |
+| [Zuiyo Eizo](#zuiyo-eizo) | 2 |
 | [Brain's Base](#brains-base) | 2 |
 | [Zexcs](#zexcs) | 2 |
 | [C2C](#c2c) | 2 |
 | [Big Firebird Cultural Media](#big-firebird-cultural-media) | 2 |
 | [Group TAC](#group-tac) | 2 |
 | [Studio 3Hz](#studio-3hz) | 2 |
+| [Soigné](#soigné) | 2 |
 | [Drive](#drive) | 2 |
+| [Studio Mir](#studio-mir) | 2 |
 | [Studio Colorido](#studio-colorido) | 1 |
-| [Silver Link](#silver-link) | 1 |
 | [Triangle Staff](#triangle-staff) | 1 |
 | [Vistec Entertainment](#vistec-entertainment) | 1 |
-| [Zuiyo Eizo](#zuiyo-eizo) | 1 |
 | [Sunrise Beyond](#sunrise-beyond) | 1 |
 | [Lay-duce](#lay-duce) | 1 |
 | [AIC A.S.T.A.](#aic-asta) | 1 |
@@ -75,9 +79,17 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | [Bug Films](#bug-films) | 1 |
 | [Enishiya](#enishiya) | 1 |
 | [Gonzo](#gonzo) | 1 |
-| [Soigné](#soigné) | 1 |
 | [LIDENFILMS](#lidenfilms) | 1 |
 | [Passione](#passione) | 1 |
+| [Kaname Production](#kaname-production) | 1 |
+| [Bibury Animation Studios](#bibury-animation-studios) | 1 |
+| [Tezuka Productions](#tezuka-productions) | 1 |
+| [Bee Train](#bee-train) | 1 |
+| [Connect](#connect) | 1 |
+| [Pine Jam](#pine-jam) | 1 |
+| [Studio Junio](#studio-junio) | 1 |
+| [Hal Film Maker](#hal-film-maker) | 1 |
+| [E&H Production](#eh-production) | 1 |
 
 ## Toei Animation
 
@@ -93,6 +105,7 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `dragon_quest:dai_no_daibouken_(2020)` | Dragon Quest: Dai no Daibouken (2020) | 2020 | 266 | [AniList](https://anilist.co/anime/114099), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | `dragon_quest:dai_no_daibouken` |
 | `digimon_beatbreak` | DIGIMON BEATBREAK | 2025 | 223 | [AniList](https://anilist.co/anime/188388), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `gegege_no_kitaro_(1985)` | Gegege no Kitarou (1985) | 1985 | 220 | [AniList](https://anilist.co/anime/7307), [Toei](https://lineup.toei-anim.co.jp/en/tv/kitaro_3rd/) | `gegege_no_kitaro` |
+| `kyousougiga` | Kyousougiga | 2011 | 209 | [AniList](https://anilist.co/anime/10893), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `dragon_ball_super` | Dragon Ball Super | 2015 | 179 | [AniList](https://anilist.co/anime/21175), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | `dragon_ball_super_series` |
 | `kimi_to_idol_precure♪` | Kimi to Idol Precure♪ | 2025 | 178 | [AniList](https://anilist.co/anime/185073), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | `precure` |
 | `bishoujo_senshi_sailor_moon_crystal` | Bishoujo Senshi Sailor Moon: Crystal | 2014 | 174 | [AniList](https://anilist.co/anime/14751), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | `bishoujo_senshi_sailor_moon` |
@@ -124,26 +137,33 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `tropical_rouge_precure` | Tropical-Rouge! Precure | 2021 | 83 | [AniList](https://anilist.co/anime/126905), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | `precure` |
 | `new_cutey_honey` | Shin Cutey Honey | 1994 | 78 | [AniList](https://anilist.co/anime/2497), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `getter_robo_go` | Getter Robo Go | 1991 | 77 | [AniList](https://anilist.co/anime/5292), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
+| `kyousougiga_(ona)` | Kyousougiga | 2011 | 74 | [AniList](https://anilist.co/anime/10893), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | `kyousougiga` |
 | `suite_precure` | Suite Precure♪ | 2011 | 73 | [AniList](https://anilist.co/anime/9893), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | `precure` |
 | `bishoujo_senshi_sailor_moon_sailor_stars` | Bishoujo Senshi Sailor Moon: Sailor Stars | 1996 | 73 | [AniList](https://anilist.co/anime/996), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | `bishoujo_senshi_sailor_moon` |
 | `bishoujo_senshi_sailor_moon_crystal_season_iii` | Bishoujo Senshi Sailor Moon: Crystal - Death Busters-hen | 2016 | 68 | [AniList](https://anilist.co/anime/21462), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | `bishoujo_senshi_sailor_moon` |
 | `one_piece:_baron_omatsuri_and_the_secret_island` | ONE PIECE THE MOVIE: Omatsuri Danshaku to Himitsu no Shima | 2005 | 61 | [AniList](https://anilist.co/anime/464), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `dragon_quest:dai_no_daibouken_(1991)` | Dragon Quest: Dai no Daibouken | 1991 | 61 | [AniList](https://anilist.co/anime/2229), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | `dragon_quest:dai_no_daibouken` |
 | `one_piece_film:_gold` | ONE PIECE FILM: GOLD | 2016 | 60 | [AniList](https://anilist.co/anime/21335), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
+| `world_trigger_second_season` | World Trigger 2nd Season | 2021 | 60 | [AniList](https://anilist.co/anime/114087), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `one_piece:_stampede` | ONE PIECE STAMPEDE | 2019 | 59 | [AniList](https://anilist.co/anime/105143), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `digimon_xros_wars` | Digimon Xros Wars | 2010 | 58 | [AniList](https://anilist.co/anime/8624), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `mazinger_z` | Mazinger Z | 1972 | 57 | [AniList](https://anilist.co/anime/2253), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `devilman_(1972)` | Devilman | 1972 | 56 | [AniList](https://anilist.co/anime/2252), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `cutey_honey_flash` | Cutey Honey F | 1997 | 55 | [AniList](https://anilist.co/anime/1853), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
+| `kyousougiga_(tv)` | Kyousougiga (TV) | 2013 | 54 | [AniList](https://anilist.co/anime/19703), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | `kyousougiga` |
 | `one_piece_film_red` | ONE PIECE FILM: RED | 2022 | 51 | [AniList](https://anilist.co/anime/141902), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `getter_robo_g` | Getter Robo G | 1975 | 49 | [AniList](https://anilist.co/anime/4486), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
+| `world_trigger` | World Trigger | 2014 | 49 | [AniList](https://anilist.co/anime/20729), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `motto!_ojamajo_doremi` | Motto! Ojamajo Doremi | 2001 | 46 | [AniList](https://anilist.co/anime/352), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `one_piece:_episode_of_chopper_+_fuyu_ni_saku_kiseki_no_sakura` | ONE PIECE THE MOVIE: Episode of Chopper Plus - Fuyu ni Saku, Kiseki no Sakura | 2008 | 45 | [AniList](https://anilist.co/anime/3848), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `digimon_adventure_tri.` | Digimon Adventure tri. 1: Saikai | 2015 | 45 | [AniList](https://anilist.co/anime/20802), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `ojamajo_doremi_dokkaan!` | Ojamajo Doremi Dokkaan! | 2002 | 45 | [AniList](https://anilist.co/anime/353), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
+| `world_trigger_third_season` | World Trigger 3rd Season | 2021 | 42 | [AniList](https://anilist.co/anime/127400), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
+| `sayonara_galaxy_express_999` | Sayonara Ginga Tetsudou 999: Andromeda Shuuchakueki | 1981 | 41 | [AniList](https://anilist.co/anime/1302), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `ojamajo_doremi_naisho` | Ojamajo Doremi Na-i-sho | 2004 | 39 | [AniList](https://anilist.co/anime/1376), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `tiger_mask` | Tiger Mask | 1969 | 39 | [AniList](https://anilist.co/anime/3009), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `great_mazinger` | Great Mazinger | 1974 | 38 | [AniList](https://anilist.co/anime/5658), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
+| `galaxy_express_999_(1979)` | Ginga Tetsudou 999 (Movie) | 1979 | 38 | [AniList](https://anilist.co/anime/1301), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `one_piece_film:_strong_world` | ONE PIECE FILM: STRONG WORLD | 2009 | 37 | [AniList](https://anilist.co/anime/4155), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `getter_robo` | Getter Robo | 1974 | 37 | [AniList](https://anilist.co/anime/3579), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `digimon_adventure_02:_digimon_hurricane_touchdown/transcendent_evolution_the_golden_digimentals` | Digimon Adventure 02: Digimon Hurricane Jouriku!! / Chouzetsu Shinka!! Ougon no Digimental | 2000 | 36 | [AniList](https://anilist.co/anime/2962), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | `digimon_adventure` |
@@ -163,6 +183,7 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `digimon_universe:_appli_monsters` | Digimon Universe: Appli Monsters | 2016 | 21 | [AniList](https://anilist.co/anime/21820), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `dragon_ball_super_super_hero` | Dragon Ball Super: Super Hero | 2022 | 21 | [AniList](https://anilist.co/anime/133898), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | `dragon_ball_super_series` |
 | `bishoujo_senshi_sailor_moon_s_the_movie` | Bishoujo Senshi Sailor Moon S: Kaguya Hime no Koibito | 1994 | 20 | [AniList](https://anilist.co/anime/997), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | `bishoujo_senshi_sailor_moon` |
+| `galaxy_express_999_eternal_fantasy` | Ginga Tetsudou 999: Eternal Fantasy | 1998 | 20 | [AniList](https://anilist.co/anime/3602), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `one_piece:_episode_of_east_blue` | ONE PIECE: Episode of East Blue - Luffy to 4-nin no Nakama no Daibouken | 2017 | 19 | [AniList](https://anilist.co/anime/99302), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
 | `dragon_ball_z_8:_the_burning_battles` | Dragon Ball Z: Moetsukiro!! Nessen - Ressen - Chou Gekisen | 1993 | 19 | [AniList](https://anilist.co/anime/901), [Wikipedia](https://en.wikipedia.org/wiki/Dragon_Ball_Z:_Broly_-_The_Legendary_Super_Saiyan) | `dragon_ball_z` |
 | `cutey_honey` | Cutey Honey | 1973 | 19 | [AniList](https://anilist.co/anime/1661), [Wikipedia](https://en.wikipedia.org/wiki/Toei_Animation) | oui |
@@ -198,12 +219,15 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `mobile_suit_gundam:_iron-blooded_orphans` | Kidou Senshi Gundam: Tekketsu no Orphans | 2015 | 230 | [AniList](https://anilist.co/anime/21268), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `mobile_suit_gundam_age` | Kidou Senshi Gundam AGE | 2011 | 221 | [AniList](https://anilist.co/anime/10808), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `the_vision_of_escaflowne` | Tenkuu no Escaflowne | 1996 | 214 | [AniList](https://anilist.co/anime/182), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
+| `overman_king_gainer` | OVERMAN King Gainer | 2002 | 213 | [AniList](https://anilist.co/anime/1792), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `mobile_suit_gundam_unicorn` | Kidou Senshi Gundam UC | 2010 | 212 | [AniList](https://anilist.co/anime/6336), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `gundam_build_fighters` | Gundam Build Fighters | 2013 | 204 | [AniList](https://anilist.co/anime/19319), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | `gundam_build_fighters_series` |
+| `lord_of_lords_ryu_knight` | Haou Taikei Ryuu Knight | 1994 | 203 | [AniList](https://anilist.co/anime/1848), [Wikipedia](https://en.wikipedia.org/wiki/Haō_Taikei_Ryū_Knight) | oui |
 | `inuyasha_(tv)` | Inuyasha | 2000 | 191 | [AniList](https://anilist.co/anime/249), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | `inuyasha` |
 | `turn_a_gundam` | ∀ Gundam | 1999 | 189 | [AniList](https://anilist.co/anime/95), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `brave_police_j-decker` | Yuusha Keisatsu J-Decker | 1994 | 187 | [AniList](https://anilist.co/anime/5075), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `mobile_suit_zeta_gundam_(tv)` | Kidou Senshi Ζ Gundam | 1985 | 183 | [AniList](https://anilist.co/anime/85), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | `mobile_suit_zeta_gundam` |
+| `scryed` | Scryed | 2001 | 177 | [AniList](https://anilist.co/anime/168), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `gundam_build_fighters_try` | Gundam Build Fighters Try | 2014 | 170 | [AniList](https://anilist.co/anime/20739), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | `gundam_build_fighters_series` |
 | `mobile_suit_victory_gundam` | Kidou Senshi V Gundam | 1993 | 169 | [AniList](https://anilist.co/anime/89), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `mobile_suit_gundam_seed` | Kidou Senshi Gundam SEED | 2002 | 167 | [AniList](https://anilist.co/anime/93), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
@@ -248,13 +272,16 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `love_live!` | Love Live! School idol project | 2013 | 37 | [AniList](https://anilist.co/anime/15051), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `brave_exkaiser` | Yuusha Exkaiser | 1990 | 36 | [AniList](https://anilist.co/anime/3325), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `future_gpx_cyber_formula_sin` | Shin Seiki GPX Cyber Formula SIN | 1999 | 36 | [AniList](https://anilist.co/anime/1395), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
+| `city_hunter:_shinjuku_private_eyes` | City Hunter: Shinjuku Private Eyes | 2019 | 35 | [AniList](https://anilist.co/anime/101345), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `love_live!_sunshine!!` | Love Live! Sunshine!! | 2016 | 34 | [AniList](https://anilist.co/anime/21584), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `inuyasha_fire_on_the_mystic_island` | Inuyasha: Guren no Houraijima | 2004 | 34 | [AniList](https://anilist.co/anime/449), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | `inuyasha` |
 | `the_brave_express_might_gaine` | Yuusha Tokkyuu Might Gaine | 1993 | 32 | [AniList](https://anilist.co/anime/3486), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `dirty_pair_flash_2` | Dirty Pair FLASH 2 | 1995 | 32 | [AniList](https://anilist.co/anime/12343), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | `dirty_pair` |
 | `gintama':_enchousen` | Gintama': Enchousen | 2012 | 29 | [AniList](https://anilist.co/anime/15417), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
+| `city_hunter` | City Hunter | 1987 | 29 | [AniList](https://anilist.co/anime/1470), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `code_geass_boukoku_no_akito` | Code Geass: Boukoku no Akito Saishuushou - Itoshiki Mono-tachi e | 2016 | 28 | [AniList](https://anilist.co/anime/21178), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | `code_geass` |
 | `love_live_superstars!_3rd_season` | Love Live! Superstar!! 3rd Season | 2024 | 27 | [AniList](https://anilist.co/anime/155502), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | `love_live!_superstar!!` |
+| `battle_spirits_shounen_gekiha_dan` | Battle Spirits: Shounen Gekiha Dan | 2009 | 27 | [AniList](https://anilist.co/anime/6901), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `genjitsu_no_yohane:_sunshine_in_the_mirror` | Genjitsu no Yohane: SUNSHINE in the MIRROR | 2023 | 26 | [AniList](https://anilist.co/anime/151513), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `mai_otome_zwei` | Mai-Otome ZWEI | 2006 | 26 | [AniList](https://anilist.co/anime/1609), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | `mai_otome` |
 | `gintama_movie_1:_shinyaku_benizakura-hen` | Gintama: Shinyaku Benizakura-hen | 2010 | 25 | [AniList](https://anilist.co/anime/7472), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
@@ -262,18 +289,24 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `love_live!_season_2` | Love Live! School idol project 2nd Season | 2014 | 24 | [AniList](https://anilist.co/anime/19111), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `inuyasha_swords_of_an_honorable_ruler` | Inuyasha: Tenka Hadou no Ken | 2003 | 22 | [AniList](https://anilist.co/anime/451), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | `inuyasha` |
 | `mai_otome_0~s.ifr~` | Mai-Otome 0: S.ifr | 2008 | 22 | [AniList](https://anilist.co/anime/3268), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | `mai_otome` |
+| `city_hunter:_ai_to_shukumei_no_magnum` | City Hunter: Ai to Shukumei no Magnum | 1989 | 22 | [AniList](https://anilist.co/anime/1474), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `love_live!_superstar!!_2nd_season` | Love Live! Superstar!! 2nd Season | 2022 | 21 | [AniList](https://anilist.co/anime/140642), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | `love_live!_superstar!!` |
 | `code_geass_movie` | Code Geass: Hangyaku no Lelouch I - Koudou | 2017 | 20 | [AniList](https://anilist.co/anime/101811), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | `code_geass` |
 | `inuyasha_the_final_act` | Inuyasha: Kanketsu-hen | 2009 | 20 | [AniList](https://anilist.co/anime/6811), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | `inuyasha` |
 | `inuyasha_affections_touching_across_time` | Inuyasha: Toki wo Koeru Omoi | 2001 | 20 | [AniList](https://anilist.co/anime/452), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | `inuyasha` |
 | `love_live!_movie` | Love Live! The School Idol Movie | 2015 | 19 | [AniList](https://anilist.co/anime/20766), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
+| `city_hunter_2` | City Hunter 2 | 1988 | 18 | [AniList](https://anilist.co/anime/1471), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
+| `saikyou_ginga_ultimate_zero_battle_spirits` | Battle Spirits: Saikyou Ginga Ultimate Zero | 2013 | 17 | [AniList](https://anilist.co/anime/19825), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
+| `battle_spirits_sword_eyes` | Battle Spirits: Sword Eyes | 2012 | 17 | [AniList](https://anilist.co/anime/14913), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `love_live!_sunshine!!_2nd_season` | Love Live! Sunshine!! 2nd Season | 2017 | 16 | [AniList](https://anilist.co/anime/98349), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `dirty_pair_flash` | Dirty Pair FLASH | 1994 | 16 | [AniList](https://anilist.co/anime/1802), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | `dirty_pair` |
+| `battle_spirits_shounen_toppa_bashin` | Battle Spirits: Shounen Toppa Bashin | 2008 | 16 | [AniList](https://anilist.co/anime/5082), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `gundam_build_fighters_try:_island_wars` | GUNDAM BUILD FIGHTERS TRY: Island Wars | 2016 | 15 | [AniList](https://anilist.co/anime/21814), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | `gundam_build_fighters_series` |
 | `brave_command_dagwon` | Yuusha Shirei Dagwon | 1996 | 15 | [AniList](https://anilist.co/anime/3505), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `inuyasha_the_castle_beyond_the_looking_glass` | Inuyasha: Kagami no Naka no Mugenjo | 2002 | 14 | [AniList](https://anilist.co/anime/450), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | `inuyasha` |
 | `the_brave_fighter_of_legend_da-garn` | Densetsu no Yuusha Da-Garn | 1992 | 11 | [AniList](https://anilist.co/anime/2803), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 | `love_live!_sunshine!!_over_the_rainbow` | Love Live! Sunshine!! The School Idol Movie: Over the Rainbow | 2019 | 10 | [AniList](https://anilist.co/anime/100965), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
+| `city_hunter_3` | City Hunter 3 | 1989 | 10 | [AniList](https://anilist.co/anime/1472), [Wikipedia](https://en.wikipedia.org/wiki/Sunrise_%28company%29) | oui |
 
 ## Bones
 
@@ -291,10 +324,16 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `gachiakuta` | Gachiakuta | 2025 | 238 | [AniList](https://anilist.co/anime/178025), [Wikipedia](https://en.wikipedia.org/wiki/Bones_%28studio%29) | oui |
 | `soul_eater` | Soul Eater | 2008 | 229 | [AniList](https://anilist.co/anime/3588), [Wikipedia](https://en.wikipedia.org/wiki/Bones_%28studio%29) | oui |
 | `yomi_no_tsugai` | Yomi no Tsugai | 2026 | 220 | [AniList](https://anilist.co/anime/195600), [Wikipedia](https://en.wikipedia.org/wiki/Bones_%28studio%29) | oui |
+| `captain_earth` | Captain Earth | 2014 | 210 | [AniList](https://anilist.co/anime/20446), [Wikipedia](https://en.wikipedia.org/wiki/Bones_%28studio%29) | oui |
 | `eureka_seven_(2005)` | Koukyoushihen Eureka Seven | 2005 | 207 | [AniList](https://anilist.co/anime/237), [Wikipedia](https://en.wikipedia.org/wiki/Bones_%28studio%29) | oui |
+| `heroman` | Heroman | 2010 | 190 | [AniList](https://anilist.co/anime/4334), [Wikipedia](https://en.wikipedia.org/wiki/Bones_%28studio%29) | oui |
 | `robert_psychosis_onehundred_s1` | Mob Psycho 100 | 2016 | 185 | [AniList](https://anilist.co/anime/21507), [Wikipedia](https://en.wikipedia.org/wiki/Bones_%28studio%29) | oui |
+| `sword_of_the_stranger` | Stranger: Mukou Hadan | 2007 | 170 | [AniList](https://anilist.co/anime/2418), [Wikipedia](https://en.wikipedia.org/wiki/Bones_%28studio%29) | oui |
 | `my_hero_academia season:7` | Boku no Hero Academia 7 | 2024 | 161 | [AniList](https://anilist.co/anime/163139), [Wikipedia](https://en.wikipedia.org/wiki/Bones_%28studio%29) | `my_hero_academia` |
+| `time_patrol_bon` | T・P Bon | 2024 | 159 | [AniList](https://anilist.co/anime/169930), [Wikipedia](https://en.wikipedia.org/wiki/Bones_%28studio%29) | oui |
 | `my_hero_academia season:6` | Boku no Hero Academia 6 | 2022 | 150 | [AniList](https://anilist.co/anime/139630), [Wikipedia](https://en.wikipedia.org/wiki/Bones_%28studio%29) | `my_hero_academia` |
+| `concrete_revolutio_choujin_gensou` | Concrete Revolutio: Choujin Gensou | 2015 | 150 | [AniList](https://anilist.co/anime/21249), [Wikipedia](https://en.wikipedia.org/wiki/Bones_%28studio%29) | oui |
+| `marriagetoxin` | MARRIAGETOXIN | 2026 | 146 | [AniList](https://anilist.co/anime/199547), [Wikipedia](https://en.wikipedia.org/wiki/Bones_%28studio%29) | oui |
 | `my_hero_academia season:8` | Boku no Hero Academia FINAL SEASON | 2025 | 142 | [AniList](https://anilist.co/anime/182896), [Wikipedia](https://en.wikipedia.org/wiki/Bones_%28studio%29) | `my_hero_academia` |
 | `my_hero_academia season:2` | Boku no Hero Academia 2 | 2017 | 137 | [AniList](https://anilist.co/anime/21856), [Wikipedia](https://en.wikipedia.org/wiki/Bones_%28studio%29) | `my_hero_academia` |
 | `eureka_seven_-_hi-evolution` | ANEMONE: Koukyoushihen Eureka Seven Hi-Evolution | 2018 | 115 | [AniList](https://anilist.co/anime/98470), [Wikipedia](https://en.wikipedia.org/wiki/Bones_%28studio%29) | oui |
@@ -333,12 +372,15 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `the_idolmaster` | THE IDOLM@STER | 2011 | 217 | [AniList](https://anilist.co/anime/10278), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
 | `fate/apocrypha` | Fate/Apocrypha | 2017 | 196 | [AniList](https://anilist.co/anime/98035), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
 | `sword_art_online_alicization_war_of_underworld` | Sword Art Online: Alicization - War of Underworld | 2019 | 193 | [AniList](https://anilist.co/anime/108759), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | `sword_art_online_alicization_series` |
+| `occultic;nine` | Occultic;Nine | 2016 | 190 | [AniList](https://anilist.co/anime/21708), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
+| `shigatsu_wa_kimi_no_uso` | Shigatsu wa Kimi no Uso | 2014 | 165 | [AniList](https://anilist.co/anime/20665), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
 | `magi_the_labyrinth_of_magic` | Magi: The labyrinth of magic | 2012 | 131 | [AniList](https://anilist.co/anime/14513), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
 | `magi_kingdom_of_magic` | Magi: The kingdom of magic | 2013 | 128 | [AniList](https://anilist.co/anime/18115), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
 | `sword_art_online_alicization` | Sword Art Online: Alicization | 2018 | 128 | [AniList](https://anilist.co/anime/100182), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | `sword_art_online_alicization_series` |
 | `solo_leveling season:2` | Ore dake Level Up na Ken: Season 2 - Arise from the Shadow | 2025 | 117 | [AniList](https://anilist.co/anime/176496), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | `solo_leveling` |
 | `tetsuwan_birdy_decode_2` | Tetsuwan Birdy DECODE:02 | 2009 | 116 | [AniList](https://anilist.co/anime/5074), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
 | `sword_art_online` | Sword Art Online | 2012 | 105 | [AniList](https://anilist.co/anime/11757), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
+| `ao_no_exorcist` | Ao no Exorcist | 2011 | 103 | [AniList](https://anilist.co/anime/9919), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
 | `sword_art_online_ii` | Sword Art Online II | 2014 | 89 | [AniList](https://anilist.co/anime/20594), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
 | `nanatsu_no_taizai:_imashime_no_fukkatsu` | Nanatsu no Taizai: Imashime no Fukkatsu | 2018 | 85 | [AniList](https://anilist.co/anime/99539), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
 | `solo_leveling season:1` | Ore dake Level Up na Ken | 2024 | 84 | [AniList](https://anilist.co/anime/151807), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | `solo_leveling` |
@@ -350,11 +392,16 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `mahou_shoujo_lyrical_nanoha_vivid` | Mahou Shoujo Lyrical Nanoha ViVid | 2015 | 50 | [AniList](https://anilist.co/anime/20820), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
 | `fairy_tail_the_movie_houou_no_miko` | FAIRY TAIL: Houou no Miko | 2012 | 48 | [AniList](https://anilist.co/anime/12049), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
 | `sword_art_online:_ordinal_scale` | Sword Art Online: Ordinal Scale | 2017 | 46 | [AniList](https://anilist.co/anime/21403), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
+| `working!!` | WORKING!! | 2010 | 44 | [AniList](https://anilist.co/anime/6956), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
 | `sword_art_online:_progressive` | Sword Art Online: Progressive - Hoshinaki Yoru no Aria | 2021 | 42 | [AniList](https://anilist.co/anime/124140), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
+| `working'!!` | WORKING'!! | 2011 | 40 | [AniList](https://anilist.co/anime/10521), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
 | `kaguya-sama:_love_is_war` | Kaguya-sama wa Kokurasetai: Tensaitachi no Renai Zunousen | 2019 | 37 | [AniList](https://anilist.co/anime/101921), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
+| `ao_no_exorcist_the_movie` | Ao no Exorcist Movie | 2012 | 36 | [AniList](https://anilist.co/anime/11737), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
 | `sword_art_online_alternative:_gun_gale_online_ii` | Sword Art Online Alternative: Gun Gale Online II | 2024 | 34 | [AniList](https://anilist.co/anime/167141), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
 | `the_idolmaster_shiny_festa` | The Idolm@ster: Shiny Festa | 2012 | 33 | [AniList](https://anilist.co/anime/14835), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
 | `the_idolmaster_sidem` | The Idolm@ster SideM | 2017 | 32 | [AniList](https://anilist.co/anime/98310), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
+| `ao_no_exorcist:_kyoto_fujouou-hen` | Ao no Exorcist: Kyoto Fujouou-hen | 2017 | 30 | [AniList](https://anilist.co/anime/21861), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
+| `working!!!` | WORKING!!! | 2015 | 30 | [AniList](https://anilist.co/anime/20819), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
 | `nanatsu_no_taizai_movie:_tenkuu_no_torawarebito` | Nanatsu no Taizai Movie: Tenkuu no Torawarebito | 2018 | 28 | [AniList](https://anilist.co/anime/99540), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
 | `sword_art_online:_progressive_hoshinaki_yoru_no_aria` | Sword Art Online: Progressive - Hoshinaki Yoru no Aria | 2021 | 26 | [AniList](https://anilist.co/anime/124140), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | `sword_art_online:_progressive` |
 | `persona_3_the_movie:_#4_winter_of_rebirth` | PERSONA 3 THE MOVIE: #4 Winter of Rebirth | 2016 | 22 | [AniList](https://anilist.co/anime/21248), [Wikipedia](https://en.wikipedia.org/wiki/A-1_Pictures) | oui |
@@ -373,8 +420,10 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 |---|---|---|---|---|---|
 | `tengoku_daimakyou` | Tengoku Daimakyou | 2023 | 367 | [AniList](https://anilist.co/anime/155783), [Wikipedia](https://en.wikipedia.org/wiki/Production_I.G) | oui |
 | `kaiju_no._8` | Kaijuu 8-gou | 2024 | 262 | [AniList](https://anilist.co/anime/153288), [Wikipedia](https://en.wikipedia.org/wiki/Production_I.G) | oui |
+| `welcome_to_the_ballroom` | Ballroom e Youkoso | 2017 | 193 | [AniList](https://anilist.co/anime/98005), [Wikipedia](https://en.wikipedia.org/wiki/Production_I.G) | oui |
 | `sengoku_basara` | Sengoku BASARA | 2009 | 188 | [AniList](https://anilist.co/anime/5355), [Wikipedia](https://en.wikipedia.org/wiki/Production_I.G) | oui |
 | `haikyuu!!_season_2` | Haikyuu!! 2nd Season | 2015 | 166 | [AniList](https://anilist.co/anime/20992), [Wikipedia](https://en.wikipedia.org/wiki/Production_I.G) | oui |
+| `a_letter_to_momo` | Momo e no Tegami | 2011 | 155 | [AniList](https://anilist.co/anime/10389), [Wikipedia](https://en.wikipedia.org/wiki/Production_I.G) | oui |
 | `haikyuu!!` | Haikyuu!! | 2014 | 128 | [AniList](https://anilist.co/anime/20464), [Wikipedia](https://en.wikipedia.org/wiki/Production_I.G) | oui |
 | `the_ninth_jedi_series` | Star Wars: Visions - Kyuuninme no Jedi | 2026 | 104 | [AniList](https://anilist.co/anime/213847), [Wikipedia](https://en.wikipedia.org/wiki/Production_I.G) | oui |
 | `haikyuu!!_season_4` | Haikyuu!! TO THE TOP | 2020 | 96 | [AniList](https://anilist.co/anime/106625), [Wikipedia](https://en.wikipedia.org/wiki/Production_I.G) | oui |
@@ -409,6 +458,7 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `wasurenagumo` | Wasurenagumo | 2012 | 21 | [AniList](https://anilist.co/anime/13171), [Wikipedia](https://en.wikipedia.org/wiki/Production_I.G) | oui |
 | `je_t'aime` | Je t'aime | 2010 | 18 | [AniList](https://anilist.co/anime/20569), [Wikipedia](https://en.wikipedia.org/wiki/Production_I.G) | oui |
 | `one_piece_defeat_him_the_pirate_ganzack` | ONE PIECE: Taose! Kaizoku Ganzack | 1998 | 17 | [AniList](https://anilist.co/anime/466), [Wikipedia](https://en.wikipedia.org/wiki/Production_I.G) | oui |
+| `sakura_taisen_movie` | Sakura Taisen: Katsudou Shashin | 2001 | 17 | [AniList](https://anilist.co/anime/608), [Wikipedia](https://en.wikipedia.org/wiki/Production_I.G) | oui |
 | `haikyuu!!_riku_vs._kuu` | Haikyuu!! Riku VS Kuu | 2020 | 14 | [AniList](https://anilist.co/anime/111790), [Wikipedia](https://en.wikipedia.org/wiki/Production_I.G) | `haikyuu!!_season_4` |
 
 ## Studio Pierrot
@@ -460,15 +510,19 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
 |---|---|---|---|---|---|
 | `to_aru_kagaku_no_railgun_series` | Toaru Kagaku no Railgun | 2009 | 268 | [AniList](https://anilist.co/anime/6213), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
+| `toradora` | Toradora! | 2008 | 205 | [AniList](https://anilist.co/anime/4224), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
 | `to_aru_majutsu_no_index_series` | Toaru Majutsu no Index | 2008 | 185 | [AniList](https://anilist.co/anime/4654), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
 | `to_aru_kagaku_no_railgun_s` | Toaru Kagaku no Railgun S | 2013 | 96 | [AniList](https://anilist.co/anime/16049), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | `to_aru_kagaku_no_railgun_series` |
 | `dungeon_ni_deai_o_motomeru_no_wa_machigatte_iru_darouka_iv` | Dungeon ni Deai wo Motomeru no wa Machigatteiru Darou ka IV: Shin Shou Meikyuu-hen | 2022 | 88 | [AniList](https://anilist.co/anime/129196), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
+| `read_or_die_the_tv` | R.O.D -THE TV- | 2003 | 88 | [AniList](https://anilist.co/anime/209), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
 | `to_aru_kagaku_no_railgun` | Toaru Kagaku no Railgun | 2009 | 87 | [AniList](https://anilist.co/anime/6213), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | `to_aru_kagaku_no_railgun_series` |
 | `to_aru_kagaku_no_railgun_t` | Toaru Kagaku no Railgun T | 2020 | 85 | [AniList](https://anilist.co/anime/104462), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | `to_aru_kagaku_no_railgun_series` |
+| `shakugan_no_shana_iii` | Shakugan no Shana III (Final) | 2011 | 83 | [AniList](https://anilist.co/anime/6773), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
 | `one-punch_man_2` | One Punch Man 2 | 2019 | 74 | [AniList](https://anilist.co/anime/97668), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
 | `dungeon_ni_deai_o_motomeru_no_wa_machigatte_iru_darouka_v` | Dungeon ni Deai wo Motomeru no wa Machigatteiru Darou ka V: Houjou no Megami-hen | 2024 | 73 | [AniList](https://anilist.co/anime/170732), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
 | `to_aru_majutsu_no_index_ii` | Toaru Majutsu no Index II | 2010 | 72 | [AniList](https://anilist.co/anime/8937), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | `to_aru_majutsu_no_index_series` |
 | `to_aru_majutsu_no_index` | Toaru Majutsu no Index | 2008 | 59 | [AniList](https://anilist.co/anime/4654), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | `to_aru_majutsu_no_index_series` |
+| `shakugan_no_shana` | Shakugan no Shana | 2005 | 52 | [AniList](https://anilist.co/anime/355), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
 | `mobile_police_patlabor_ezy` | Kidou Keisatsu Patlabor EZY File 1 | 2026 | 48 | [AniList](https://anilist.co/anime/113555), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
 | `duel_masters_lost_series` | Duel Masters LOST: Tsuioku no Suishou | 2024 | 48 | [AniList](https://anilist.co/anime/175473), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
 | `dungeon_ni_deai_o_motomeru_no_wa_machigatte_iru_darouka_iii` | Dungeon ni Deai wo Motomeru no wa Machigatteiru Darou ka III | 2020 | 47 | [AniList](https://anilist.co/anime/112124), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
@@ -481,6 +535,7 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `slayers_evolution-r` | Slayers EVOLUTION-R | 2009 | 34 | [AniList](https://anilist.co/anime/5233), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
 | `dungeon_ni_deai_o_motomeru_no_wa_machigatte_iru_darouka_ii` | Dungeon ni Deai wo Motomeru no wa Machigatteiru Darou ka II | 2019 | 27 | [AniList](https://anilist.co/anime/101167), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
 | `to_aru_majutsu_no_index_endymion_no_kiseki` | Toaru Majutsu no Index: Endymion no Kiseki | 2013 | 27 | [AniList](https://anilist.co/anime/11743), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | `to_aru_majutsu_no_index_series` |
+| `shakugan_no_shana_ii` | Shakugan no Shana II (Second) | 2007 | 25 | [AniList](https://anilist.co/anime/2787), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
 | `slayers_gorgeous` | Slayers Gorgeous | 1998 | 24 | [AniList](https://anilist.co/anime/867), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
 | `slayers_revolution` | Slayers REVOLUTION | 2008 | 24 | [AniList](https://anilist.co/anime/4028), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
 | `to_aru_majutsu_no_index_iii` | Toaru Majutsu no Index III | 2018 | 19 | [AniList](https://anilist.co/anime/100185), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | `to_aru_majutsu_no_index_series` |
@@ -490,6 +545,43 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `slayers_return` | Slayers RETURN | 1996 | 12 | [AniList](https://anilist.co/anime/869), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
 | `one-punch_man_2_(ova)` | One Punch Man 2 OVA | 2019 | 10 | [AniList](https://anilist.co/anime/108945), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | `one-punch_man_2` |
 | `slayers_excellent` | Slayers Excellent | 1998 | 10 | [AniList](https://anilist.co/anime/1171), [Wikipedia](https://en.wikipedia.org/wiki/J.C.Staff) | oui |
+
+## TMS Entertainment
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `detective_conan` | Meitantei Conan | 1996 | 907 | [AniList](https://anilist.co/anime/235), [Wikipedia](https://en.wikipedia.org/wiki/Detective_Conan) | oui |
+| `anpanman` | Sore Ike! Anpanman | 1988 | 203 | [AniList](https://anilist.co/anime/1960), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
+| `sonic_x` | Sonic X | 2003 | 163 | [AniList](https://anilist.co/anime/1816), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
+| `akira` | AKIRA | 1988 | 161 | [AniList](https://anilist.co/anime/47), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
+| `ashita_no_joe_2` | Ashita no Joe 2 | 1980 | 129 | [AniList](https://anilist.co/anime/2921), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
+| `ace_wo_nerae!_2` | Ace wo Nerae! 2 | 1988 | 100 | [AniList](https://anilist.co/anime/314), [Wikipedia](https://en.wikipedia.org/wiki/Aim_for_the_Ace!) | oui |
+| `lupin_iii_part_iii` | Lupin III: Part III | 1984 | 94 | [AniList](https://anilist.co/anime/1426), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
+| `saint_seiya_the_lost_canvas` | Saint Seiya: THE LOST CANVAS - Meiou Shinwa | 2009 | 81 | [AniList](https://anilist.co/anime/6171), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
+| `lupin_iii_part_ii` | Lupin III: Part II | 1977 | 70 | [AniList](https://anilist.co/anime/1425), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
+| `lupin_iii_part_i` | Lupin III | 1971 | 64 | [AniList](https://anilist.co/anime/1412), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
+| `magic_knight_rayearth_(1994)` | Magic Knight Rayearth | 1994 | 58 | [AniList](https://anilist.co/anime/435), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
+| `ace_wo_nerae!_(1979)` | Ace wo Nerae! Movie | 1979 | 50 | [AniList](https://anilist.co/anime/313), [Wikipedia](https://en.wikipedia.org/wiki/Aim_for_the_Ace!) | oui |
+| `mankatsu` | Monkey Punch Manga Katsudou Dai Shashin | 2004 | 49 | [AniList](https://anilist.co/anime/5343), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
+| `rayearth_(ova)` | Rayearth OVA | 1997 | 49 | [AniList](https://anilist.co/anime/1954), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
+| `lupin_iii_walther_p-38` | Lupin III: Walther P-38 | 1997 | 36 | [AniList](https://anilist.co/anime/1439), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
+| `detective_conan_movie_27:_the_million-dollar_pentagram` | Meitantei Conan: Hyakuman Dollar no Michishirube | 2024 | 34 | [AniList](https://anilist.co/anime/169754), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
+| `lupin_iii:_the_castle_of_cagliostro` | Lupin III: Cagliostro no Shiro | 1979 | 27 | [AniList](https://anilist.co/anime/1430), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
+| `detective_conan_movie_20:_the_darkest_nightmare` | Meitantei Conan: Junkoku no Nightmare | 2016 | 26 | [AniList](https://anilist.co/anime/21470), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
+| `detective_conan_movie_25:_the_bride_of_halloween` | Meitantei Conan: Halloween no Hanayome | 2022 | 25 | [AniList](https://anilist.co/anime/142219), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
+| `detective_conan_movie_23:_konjou_no_fist` | Meitantei Conan: Konjou no Fist | 2019 | 24 | [AniList](https://anilist.co/anime/106206), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
+| `detective_conan_movie_28:_one-eyed_flashback` | Meitantei Conan: Sekigan no Flashback | 2025 | 23 | [AniList](https://anilist.co/anime/185212), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
+| `detective_conan_movie_4:_captured_in_her_eyes` | Meitantei Conan: Hitomi no Naka no Ansatsusha | 2000 | 19 | [AniList](https://anilist.co/anime/1363), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
+| `detective_conan_movie_26:_black_iron_submarine` | Meitantei Conan: Kurogane no Submarine | 2023 | 18 | [AniList](https://anilist.co/anime/156841), [Wikipedia](https://en.wikipedia.org/wiki/Detective_Conan:_Black_Iron_Submarine) | `detective_conan` |
+| `lupin_iii_vs_detective_conan:_the_movie` | Lupin III vs. Meitantei Conan: THE MOVIE | 2013 | 18 | [AniList](https://anilist.co/anime/18429), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
+| `detective_conan_movie_18:_the_sniper_from_another_dimension` | Meitantei Conan: Ijigen no Sniper | 2014 | 18 | [AniList](https://anilist.co/anime/20546), [Wikipedia](https://en.wikipedia.org/wiki/Detective_Conan:_Dimensional_Sniper) | `detective_conan` |
+| `detective_conan_movie_21:_the_crimson_love_letter` | Meitantei Conan: Kara Kurenai no Love Letter | 2017 | 18 | [AniList](https://anilist.co/anime/98222), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
+| `detective_conan_movie_1:_the_timed_skyscraper` | Meitantei Conan: Tokei Jikake no Matenrou | 1997 | 17 | [AniList](https://anilist.co/anime/779), [Wikipedia](https://en.wikipedia.org/wiki/Detective_Conan:_The_Time-Bombed_Skyscraper) | `detective_conan` |
+| `detective_conan_movie_6:_the_phantom_of_baker_street` | Meitantei Conan: Baker Street no Bourei | 2002 | 17 | [AniList](https://anilist.co/anime/1365), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
+| `ace_wo_nerae!_final_stage` | Ace wo Nerae: Final Stage | 1989 | 17 | [AniList](https://anilist.co/anime/312), [Wikipedia](https://en.wikipedia.org/wiki/Aim_for_the_Ace!) | oui |
+| `detective_conan_movie_29:_fallen_angel_of_the_highway` | Meitantei Conan: Highway no Datenshi | 2026 | 16 | [AniList](https://anilist.co/anime/198369), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
+| `detective_conan_movie_15:_quarter_of_silence` | Meitantei Conan: Chinmoku no Quarter | 2011 | 16 | [AniList](https://anilist.co/anime/9963), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
+| `sore_ike!_anpanman:_baikinman_no_gyakushuu` | Sore Ike! Anpanman: Baikinman no Gyakushuu | 1990 | 16 | [AniList](https://anilist.co/anime/10061), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `anpanman` |
 
 ## OLM
 
@@ -510,6 +602,8 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `inazuma_eleven_go` | Inazuma Eleven GO | 2011 | 91 | [AniList](https://anilist.co/anime/10507), [Wikipedia](https://en.wikipedia.org/wiki/OLM,_Inc.) | oui |
 | `inazuma_eleven_go_chrono_stone` | Inazuma Eleven GO: Chrono Stone | 2012 | 65 | [AniList](https://anilist.co/anime/13261), [Wikipedia](https://en.wikipedia.org/wiki/OLM,_Inc.) | oui |
 | `beyblade_burst_gachi` | Beyblade Burst Gachi | 2019 | 61 | [AniList](https://anilist.co/anime/108853), [Wikipedia](https://en.wikipedia.org/wiki/OLM,_Inc.) | `beyblade_burst` |
+| `utawarerumono` | Utawarerumono | 2006 | 61 | [AniList](https://anilist.co/anime/856), [Wikipedia](https://en.wikipedia.org/wiki/OLM,_Inc.) | oui |
+| `youkai_watch` | Youkai Watch | 2014 | 56 | [AniList](https://anilist.co/anime/19157), [Wikipedia](https://en.wikipedia.org/wiki/OLM,_Inc.) | oui |
 | `beyblade_burst_super_king` | Beyblade Burst Sparking | 2020 | 52 | [AniList](https://anilist.co/anime/116786), [Wikipedia](https://en.wikipedia.org/wiki/OLM,_Inc.) | `beyblade_burst` |
 | `beyblade_x` | BEYBLADE X | 2023 | 43 | [AniList](https://anilist.co/anime/165159), [Wikipedia](https://en.wikipedia.org/wiki/OLM,_Inc.) | oui |
 | `beyblade_burst_chouzetsu` | Beyblade Burst Chouzetsu | 2018 | 41 | [AniList](https://anilist.co/anime/101115), [Wikipedia](https://en.wikipedia.org/wiki/OLM,_Inc.) | `beyblade_burst` |
@@ -519,8 +613,11 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `beyblade_burst_dynamite_battle` | Beyblade Burst DB | 2021 | 20 | [AniList](https://anilist.co/anime/130253), [Wikipedia](https://en.wikipedia.org/wiki/OLM,_Inc.) | `beyblade_burst` |
 | `cardfight!!_vanguard:_shinemon-hen` | Cardfight!! Vanguard: Shinemon-hen | 2019 | 19 | [AniList](https://anilist.co/anime/111144), [Wikipedia](https://en.wikipedia.org/wiki/OLM,_Inc.) | oui |
 | `cardfight!!_vanguard_gaiden:_if` | Cardfight!! Vanguard Gaiden: if | 2020 | 18 | [AniList](https://anilist.co/anime/115656), [Wikipedia](https://en.wikipedia.org/wiki/OLM,_Inc.) | oui |
+| `youkai_watch_movie_3:_soratobu_kujira_to_double_sekai_no_daibouken_da_nyan!` | Youkai Watch: Soratobu Kujira to Double Sekai no Daibouken da Nyan! | 2016 | 18 | [AniList](https://anilist.co/anime/121663), [Wikipedia](https://en.wikipedia.org/wiki/OLM,_Inc.) | oui |
 | `inazuma_eleven_go_(movie)` | Inazuma Eleven GO: Kyuukyoku no Kizuna Gryphon | 2011 | 16 | [AniList](https://anilist.co/anime/10999), [Wikipedia](https://en.wikipedia.org/wiki/OLM,_Inc.) | `inazuma_eleven_go` |
+| `youkai_watch_movie_2:_enma_daioh_to_itsutsu_no_monogatari_da_nyan` | Youkai Watch: Enma Daiou to Itsutsu no Monogatari da Nyan! | 2015 | 16 | [AniList](https://anilist.co/anime/20937), [Wikipedia](https://en.wikipedia.org/wiki/OLM,_Inc.) | oui |
 | `inazuma_eleven_go_vs_danball_senki_w_the_movie` | Inazuma Eleven GO vs Danball Senki W | 2012 | 10 | [AniList](https://anilist.co/anime/15785), [Wikipedia](https://en.wikipedia.org/wiki/OLM,_Inc.) | oui |
+| `youkai_watch:_shadow_side` | Youkai Watch: Shadow Side | 2018 | 10 | [AniList](https://anilist.co/anime/101555), [Wikipedia](https://en.wikipedia.org/wiki/OLM,_Inc.) | oui |
 
 ## Kyoto Animation
 
@@ -531,12 +628,15 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `city_the_animation` | CITY THE ANIMATION | 2025 | 217 | [AniList](https://anilist.co/anime/181841), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `k-on!` | K-ON! | 2009 | 208 | [AniList](https://anilist.co/anime/5680), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `k-on!!` | K-ON!! | 2010 | 207 | [AniList](https://anilist.co/anime/7791), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
+| `violet_evergarden` | Violet Evergarden | 2018 | 136 | [AniList](https://anilist.co/anime/21827), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `kobayashi-san_chi_no_maid_dragon_s` | Kobayashi-san Chi no Maidragon S | 2021 | 119 | [AniList](https://anilist.co/anime/107717), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `hibike!_euphonium` | Hibike! Euphonium | 2015 | 115 | [AniList](https://anilist.co/anime/20912), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
+| `tsurune:_tsunagari_no_issha` | Tsurune: Tsunagari no Issha | 2023 | 109 | [AniList](https://anilist.co/anime/153841), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `clannad_after_story` | CLANNAD: After Story | 2008 | 102 | [AniList](https://anilist.co/anime/4181), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `hibike!_euphonium_3` | Hibike! Euphonium 3 | 2024 | 88 | [AniList](https://anilist.co/anime/109731), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `high_speed!` | High☆Speed!: Free! Starting Days | 2015 | 87 | [AniList](https://anilist.co/anime/21158), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `kobayashi-san_chi_no_maid_dragon` | Kobayashi-san Chi no Maidragon | 2017 | 84 | [AniList](https://anilist.co/anime/21776), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
+| `tsurune` | Tsurune: Kazemai Koukou Kyuudou-bu | 2018 | 76 | [AniList](https://anilist.co/anime/100402), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `full_metal_panic_the_second_raid` | Full Metal Panic! The Second Raid | 2005 | 73 | [AniList](https://anilist.co/anime/73), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `free!_dive_to_the_future` | Free!: Dive to the Future | 2018 | 72 | [AniList](https://anilist.co/anime/101117), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `clannad` | CLANNAD | 2007 | 72 | [AniList](https://anilist.co/anime/2167), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
@@ -546,41 +646,43 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `free!` | Free! | 2013 | 61 | [AniList](https://anilist.co/anime/18507), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `free!_eternal_summer` | Free!: Eternal Summer | 2014 | 39 | [AniList](https://anilist.co/anime/20614), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `liz_and_the_blue_bird` | Liz to Aoi Tori | 2018 | 38 | [AniList](https://anilist.co/anime/100178), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
+| `violet_evergarden_the_movie` | Violet Evergarden Movie | 2020 | 38 | [AniList](https://anilist.co/anime/103047), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `hibike!_euphonium:_chikai_no_finale` | Hibike! Euphonium: Chikai no Finale | 2019 | 37 | [AniList](https://anilist.co/anime/101992), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `free!_the_final_stroke_part_2` | Free!: the Final Stroke - Kouhen | 2022 | 34 | [AniList](https://anilist.co/anime/133124), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
+| `violet_evergarden_gaiden:_eternity_and_the_auto_memory_doll` | Violet Evergarden Gaiden: Eien to Jidou Shuki Ningyou | 2019 | 32 | [AniList](https://anilist.co/anime/109190), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `eiga_kobayashi-san_chi_no_maid_dragon:_samishigariya_no_ryuu` | Kobayashi-san Chi no Maidragon: Samishigariya no Ryuu | 2025 | 24 | [AniList](https://anilist.co/anime/181839), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `free!_the_final_stroke_part_1` | Free!: the Final Stroke - Zenpen | 2021 | 19 | [AniList](https://anilist.co/anime/107203), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `hibike!_euphonium_ensemble_contest` | Tokubetsu-hen Hibike! Euphonium: Ensemble Contest | 2023 | 16 | [AniList](https://anilist.co/anime/150429), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 | `hibike!_euphonium_the_final_movie_part_1` | Saishuu Gakushou Hibike! Euphonium - Zenpen | 2026 | 10 | [AniList](https://anilist.co/anime/188035), [Wikipedia](https://en.wikipedia.org/wiki/Kyoto_Animation) | oui |
 
-## TMS Entertainment
+## Madhouse
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
 |---|---|---|---|---|---|
-| `detective_conan` | Meitantei Conan | 1996 | 907 | [AniList](https://anilist.co/anime/235), [Wikipedia](https://en.wikipedia.org/wiki/Detective_Conan) | oui |
-| `sonic_x` | Sonic X | 2003 | 163 | [AniList](https://anilist.co/anime/1816), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
-| `ashita_no_joe_2` | Ashita no Joe 2 | 1980 | 129 | [AniList](https://anilist.co/anime/2921), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
-| `lupin_iii_part_iii` | Lupin III: Part III | 1984 | 94 | [AniList](https://anilist.co/anime/1426), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
-| `saint_seiya_the_lost_canvas` | Saint Seiya: THE LOST CANVAS - Meiou Shinwa | 2009 | 81 | [AniList](https://anilist.co/anime/6171), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
-| `lupin_iii_part_ii` | Lupin III: Part II | 1977 | 70 | [AniList](https://anilist.co/anime/1425), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
-| `lupin_iii_part_i` | Lupin III | 1971 | 64 | [AniList](https://anilist.co/anime/1412), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
-| `mankatsu` | Monkey Punch Manga Katsudou Dai Shashin | 2004 | 49 | [AniList](https://anilist.co/anime/5343), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
-| `lupin_iii_walther_p-38` | Lupin III: Walther P-38 | 1997 | 36 | [AniList](https://anilist.co/anime/1439), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
-| `detective_conan_movie_27:_the_million-dollar_pentagram` | Meitantei Conan: Hyakuman Dollar no Michishirube | 2024 | 34 | [AniList](https://anilist.co/anime/169754), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
-| `lupin_iii:_the_castle_of_cagliostro` | Lupin III: Cagliostro no Shiro | 1979 | 27 | [AniList](https://anilist.co/anime/1430), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | oui |
-| `detective_conan_movie_20:_the_darkest_nightmare` | Meitantei Conan: Junkoku no Nightmare | 2016 | 26 | [AniList](https://anilist.co/anime/21470), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
-| `detective_conan_movie_25:_the_bride_of_halloween` | Meitantei Conan: Halloween no Hanayome | 2022 | 25 | [AniList](https://anilist.co/anime/142219), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
-| `detective_conan_movie_23:_konjou_no_fist` | Meitantei Conan: Konjou no Fist | 2019 | 24 | [AniList](https://anilist.co/anime/106206), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
-| `detective_conan_movie_28:_one-eyed_flashback` | Meitantei Conan: Sekigan no Flashback | 2025 | 23 | [AniList](https://anilist.co/anime/185212), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
-| `detective_conan_movie_4:_captured_in_her_eyes` | Meitantei Conan: Hitomi no Naka no Ansatsusha | 2000 | 19 | [AniList](https://anilist.co/anime/1363), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
-| `detective_conan_movie_26:_black_iron_submarine` | Meitantei Conan: Kurogane no Submarine | 2023 | 18 | [AniList](https://anilist.co/anime/156841), [Wikipedia](https://en.wikipedia.org/wiki/Detective_Conan:_Black_Iron_Submarine) | `detective_conan` |
-| `lupin_iii_vs_detective_conan:_the_movie` | Lupin III vs. Meitantei Conan: THE MOVIE | 2013 | 18 | [AniList](https://anilist.co/anime/18429), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
-| `detective_conan_movie_18:_the_sniper_from_another_dimension` | Meitantei Conan: Ijigen no Sniper | 2014 | 18 | [AniList](https://anilist.co/anime/20546), [Wikipedia](https://en.wikipedia.org/wiki/Detective_Conan:_Dimensional_Sniper) | `detective_conan` |
-| `detective_conan_movie_21:_the_crimson_love_letter` | Meitantei Conan: Kara Kurenai no Love Letter | 2017 | 18 | [AniList](https://anilist.co/anime/98222), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
-| `detective_conan_movie_1:_the_timed_skyscraper` | Meitantei Conan: Tokei Jikake no Matenrou | 1997 | 17 | [AniList](https://anilist.co/anime/779), [Wikipedia](https://en.wikipedia.org/wiki/Detective_Conan:_The_Time-Bombed_Skyscraper) | `detective_conan` |
-| `detective_conan_movie_6:_the_phantom_of_baker_street` | Meitantei Conan: Baker Street no Bourei | 2002 | 17 | [AniList](https://anilist.co/anime/1365), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
-| `detective_conan_movie_29:_fallen_angel_of_the_highway` | Meitantei Conan: Highway no Datenshi | 2026 | 16 | [AniList](https://anilist.co/anime/198369), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
-| `detective_conan_movie_15:_quarter_of_silence` | Meitantei Conan: Chinmoku no Quarter | 2011 | 16 | [AniList](https://anilist.co/anime/9963), [Wikipedia](https://en.wikipedia.org/wiki/TMS_Entertainment) | `detective_conan` |
+| `sousou_no_frieren` | Sousou no Frieren | 2023 | 496 | [AniList](https://anilist.co/anime/154587), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
+| `dennou_coil` | Dennou Coil | 2007 | 257 | [AniList](https://anilist.co/anime/2164), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
+| `hajime_no_ippo` | Hajime no Ippo: THE FIGHTING! | 2000 | 213 | [AniList](https://anilist.co/anime/263), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
+| `sonny_boy` | Sonny Boy | 2021 | 197 | [AniList](https://anilist.co/anime/132126), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
+| `one-punch_man` | One Punch Man | 2015 | 190 | [AniList](https://anilist.co/anime/21087), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
+| `redline` | REDLINE | 2009 | 164 | [AniList](https://anilist.co/anime/6675), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
+| `kaiba` | Kaiba | 2008 | 160 | [AniList](https://anilist.co/anime/3701), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
+| `sousou_no_frieren_season_2` | Sousou no Frieren 2nd Season | 2026 | 143 | [AniList](https://anilist.co/anime/182255), [Wikipedia](https://en.wikipedia.org/wiki/Frieren:_Beyond_Journey's_End) | oui |
+| `card_captor_sakura` | Cardcaptor Sakura | 1998 | 101 | [AniList](https://anilist.co/anime/232), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
+| `hajime_no_ippo:_the_fighting!` | Hajime no Ippo: THE FIGHTING! | 2000 | 96 | [AniList](https://anilist.co/anime/263), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | `hajime_no_ippo` |
+| `tetsuwan_birdy` | Tetsuwan Birdy | 1996 | 58 | [AniList](https://anilist.co/anime/566), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
+| `mahouka_koukou_no_rettousei` | Mahouka Koukou no Rettousei | 2014 | 45 | [AniList](https://anilist.co/anime/20458), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
+| `card_captor_sakura:_clear_card` | Cardcaptor Sakura: Clear Card-hen | 2018 | 35 | [AniList](https://anilist.co/anime/97881), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
+| `devil_may_cry` | Devil May Cry | 2007 | 25 | [AniList](https://anilist.co/anime/1726), [Wikipedia](https://en.wikipedia.org/wiki/Devil_May_Cry:_The_Animated_Series) | oui |
+| `bakuten_shoot_beyblade` | Bakuten Shoot Beyblade | 2001 | 21 | [AniList](https://anilist.co/anime/288), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
+| `hajime_no_ippo_mashiba_vs_kimura` | Hajime no Ippo: Mashiba vs Kimura - Shikei Shikkou | 2003 | 21 | [AniList](https://anilist.co/anime/265), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | `hajime_no_ippo` |
+| `urusei_yatsura_6_itsudatte_my_darling` | Urusei Yatsura: Itsudatte My Darling | 1991 | 18 | [AniList](https://anilist.co/anime/1925), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
+| `wxiii_mobile_police_patlabor_3_the_movie` | WXIII Kidou Keisatsu Patlabor | 2002 | 18 | [AniList](https://anilist.co/anime/1290), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
+| `one-punch_man_(ova)` | One Punch Man OVA | 2015 | 15 | [AniList](https://anilist.co/anime/21416), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | `one-punch_man` |
+| `card_captor_sakura_movie_2` | Cardcaptor Sakura Movie: Fuinsareta Card | 2000 | 15 | [AniList](https://anilist.co/anime/372), [Wikipedia](https://en.wikipedia.org/wiki/Cardcaptor_Sakura_Movie_2:_The_Sealed_Card) | oui |
+| `card_captor_sakura_movie_1` | Cardcaptor Sakura Movie | 1999 | 14 | [AniList](https://anilist.co/anime/371), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
+| `hajime_no_ippo_new_challenger` | Hajime no Ippo: New Challenger | 2009 | 13 | [AniList](https://anilist.co/anime/5258), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | `hajime_no_ippo` |
+| `death_billiards` | Death Billiards | 2013 | 12 | [AniList](https://anilist.co/anime/14353), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
+| `hajime_no_ippo_champion_road` | Hajime no Ippo: Champion Road | 2003 | 10 | [AniList](https://anilist.co/anime/264), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | `hajime_no_ippo` |
 
 ## Shin-Ei Animation
 
@@ -621,6 +723,7 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `kizumonogatari_part_1:_tekketsu` | Kizumonogatari I: Tekketsu-hen | 2016 | 68 | [AniList](https://anilist.co/anime/9260), [Wikipedia](https://en.wikipedia.org/wiki/Kizumonogatari_Part_1:_Tekketsu) | `kizumonogatari` |
 | `fate/extra_last_encore` | Fate/EXTRA Last Encore | 2018 | 65 | [AniList](https://anilist.co/anime/21717), [Wikipedia](https://en.wikipedia.org/wiki/Shaft_%28company%29) | oui |
 | `nisemonogatari` | Nisemonogatari | 2012 | 64 | [AniList](https://anilist.co/anime/11597), [Wikipedia](https://en.wikipedia.org/wiki/Shaft_%28company%29) | oui |
+| `negima!?` | Negima!? | 2006 | 60 | [AniList](https://anilist.co/anime/1546), [Wikipedia](https://en.wikipedia.org/wiki/Shaft_%28company%29) | oui |
 | `kizumonogatari_part_3:_reiketsu` | Kizumonogatari III: Reiketsu-hen | 2017 | 54 | [AniList](https://anilist.co/anime/21400), [Wikipedia](https://en.wikipedia.org/wiki/Shaft_%28company%29) | `kizumonogatari` |
 | `kizumonogatari_part_2:_nekketsu` | Kizumonogatari II: Nekketsu-hen | 2016 | 48 | [AniList](https://anilist.co/anime/21399), [Wikipedia](https://en.wikipedia.org/wiki/Shaft_%28company%29) | `kizumonogatari` |
 | `owarimonogatari` | Owarimonogatari | 2015 | 47 | [AniList](https://anilist.co/anime/21262), [Wikipedia](https://en.wikipedia.org/wiki/Owarimonogatari) | oui |
@@ -633,6 +736,30 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `owarimonogatari_second_season` | Owarimonogatari (Ge) | 2017 | 17 | [AniList](https://anilist.co/anime/21745), [Wikipedia](https://en.wikipedia.org/wiki/Shaft_%28company%29) | `owarimonogatari` |
 | `magia_record:_mahou_shoujo_madoka_magica_gaiden_final_season` | Magia Record: Mahou Shoujo Madoka☆Magica Gaiden Final SEASON - Asaki Yume no Akatsuki | 2022 | 14 | [AniList](https://anilist.co/anime/136080), [Wikipedia](https://en.wikipedia.org/wiki/Shaft_%28company%29) | oui |
 | `tsukimonogatari` | Tsukimonogatari | 2014 | 11 | [AniList](https://anilist.co/anime/20918), [Wikipedia](https://en.wikipedia.org/wiki/Shaft_%28company%29) | oui |
+| `negima!?_spring_special?` | Negima!? Haru Special!? | 2006 | 11 | [AniList](https://anilist.co/anime/1619), [Wikipedia](https://en.wikipedia.org/wiki/Shaft_%28company%29) | oui |
+
+## MAPPA
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `jujutsu_kaisen_season_2` | Jujutsu Kaisen 2nd Season | 2023 | 758 | [AniList](https://anilist.co/anime/145064), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
+| `chainsaw_man` | Chainsaw Man | 2022 | 395 | [AniList](https://anilist.co/anime/127230), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
+| `jujutsu_kaisen_season_3` | Jujutsu Kaisen: Shimetsu Kaiyuu - Zenpen | 2026 | 378 | [AniList](https://anilist.co/anime/172463), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
+| `shingeki_no_kyojin_the_final_season` | Shingeki no Kyojin: The Final Season | 2021 | 317 | [AniList](https://anilist.co/anime/110277), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
+| `jujutsu_kaisen` | Jujutsu Kaisen | 2020 | 281 | [AniList](https://anilist.co/anime/113415), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
+| `ranma_1/2_(2024)` | Ranma 1/2 (2024) | 2024 | 258 | [AniList](https://anilist.co/anime/178533), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
+| `jigokuraku` | Jigokuraku | 2023 | 201 | [AniList](https://anilist.co/anime/128893), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
+| `shingeki_no_bahamut` | Shingeki no Bahamut: GENESIS | 2014 | 168 | [AniList](https://anilist.co/anime/20590), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
+| `bucchigiri?!` | BUCCHIGIRI?! | 2024 | 163 | [AniList](https://anilist.co/anime/165254), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
+| `lazarus` | Lazarus | 2025 | 163 | [AniList](https://anilist.co/anime/167336), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
+| `boukyaku_battery` | Boukyaku Battery (TV) | 2024 | 148 | [AniList](https://anilist.co/anime/167927), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
+| `chainsaw_man_reze-hen` | Chainsaw Man: Reze-hen | 2025 | 115 | [AniList](https://anilist.co/anime/171627), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
+| `garo_-_vanishing_line` | GARO -VANISHING LINE- | 2017 | 79 | [AniList](https://anilist.co/anime/99796), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
+| `shingeki_no_bahamut:_virgin_soul` | Shingeki no Bahamut: VIRGIN SOUL | 2017 | 76 | [AniList](https://anilist.co/anime/21184), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | `shingeki_no_bahamut` |
+| `shingeki_no_bahamut:_genesis` | Shingeki no Bahamut: GENESIS | 2014 | 67 | [AniList](https://anilist.co/anime/20590), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | `shingeki_no_bahamut` |
+| `jujutsu_kaisen_0` | Jujutsu Kaisen 0 | 2021 | 65 | [AniList](https://anilist.co/anime/131573), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
+| `garo_hono_no_kokuin` | GARO: Honoo no Kokuin | 2014 | 52 | [AniList](https://anilist.co/anime/20753), [Wikipedia](https://en.wikipedia.org/wiki/Garo:_The_Animation) | oui |
+| `garo_movie:_divine_flame` | GARO: Divine Flame | 2016 | 28 | [AniList](https://anilist.co/anime/21426), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | `garo_hono_no_kokuin` |
 
 ## Seven Arcs
 
@@ -640,6 +767,7 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 |---|---|---|---|---|---|
 | `inukami!` | Inukami! | 2006 | 249 | [AniList](https://anilist.co/anime/940), [Wikipedia](https://en.wikipedia.org/wiki/Seven_Arcs) | oui |
 | `dog_days` | Dog Days | 2011 | 245 | [AniList](https://anilist.co/anime/10155), [Wikipedia](https://en.wikipedia.org/wiki/Seven_Arcs) | oui |
+| `asura_cryin'` | Asura Cryin' | 2009 | 183 | [AniList](https://anilist.co/anime/5342), [Wikipedia](https://en.wikipedia.org/wiki/Seven_Arcs) | oui |
 | `sekirei_pure_engagement` | Sekirei: Pure Engagement | 2010 | 101 | [AniList](https://anilist.co/anime/5277), [Wikipedia](https://en.wikipedia.org/wiki/Seven_Arcs) | oui |
 | `mahou_shoujo_lyrical_nanoha_(2004)` | Mahou Shoujo Lyrical Nanoha | 2004 | 74 | [AniList](https://anilist.co/anime/76), [Wikipedia](https://en.wikipedia.org/wiki/Seven_Arcs) | oui |
 | `sekirei` | Sekirei | 2008 | 72 | [AniList](https://anilist.co/anime/4063), [Wikipedia](https://en.wikipedia.org/wiki/Seven_Arcs) | oui |
@@ -661,6 +789,7 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 |---|---|---|---|---|---|
 | `fate/stay_night:_heaven's_feel` | Fate/stay night [Heaven's Feel] I. presage flower | 2017 | 155 | [AniList](https://anilist.co/anime/20791), [Wikipedia](https://en.wikipedia.org/wiki/Ufotable) | oui |
 | `fate/stay_night_unlimited_blade_works_(2014)` | Fate/stay night: Unlimited Blade Works | 2014 | 151 | [AniList](https://anilist.co/anime/19603), [Wikipedia](https://en.wikipedia.org/wiki/Ufotable) | oui |
+| `kara_no_kyoukai` | Kara no Kyoukai: Fukan Fuukei | 2007 | 150 | [AniList](https://anilist.co/anime/2593), [Wikipedia](https://en.wikipedia.org/wiki/The_Garden_of_Sinners) | oui |
 | `kimetsu_no_yaiba` | Kimetsu no Yaiba | 2019 | 123 | [AniList](https://anilist.co/anime/101922), [Wikipedia](https://en.wikipedia.org/wiki/Ufotable) | oui |
 | `fate/zero` | Fate/Zero | 2011 | 121 | [AniList](https://anilist.co/anime/10087), [Wikipedia](https://en.wikipedia.org/wiki/Ufotable) | oui |
 | `kimetsu_no_yaiba_katanakaji_no_sato-hen` | Kimetsu no Yaiba: Katanakaji no Sato-hen | 2023 | 101 | [AniList](https://anilist.co/anime/145139), [Wikipedia](https://en.wikipedia.org/wiki/Ufotable) | oui |
@@ -681,6 +810,7 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 |---|---|---|---|---|---|
 | `ranma_1/2_nettohen` | Ranma 1/2: Nettou-hen | 1989 | 226 | [AniList](https://anilist.co/anime/149939), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Deen) | oui |
 | `ranma_1/2_(1989)` | Ranma 1/2 | 1989 | 62 | [AniList](https://anilist.co/anime/210), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Deen) | oui |
+| `read_or_die_ova` | R.O.D -READ OR DIE- | 2001 | 61 | [AniList](https://anilist.co/anime/208), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Deen) | oui |
 | `ranma_1/2_ova` | Ranma 1/2 (OVA) | 1993 | 59 | [AniList](https://anilist.co/anime/1007), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Deen) | oui |
 | `mobile_police_patlabor:_early_days` | Kidou Keisatsu Patlabor | 1988 | 55 | [AniList](https://anilist.co/anime/1288), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Deen) | oui |
 | `kono_subarashii_sekai_ni_shukufuku_wo!` | Kono Subarashii Sekai ni Shukufuku wo! | 2016 | 48 | [AniList](https://anilist.co/anime/21202), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Deen) | oui |
@@ -695,25 +825,23 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `ongaku_shoujo` | Ongaku Shoujo (TV) | 2018 | 10 | [AniList](https://anilist.co/anime/101309), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Deen) | oui |
 | `ongaku_shoujo_(2015)` | Ongaku Shoujo | 2015 | 10 | [AniList](https://anilist.co/anime/21071), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Deen) | `ongaku_shoujo` |
 
-## Madhouse
+## Bandai Namco Pictures
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
 |---|---|---|---|---|---|
-| `sousou_no_frieren` | Sousou no Frieren | 2023 | 496 | [AniList](https://anilist.co/anime/154587), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
-| `dennou_coil` | Dennou Coil | 2007 | 257 | [AniList](https://anilist.co/anime/2164), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
-| `hajime_no_ippo` | Hajime no Ippo: THE FIGHTING! | 2000 | 213 | [AniList](https://anilist.co/anime/263), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
-| `one-punch_man` | One Punch Man | 2015 | 190 | [AniList](https://anilist.co/anime/21087), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
-| `sousou_no_frieren_season_2` | Sousou no Frieren 2nd Season | 2026 | 143 | [AniList](https://anilist.co/anime/182255), [Wikipedia](https://en.wikipedia.org/wiki/Frieren:_Beyond_Journey's_End) | oui |
-| `hajime_no_ippo:_the_fighting!` | Hajime no Ippo: THE FIGHTING! | 2000 | 96 | [AniList](https://anilist.co/anime/263), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | `hajime_no_ippo` |
-| `tetsuwan_birdy` | Tetsuwan Birdy | 1996 | 58 | [AniList](https://anilist.co/anime/566), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
-| `bakuten_shoot_beyblade` | Bakuten Shoot Beyblade | 2001 | 21 | [AniList](https://anilist.co/anime/288), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
-| `hajime_no_ippo_mashiba_vs_kimura` | Hajime no Ippo: Mashiba vs Kimura - Shikei Shikkou | 2003 | 21 | [AniList](https://anilist.co/anime/265), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | `hajime_no_ippo` |
-| `urusei_yatsura_6_itsudatte_my_darling` | Urusei Yatsura: Itsudatte My Darling | 1991 | 18 | [AniList](https://anilist.co/anime/1925), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
-| `wxiii_mobile_police_patlabor_3_the_movie` | WXIII Kidou Keisatsu Patlabor | 2002 | 18 | [AniList](https://anilist.co/anime/1290), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
-| `one-punch_man_(ova)` | One Punch Man OVA | 2015 | 15 | [AniList](https://anilist.co/anime/21416), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | `one-punch_man` |
-| `hajime_no_ippo_new_challenger` | Hajime no Ippo: New Challenger | 2009 | 13 | [AniList](https://anilist.co/anime/5258), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | `hajime_no_ippo` |
-| `death_billiards` | Death Billiards | 2013 | 12 | [AniList](https://anilist.co/anime/14353), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | oui |
-| `hajime_no_ippo_champion_road` | Hajime no Ippo: Champion Road | 2003 | 10 | [AniList](https://anilist.co/anime/264), [Wikipedia](https://en.wikipedia.org/wiki/Madhouse,_Inc.) | `hajime_no_ippo` |
+| `gintama°` | Gintama° | 2015 | 118 | [AniList](https://anilist.co/anime/20996), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
+| `aikatsu_stars!` | Aikatsu Stars! | 2016 | 68 | [AniList](https://anilist.co/anime/21648), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
+| `gintama.:_shirogane_no_tamashii-hen` | Gintama.: Shirogane no Tamashii-hen | 2018 | 62 | [AniList](https://anilist.co/anime/100784), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
+| `gintama:_the_final` | Gintama: THE FINAL | 2021 | 60 | [AniList](https://anilist.co/anime/114129), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
+| `battle_spirits_double_drive` | Battle Spirits: Double Drive | 2016 | 52 | [AniList](https://anilist.co/anime/21635), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
+| `gintama_movie:_yoshiwara_in_flames` | Shin Gintama Movie: Yoshiwara Daienjou | 2026 | 51 | [AniList](https://anilist.co/anime/197474), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
+| `gintama.` | Gintama. | 2017 | 36 | [AniList](https://anilist.co/anime/21899), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
+| `aikatsu_friends!` | Aikatsu Friends! | 2018 | 32 | [AniList](https://anilist.co/anime/101043), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
+| `gintama.:_shirogane_no_tamashii-hen_-_kouhan-sen` | Gintama.: Shirogane no Tamashii-hen - Kouhan-sen | 2018 | 28 | [AniList](https://anilist.co/anime/101925), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | `gintama.:_shirogane_no_tamashii-hen` |
+| `gintama.:_porori-hen` | Gintama.: Porori-hen | 2017 | 16 | [AniList](https://anilist.co/anime/99714), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
+| `battle_spirits_[re]:_zekkai_no_kuu` | Battle Spirits [Re] Zekkai no Kuu | 2026 | 16 | [AniList](https://anilist.co/anime/187990), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
+| `3-nen_z-gumi_ginpachi-sensei` | 3-nen Z-gumi Ginpachi-sensei | 2025 | 14 | [AniList](https://anilist.co/anime/162890), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
+| `aikatsu_on_parade!` | Aikatsu on Parade! | 2019 | 14 | [AniList](https://anilist.co/anime/111082), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
 
 ## David Production
 
@@ -749,6 +877,23 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `rockman_exe_hikari_to_yami_no_program` | Rockman.EXE Movie: Hikari to Yami no Program | 2005 | 14 | [AniList](https://anilist.co/anime/2111), [Wikipedia](https://en.wikipedia.org/wiki/Xebec_%28studio%29) | `rockman_exe` |
 | `uchuu_senkan_yamato_2199:_hoshi-meguru_hakobune` | Uchuu Senkan Yamato 2199 Hoshi-Meguru Hakobune | 2014 | 12 | [AniList](https://anilist.co/anime/20690), [Wikipedia](https://en.wikipedia.org/wiki/Xebec_%28studio%29) | oui |
 
+## 8bit
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `tensei_shitara_slime_datta_ken` | Tensei Shitara Slime Datta Ken | 2018 | 453 | [AniList](https://anilist.co/anime/101280), [Wikipedia](https://en.wikipedia.org/wiki/That_Time_I_Got_Reincarnated_as_a_Slime) | oui |
+| `yama_no_susume:_next_summit` | Yama no Susume: Next Summit | 2022 | 176 | [AniList](https://anilist.co/anime/131182), [Wikipedia](https://en.wikipedia.org/wiki/Eight_Bit_%28studio%29) | oui |
+| `yama_no_susume:_second_season` | Yama no Susume: Second Season | 2014 | 106 | [AniList](https://anilist.co/anime/20485), [Wikipedia](https://en.wikipedia.org/wiki/Encouragement_of_Climb) | oui |
+| `yama_no_susume:_third_season` | Yama no Susume: Third Season | 2018 | 93 | [AniList](https://anilist.co/anime/98866), [Wikipedia](https://en.wikipedia.org/wiki/Encouragement_of_Climb) | oui |
+| `tensei_shitara_slime_datta_ken:_guren_no_kizuna-hen` | Tensei Shitara Slime Datta Ken: Guren no Kizuna-hen | 2022 | 55 | [AniList](https://anilist.co/anime/139498), [Wikipedia](https://en.wikipedia.org/wiki/That_Time_I_Got_Reincarnated_as_a_Slime_the_Movie:_Scarlet_Bond) | `tensei_shitara_slime_datta_ken` |
+| `tensei_shitara_slime_datta_ken:_soukai_no_namida-hen` | Tensei Shitara Slime Datta Ken: Soukai no Namida-hen | 2026 | 39 | [AniList](https://anilist.co/anime/182206), [Wikipedia](https://en.wikipedia.org/wiki/That_Time_I_Got_Reincarnated_as_a_Slime_the_Movie:_Tears_of_the_Azure_Sea) | `tensei_shitara_slime_datta_ken` |
+| `mahouka_koukou_no_rettousei_season_3` | Mahouka Koukou no Rettousei 3rd Season | 2024 | 31 | [AniList](https://anilist.co/anime/143271), [Wikipedia](https://en.wikipedia.org/wiki/The_Irregular_at_Magic_High_School) | oui |
+| `tensura_nikki_tensei_shitara_slime_datta_ken` | Tensei Shitara Slime Datta Ken: Tensura Nikki | 2021 | 28 | [AniList](https://anilist.co/anime/116741), [Wikipedia](https://en.wikipedia.org/wiki/The_Slime_Diaries) | `tensei_shitara_slime_datta_ken` |
+| `yama_no_susume` | Yama no Susume | 2013 | 27 | [AniList](https://anilist.co/anime/14355), [Wikipedia](https://en.wikipedia.org/wiki/Encouragement_of_Climb) | oui |
+| `mahouka_koukou_no_rettousei:_raihousha_hen` | Mahouka Koukou no Rettousei: Raihousha-hen | 2020 | 21 | [AniList](https://anilist.co/anime/112300), [Wikipedia](https://en.wikipedia.org/wiki/The_Irregular_at_Magic_High_School) | oui |
+| `yama_no_susume:_omoide_present` | Yama no Susume: Omoide Present | 2017 | 20 | [AniList](https://anilist.co/anime/98868), [Wikipedia](https://en.wikipedia.org/wiki/Eight_Bit_%28studio%29) | oui |
+| `tensei_shitara_slime_datta_ken:_coleus_no_yume` | Tensei Shitara Slime Datta Ken: Coleus no Yume | 2023 | 12 | [AniList](https://anilist.co/anime/161802), [Wikipedia](https://en.wikipedia.org/wiki/Eight_Bit_%28studio%29) | `tensei_shitara_slime_datta_ken` |
+
 ## Studio Trigger
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
@@ -766,37 +911,6 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `gridman_universe` | GRIDMAN UNIVERSE | 2023 | 58 | [AniList](https://anilist.co/anime/142684), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Trigger) | oui |
 | `little_witch_academia_ova` | Little Witch Academia | 2013 | 20 | [AniList](https://anilist.co/anime/14349), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Trigger) | `little_witch_academia` |
 
-## Bandai Namco Pictures
-
-| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
-|---|---|---|---|---|---|
-| `gintama°` | Gintama° | 2015 | 118 | [AniList](https://anilist.co/anime/20996), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
-| `aikatsu_stars!` | Aikatsu Stars! | 2016 | 68 | [AniList](https://anilist.co/anime/21648), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
-| `gintama.:_shirogane_no_tamashii-hen` | Gintama.: Shirogane no Tamashii-hen | 2018 | 62 | [AniList](https://anilist.co/anime/100784), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
-| `gintama:_the_final` | Gintama: THE FINAL | 2021 | 60 | [AniList](https://anilist.co/anime/114129), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
-| `gintama_movie:_yoshiwara_in_flames` | Shin Gintama Movie: Yoshiwara Daienjou | 2026 | 51 | [AniList](https://anilist.co/anime/197474), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
-| `gintama.` | Gintama. | 2017 | 36 | [AniList](https://anilist.co/anime/21899), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
-| `aikatsu_friends!` | Aikatsu Friends! | 2018 | 32 | [AniList](https://anilist.co/anime/101043), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
-| `gintama.:_shirogane_no_tamashii-hen_-_kouhan-sen` | Gintama.: Shirogane no Tamashii-hen - Kouhan-sen | 2018 | 28 | [AniList](https://anilist.co/anime/101925), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | `gintama.:_shirogane_no_tamashii-hen` |
-| `gintama.:_porori-hen` | Gintama.: Porori-hen | 2017 | 16 | [AniList](https://anilist.co/anime/99714), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
-| `3-nen_z-gumi_ginpachi-sensei` | 3-nen Z-gumi Ginpachi-sensei | 2025 | 14 | [AniList](https://anilist.co/anime/162890), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
-| `aikatsu_on_parade!` | Aikatsu on Parade! | 2019 | 14 | [AniList](https://anilist.co/anime/111082), [Wikipedia](https://en.wikipedia.org/wiki/Bandai_Namco_Pictures) | oui |
-
-## 8bit
-
-| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
-|---|---|---|---|---|---|
-| `tensei_shitara_slime_datta_ken` | Tensei Shitara Slime Datta Ken | 2018 | 453 | [AniList](https://anilist.co/anime/101280), [Wikipedia](https://en.wikipedia.org/wiki/That_Time_I_Got_Reincarnated_as_a_Slime) | oui |
-| `yama_no_susume:_next_summit` | Yama no Susume: Next Summit | 2022 | 176 | [AniList](https://anilist.co/anime/131182), [Wikipedia](https://en.wikipedia.org/wiki/Eight_Bit_%28studio%29) | oui |
-| `yama_no_susume:_second_season` | Yama no Susume: Second Season | 2014 | 106 | [AniList](https://anilist.co/anime/20485), [Wikipedia](https://en.wikipedia.org/wiki/Encouragement_of_Climb) | oui |
-| `yama_no_susume:_third_season` | Yama no Susume: Third Season | 2018 | 93 | [AniList](https://anilist.co/anime/98866), [Wikipedia](https://en.wikipedia.org/wiki/Encouragement_of_Climb) | oui |
-| `tensei_shitara_slime_datta_ken:_guren_no_kizuna-hen` | Tensei Shitara Slime Datta Ken: Guren no Kizuna-hen | 2022 | 55 | [AniList](https://anilist.co/anime/139498), [Wikipedia](https://en.wikipedia.org/wiki/That_Time_I_Got_Reincarnated_as_a_Slime_the_Movie:_Scarlet_Bond) | `tensei_shitara_slime_datta_ken` |
-| `tensei_shitara_slime_datta_ken:_soukai_no_namida-hen` | Tensei Shitara Slime Datta Ken: Soukai no Namida-hen | 2026 | 39 | [AniList](https://anilist.co/anime/182206), [Wikipedia](https://en.wikipedia.org/wiki/That_Time_I_Got_Reincarnated_as_a_Slime_the_Movie:_Tears_of_the_Azure_Sea) | `tensei_shitara_slime_datta_ken` |
-| `tensura_nikki_tensei_shitara_slime_datta_ken` | Tensei Shitara Slime Datta Ken: Tensura Nikki | 2021 | 28 | [AniList](https://anilist.co/anime/116741), [Wikipedia](https://en.wikipedia.org/wiki/The_Slime_Diaries) | `tensei_shitara_slime_datta_ken` |
-| `yama_no_susume` | Yama no Susume | 2013 | 27 | [AniList](https://anilist.co/anime/14355), [Wikipedia](https://en.wikipedia.org/wiki/Encouragement_of_Climb) | oui |
-| `yama_no_susume:_omoide_present` | Yama no Susume: Omoide Present | 2017 | 20 | [AniList](https://anilist.co/anime/98868), [Wikipedia](https://en.wikipedia.org/wiki/Eight_Bit_%28studio%29) | oui |
-| `tensei_shitara_slime_datta_ken:_coleus_no_yume` | Tensei Shitara Slime Datta Ken: Coleus no Yume | 2023 | 12 | [AniList](https://anilist.co/anime/161802), [Wikipedia](https://en.wikipedia.org/wiki/Eight_Bit_%28studio%29) | `tensei_shitara_slime_datta_ken` |
-
 ## CloverWorks
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
@@ -806,15 +920,33 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `fate/grand_order:_zettai_majuu_sensen_babylonia` | Fate/Grand Order: Zettai Majuu Sensen Babylonia | 2019 | 291 | [AniList](https://anilist.co/anime/103275), [Wikipedia](https://en.wikipedia.org/wiki/CloverWorks) | oui |
 | `wonder_egg_priority` | Wonder Egg Priority | 2021 | 278 | [AniList](https://anilist.co/anime/124845), [Wikipedia](https://en.wikipedia.org/wiki/CloverWorks) | oui |
 | `bocchi_the_rock!` | Bocchi the Rock! | 2022 | 233 | [AniList](https://anilist.co/anime/130003), [Wikipedia](https://en.wikipedia.org/wiki/CloverWorks) | oui |
+| `akebi-chan_no_sailor-fuku` | Akebi-chan no Sailor Fuku | 2022 | 188 | [AniList](https://anilist.co/anime/131548), [Wikipedia](https://en.wikipedia.org/wiki/CloverWorks) | oui |
+| `wind_breaker` | WIND BREAKER | 2024 | 151 | [AniList](https://anilist.co/anime/163270), [Wikipedia](https://en.wikipedia.org/wiki/CloverWorks) | oui |
 | `persona_5:_the_animation` | PERSONA5 the Animation | 2018 | 54 | [AniList](https://anilist.co/anime/99693), [Wikipedia](https://en.wikipedia.org/wiki/CloverWorks) | oui |
 | `kireigoto` | Kireigoto | 2025 | 16 | [AniList](https://anilist.co/anime/192976), [Wikipedia](https://en.wikipedia.org/wiki/CloverWorks) | oui |
 | `bocchi_the_rock!_re:re:` | Bocchi the Rock! Re:Re: | 2024 | 11 | [AniList](https://anilist.co/anime/171099), [Wikipedia](https://en.wikipedia.org/wiki/CloverWorks) | `bocchi_the_rock!` |
 | `bocchi_the_rock!_re:` | Bocchi the Rock! Re: | 2024 | 10 | [AniList](https://anilist.co/anime/165253), [Wikipedia](https://en.wikipedia.org/wiki/CloverWorks) | `bocchi_the_rock!` |
 
+## Wit Studio
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `shin_samurai-den_yaiba` | Shin Samurai-den YAIBA | 2025 | 660 | [AniList](https://anilist.co/anime/177476), [Wikipedia](https://en.wikipedia.org/wiki/Wit_Studio) | oui |
+| `ousama_ranking` | Ousama Ranking | 2021 | 307 | [AniList](https://anilist.co/anime/113717), [Wikipedia](https://en.wikipedia.org/wiki/Wit_Studio) | oui |
+| `moonrise` | MOONRISE | 2025 | 162 | [AniList](https://anilist.co/anime/150654), [Wikipedia](https://en.wikipedia.org/wiki/Wit_Studio) | oui |
+| `suicide_squad_isekai` | Isekai Suicide Squad | 2024 | 153 | [AniList](https://anilist.co/anime/166710), [Wikipedia](https://en.wikipedia.org/wiki/Wit_Studio) | oui |
+| `shingeki_no_kyojin season:1` | Shingeki no Kyojin | 2013 | 149 | [AniList](https://anilist.co/anime/16498), [Wikipedia](https://en.wikipedia.org/wiki/Wit_Studio) | oui |
+| `ousama_ranking:_yuuki_no_takarabako` | Ousama Ranking: Yuuki no Takarabako | 2023 | 148 | [AniList](https://anilist.co/anime/153452), [Wikipedia](https://en.wikipedia.org/wiki/Wit_Studio) | oui |
+| `shingeki_no_kyojin season:3` | Shingeki no Kyojin Season 3 | 2018 | 89 | [AniList](https://anilist.co/anime/99147), [Wikipedia](https://en.wikipedia.org/wiki/Wit_Studio) | oui |
+| `shingeki_no_kyojin season:2` | Shingeki no Kyojin Season 2 | 2017 | 68 | [AniList](https://anilist.co/anime/20958), [Wikipedia](https://en.wikipedia.org/wiki/Wit_Studio) | oui |
+| `shingeki_no_kyojin_no_regrets` | Shingeki no Kyojin Gaiden: Kuinaki Sentaku | 2015 | 11 | [AniList](https://anilist.co/anime/20811), [Wikipedia](https://en.wikipedia.org/wiki/Wit_Studio) | oui |
+| `shingeki_no_kyojin_(ova)` | Shingeki no Kyojin OVA | 2013 | 11 | [AniList](https://anilist.co/anime/18397), [Wikipedia](https://en.wikipedia.org/wiki/Wit_Studio) | oui |
+
 ## AIC
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
 |---|---|---|---|---|---|
+| `the_hakkenden` | The Hakkenden | 1990 | 148 | [AniList](https://anilist.co/anime/1822), [Wikipedia](https://en.wikipedia.org/wiki/Anime_International_Company) | oui |
 | `tenchi_muyo_ryo_ohki` | Tenchi Muyou! Ryououki Dai 1-ki | 1992 | 37 | [AniList](https://anilist.co/anime/539), [Wikipedia](https://en.wikipedia.org/wiki/Anime_International_Company) | oui |
 | `sdf_macross_ii:_lovers_again` | Macross II: Lovers Again | 1992 | 33 | [AniList](https://anilist.co/anime/1262), [Wikipedia](https://en.wikipedia.org/wiki/Anime_International_Company) | oui |
 | `tenchi_muyo_ryo_ohki_dai_1-ki` | Tenchi Muyou! Ryououki Dai 1-ki | 1992 | 30 | [AniList](https://anilist.co/anime/539), [Wikipedia](https://en.wikipedia.org/wiki/Anime_International_Company) | `tenchi_muyo_ryo_ohki` |
@@ -825,31 +957,47 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `mahou_shoujo_pretty_sammy_(tv)` | Mahou Shoujo Pretty Sammy (1996) | 1996 | 12 | [AniList](https://anilist.co/anime/1502), [Wikipedia](https://en.wikipedia.org/wiki/Anime_International_Company) | oui |
 | `tenchi_muyo_universe` | Tenchi Muyou! | 1995 | 12 | [AniList](https://anilist.co/anime/696), [Wikipedia](https://en.wikipedia.org/wiki/Anime_International_Company) | oui |
 
-## MAPPA
+## Nippon Animation
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
 |---|---|---|---|---|---|
-| `jujutsu_kaisen_season_2` | Jujutsu Kaisen 2nd Season | 2023 | 758 | [AniList](https://anilist.co/anime/145064), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
-| `chainsaw_man` | Chainsaw Man | 2022 | 395 | [AniList](https://anilist.co/anime/127230), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
-| `jujutsu_kaisen_season_3` | Jujutsu Kaisen: Shimetsu Kaiyuu - Zenpen | 2026 | 378 | [AniList](https://anilist.co/anime/172463), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
-| `shingeki_no_kyojin_the_final_season` | Shingeki no Kyojin: The Final Season | 2021 | 317 | [AniList](https://anilist.co/anime/110277), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
-| `jujutsu_kaisen` | Jujutsu Kaisen | 2020 | 281 | [AniList](https://anilist.co/anime/113415), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
-| `ranma_1/2_(2024)` | Ranma 1/2 (2024) | 2024 | 258 | [AniList](https://anilist.co/anime/178533), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
-| `chainsaw_man_reze-hen` | Chainsaw Man: Reze-hen | 2025 | 115 | [AniList](https://anilist.co/anime/171627), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
-| `jujutsu_kaisen_0` | Jujutsu Kaisen 0 | 2021 | 65 | [AniList](https://anilist.co/anime/131573), [Wikipedia](https://en.wikipedia.org/wiki/MAPPA) | oui |
+| `mirai_shounen_conan` | Mirai Shounen Conan | 1978 | 337 | [AniList](https://anilist.co/anime/302), [Wikipedia](https://en.wikipedia.org/wiki/Nippon_Animation) | oui |
+| `hunter_x_hunter_1999` | HUNTER×HUNTER | 1999 | 136 | [AniList](https://anilist.co/anime/136), [Wikipedia](https://en.wikipedia.org/wiki/Nippon_Animation) | `hunter_x_hunter_1999 season:1` |
+| `haha_wo_tazunete_sanzenri` | Haha wo Tazunete Sanzenri | 1976 | 75 | [AniList](https://anilist.co/anime/1663), [Wikipedia](https://en.wikipedia.org/wiki/3000_Leagues_in_Search_of_Mother) | oui |
+| `anne_of_green_gables` | Akage no Anne | 1979 | 68 | [AniList](https://anilist.co/anime/283), [Wikipedia](https://en.wikipedia.org/wiki/Nippon_Animation) | oui |
+| `perrine_monogatari` | Perrine Monogatari | 1978 | 48 | [AniList](https://anilist.co/anime/2549), [Wikipedia](https://en.wikipedia.org/wiki/Perrine_Monogatari) | oui |
+| `araiguma_rascal` | Araiguma Rascal | 1977 | 40 | [AniList](https://anilist.co/anime/2576), [Wikipedia](https://en.wikipedia.org/wiki/Raccoon_Rascal) | oui |
+| `flanders_no_inu` | Flanders no Inu | 1975 | 33 | [AniList](https://anilist.co/anime/2553), [Wikipedia](https://en.wikipedia.org/wiki/Nippon_Animation) | oui |
+| `tom_sawyer_no_bouken` | Tom Sawyer no Bouken | 1980 | 19 | [AniList](https://anilist.co/anime/2577), [Wikipedia](https://en.wikipedia.org/wiki/Nippon_Animation) | oui |
+| `konnichiwa_anne:_before_green_gables` | Konnichiwa Anne: Before Green Gables | 2009 | 15 | [AniList](https://anilist.co/anime/5494), [Wikipedia](https://en.wikipedia.org/wiki/Nippon_Animation) | oui |
+| `hunter_x_hunter_greed_island` | HUNTER×HUNTER: Greed Island | 2003 | 13 | [AniList](https://anilist.co/anime/138), [Wikipedia](https://en.wikipedia.org/wiki/Nippon_Animation) | oui |
 
-## Wit Studio
+## Satelight
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
 |---|---|---|---|---|---|
-| `shin_samurai-den_yaiba` | Shin Samurai-den YAIBA | 2025 | 660 | [AniList](https://anilist.co/anime/177476), [Wikipedia](https://en.wikipedia.org/wiki/Wit_Studio) | oui |
-| `ousama_ranking` | Ousama Ranking | 2021 | 307 | [AniList](https://anilist.co/anime/113717), [Wikipedia](https://en.wikipedia.org/wiki/Wit_Studio) | oui |
-| `shingeki_no_kyojin season:1` | Shingeki no Kyojin | 2013 | 149 | [AniList](https://anilist.co/anime/16498), [Wikipedia](https://en.wikipedia.org/wiki/Wit_Studio) | oui |
-| `ousama_ranking:_yuuki_no_takarabako` | Ousama Ranking: Yuuki no Takarabako | 2023 | 148 | [AniList](https://anilist.co/anime/153452), [Wikipedia](https://en.wikipedia.org/wiki/Wit_Studio) | oui |
-| `shingeki_no_kyojin season:3` | Shingeki no Kyojin Season 3 | 2018 | 89 | [AniList](https://anilist.co/anime/99147), [Wikipedia](https://en.wikipedia.org/wiki/Wit_Studio) | oui |
-| `shingeki_no_kyojin season:2` | Shingeki no Kyojin Season 2 | 2017 | 68 | [AniList](https://anilist.co/anime/20958), [Wikipedia](https://en.wikipedia.org/wiki/Wit_Studio) | oui |
-| `shingeki_no_kyojin_no_regrets` | Shingeki no Kyojin Gaiden: Kuinaki Sentaku | 2015 | 11 | [AniList](https://anilist.co/anime/20811), [Wikipedia](https://en.wikipedia.org/wiki/Wit_Studio) | oui |
-| `shingeki_no_kyojin_(ova)` | Shingeki no Kyojin OVA | 2013 | 11 | [AniList](https://anilist.co/anime/18397), [Wikipedia](https://en.wikipedia.org/wiki/Wit_Studio) | oui |
+| `shugo_chara` | Shugo Chara! | 2007 | 183 | [AniList](https://anilist.co/anime/2923), [Wikipedia](https://en.wikipedia.org/wiki/Satelight) | oui |
+| `macross_frontier` | Macross Frontier | 2008 | 176 | [AniList](https://anilist.co/anime/3572), [Wikipedia](https://en.wikipedia.org/wiki/Satelight) | oui |
+| `noein` | Noein: Mou Hitori no Kimi e | 2005 | 170 | [AniList](https://anilist.co/anime/584), [Wikipedia](https://en.wikipedia.org/wiki/Satelight) | oui |
+| `senki_zesshou_symphogear_xv` | Senki Zesshou Symphogear XV | 2019 | 161 | [AniList](https://anilist.co/anime/21673), [Wikipedia](https://en.wikipedia.org/wiki/Satelight) | oui |
+| `senki_zesshou_symphogear_axz` | Senki Zesshou Symphogear AXZ | 2017 | 140 | [AniList](https://anilist.co/anime/21672), [Wikipedia](https://en.wikipedia.org/wiki/Satelight) | oui |
+| `senki_zesshou_symphogear_gx` | Senki Zesshou Symphogear GX | 2015 | 125 | [AniList](https://anilist.co/anime/20560), [Wikipedia](https://en.wikipedia.org/wiki/Satelight) | oui |
+| `senki_zesshou_symphogear_g` | Senki Zesshou Symphogear G | 2013 | 84 | [AniList](https://anilist.co/anime/15793), [Wikipedia](https://en.wikipedia.org/wiki/Satelight) | oui |
+| `macross_zero` | Macross Zero | 2002 | 34 | [AniList](https://anilist.co/anime/194), [Wikipedia](https://en.wikipedia.org/wiki/Satelight) | oui |
+| `macross_delta` | Macross Δ | 2016 | 27 | [AniList](https://anilist.co/anime/20680), [Wikipedia](https://en.wikipedia.org/wiki/Satelight) | oui |
+
+## CygamesPictures
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `princess_connect_re:dive_tv` | Princess Connect! Re:Dive | 2020 | 280 | [AniList](https://anilist.co/anime/107871), [Wikipedia](https://en.wikipedia.org/wiki/CygamesPictures) | oui |
+| `princess_connect_re:dive_season_2` | Princess Connect! Re:Dive Season 2 | 2022 | 216 | [AniList](https://anilist.co/anime/122808), [Wikipedia](https://en.wikipedia.org/wiki/CygamesPictures) | `princess_connect_re:dive_tv` |
+| `the_world_is_dancing` | World Is Dancing | 2026 | 198 | [AniList](https://anilist.co/anime/206521), [Anime Corner](https://animecorner.me/the-world-is-dancing-tv-anime-adaptation-by-cygamespictures-announced-for-summer-2026/) | oui |
+| `uma_musume_pretty_derby_beginning_of_a_new_era` | Uma Musume: Pretty Derby - Shin Jidai no Tobira | 2024 | 139 | [AniList](https://anilist.co/anime/172420), [Wikipedia](https://en.wikipedia.org/wiki/CygamesPictures) | oui |
+| `the_idolmaster_cinderella_girls_u149` | THE iDOLM@STER Cinderella Girls: U149 | 2023 | 124 | [AniList](https://anilist.co/anime/146975), [Wikipedia](https://en.wikipedia.org/wiki/CygamesPictures) | oui |
+| `uma_musume_pretty_derby_road_to_the_top` | Uma Musume: Pretty Derby - ROAD TO THE TOP | 2023 | 89 | [AniList](https://anilist.co/anime/148370), [Wikipedia](https://en.wikipedia.org/wiki/CygamesPictures) | oui |
+| `uma_musume_cinderella_gray` | Uma Musume: Cinderella Gray | 2025 | 66 | [AniList](https://anilist.co/anime/180516), [Wikipedia](https://en.wikipedia.org/wiki/CygamesPictures) | oui |
+| `princess_connect_re:dive_season_1` | Princess Connect! Re:Dive | 2020 | 64 | [AniList](https://anilist.co/anime/107871), [Wikipedia](https://en.wikipedia.org/wiki/CygamesPictures) | `princess_connect_re:dive_tv` |
 
 ## Studio Gallop
 
@@ -864,42 +1012,31 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `yu-gi-oh!_~chouyuugou!_toki_wo_koeta_kizuna~` | Yu☆Gi☆Oh!: Chou Yuugou! Toki wo Koeta Kizuna | 2010 | 12 | [AniList](https://anilist.co/anime/6951), [Wikipedia](https://en.wikipedia.org/wiki/Yu-Gi-Oh!_3D:_Bonds_Beyond_Time) | oui |
 | `yu-gi-oh!_gx` | Yu☆Gi☆Oh! Duel Monsters GX | 2004 | 11 | [AniList](https://anilist.co/anime/482), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Gallop) | oui |
 
-## Nippon Animation
+## White Fox
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
 |---|---|---|---|---|---|
-| `mirai_shounen_conan` | Mirai Shounen Conan | 1978 | 337 | [AniList](https://anilist.co/anime/302), [Wikipedia](https://en.wikipedia.org/wiki/Nippon_Animation) | oui |
-| `haha_wo_tazunete_sanzenri` | Haha wo Tazunete Sanzenri | 1976 | 75 | [AniList](https://anilist.co/anime/1663), [Wikipedia](https://en.wikipedia.org/wiki/3000_Leagues_in_Search_of_Mother) | oui |
-| `anne_of_green_gables` | Akage no Anne | 1979 | 68 | [AniList](https://anilist.co/anime/283), [Wikipedia](https://en.wikipedia.org/wiki/Nippon_Animation) | oui |
-| `perrine_monogatari` | Perrine Monogatari | 1978 | 48 | [AniList](https://anilist.co/anime/2549), [Wikipedia](https://en.wikipedia.org/wiki/Perrine_Monogatari) | oui |
-| `araiguma_rascal` | Araiguma Rascal | 1977 | 40 | [AniList](https://anilist.co/anime/2576), [Wikipedia](https://en.wikipedia.org/wiki/Raccoon_Rascal) | oui |
-| `flanders_no_inu` | Flanders no Inu | 1975 | 33 | [AniList](https://anilist.co/anime/2553), [Wikipedia](https://en.wikipedia.org/wiki/Nippon_Animation) | oui |
-| `tom_sawyer_no_bouken` | Tom Sawyer no Bouken | 1980 | 19 | [AniList](https://anilist.co/anime/2577), [Wikipedia](https://en.wikipedia.org/wiki/Nippon_Animation) | oui |
-| `konnichiwa_anne:_before_green_gables` | Konnichiwa Anne: Before Green Gables | 2009 | 15 | [AniList](https://anilist.co/anime/5494), [Wikipedia](https://en.wikipedia.org/wiki/Nippon_Animation) | oui |
+| `sengoku_youko` | Sengoku Youko | 2024 | 158 | [AniList](https://anilist.co/anime/168194), [Wikipedia](https://en.wikipedia.org/wiki/White_Fox) | oui |
+| `re:_zero_kara_hajimeru_isekai_seikatsu_season_4` | Re:Zero kara Hajimeru Isekai Seikatsu 4th Season | 2026 | 120 | [AniList](https://anilist.co/anime/189046), [Wikipedia](https://en.wikipedia.org/wiki/White_Fox) | oui |
+| `re:_zero_kara_hajimeru_isekai_seikatsu` | Re:Zero kara Hajimeru Isekai Seikatsu | 2016 | 111 | [AniList](https://anilist.co/anime/21355), [Wikipedia](https://en.wikipedia.org/wiki/White_Fox) | oui |
+| `re:_zero_kara_hajimeru_isekai_seikatsu_season_3` | Re:Zero kara Hajimeru Isekai Seikatsu 3rd Season | 2024 | 89 | [AniList](https://anilist.co/anime/163134), [Wikipedia](https://en.wikipedia.org/wiki/White_Fox) | oui |
+| `utawarerumono_itsuwari_no_kamen` | Utawarerumono: Itsuwari no Kamen | 2015 | 64 | [AniList](https://anilist.co/anime/21218), [Wikipedia](https://en.wikipedia.org/wiki/White_Fox) | oui |
+| `utawarerumono:_futari_no_hakuoro` | Utawarerumono: Futari no Hakuoro | 2022 | 45 | [AniList](https://anilist.co/anime/112640), [Wikipedia](https://en.wikipedia.org/wiki/White_Fox) | oui |
+| `re:_zero_kara_hajimeru_isekai_seikatsu_season_2` | Re:Zero kara Hajimeru Isekai Seikatsu 2nd Season | 2020 | 42 | [AniList](https://anilist.co/anime/108632), [Wikipedia](https://en.wikipedia.org/wiki/White_Fox) | oui |
+| `re:_zero_kara_hajimeru_isekai_seikatsu_the_frozen_bond` | Re:Zero kara Hajimeru Isekai Seikatsu OVA | 2018 | 12 | [AniList](https://anilist.co/anime/100049), [Wikipedia](https://en.wikipedia.org/wiki/White_Fox) | `re:_zero_kara_hajimeru_isekai_seikatsu` |
 
-## CygamesPictures
-
-| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
-|---|---|---|---|---|---|
-| `princess_connect_re:dive_tv` | Princess Connect! Re:Dive | 2020 | 280 | [AniList](https://anilist.co/anime/107871), [Wikipedia](https://en.wikipedia.org/wiki/CygamesPictures) | oui |
-| `princess_connect_re:dive_season_2` | Princess Connect! Re:Dive Season 2 | 2022 | 216 | [AniList](https://anilist.co/anime/122808), [Wikipedia](https://en.wikipedia.org/wiki/CygamesPictures) | `princess_connect_re:dive_tv` |
-| `uma_musume_pretty_derby_beginning_of_a_new_era` | Uma Musume: Pretty Derby - Shin Jidai no Tobira | 2024 | 139 | [AniList](https://anilist.co/anime/172420), [Wikipedia](https://en.wikipedia.org/wiki/CygamesPictures) | oui |
-| `the_idolmaster_cinderella_girls_u149` | THE iDOLM@STER Cinderella Girls: U149 | 2023 | 124 | [AniList](https://anilist.co/anime/146975), [Wikipedia](https://en.wikipedia.org/wiki/CygamesPictures) | oui |
-| `uma_musume_pretty_derby_road_to_the_top` | Uma Musume: Pretty Derby - ROAD TO THE TOP | 2023 | 89 | [AniList](https://anilist.co/anime/148370), [Wikipedia](https://en.wikipedia.org/wiki/CygamesPictures) | oui |
-| `uma_musume_cinderella_gray` | Uma Musume: Cinderella Gray | 2025 | 66 | [AniList](https://anilist.co/anime/180516), [Wikipedia](https://en.wikipedia.org/wiki/CygamesPictures) | oui |
-| `princess_connect_re:dive_season_1` | Princess Connect! Re:Dive | 2020 | 64 | [AniList](https://anilist.co/anime/107871), [Wikipedia](https://en.wikipedia.org/wiki/CygamesPictures) | `princess_connect_re:dive_tv` |
-
-## Satelight
+## Tatsunoko Production
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
 |---|---|---|---|---|---|
-| `macross_frontier` | Macross Frontier | 2008 | 176 | [AniList](https://anilist.co/anime/3572), [Wikipedia](https://en.wikipedia.org/wiki/Satelight) | oui |
-| `senki_zesshou_symphogear_xv` | Senki Zesshou Symphogear XV | 2019 | 161 | [AniList](https://anilist.co/anime/21673), [Wikipedia](https://en.wikipedia.org/wiki/Satelight) | oui |
-| `senki_zesshou_symphogear_axz` | Senki Zesshou Symphogear AXZ | 2017 | 140 | [AniList](https://anilist.co/anime/21672), [Wikipedia](https://en.wikipedia.org/wiki/Satelight) | oui |
-| `senki_zesshou_symphogear_gx` | Senki Zesshou Symphogear GX | 2015 | 125 | [AniList](https://anilist.co/anime/20560), [Wikipedia](https://en.wikipedia.org/wiki/Satelight) | oui |
-| `senki_zesshou_symphogear_g` | Senki Zesshou Symphogear G | 2013 | 84 | [AniList](https://anilist.co/anime/15793), [Wikipedia](https://en.wikipedia.org/wiki/Satelight) | oui |
-| `macross_zero` | Macross Zero | 2002 | 34 | [AniList](https://anilist.co/anime/194), [Wikipedia](https://en.wikipedia.org/wiki/Satelight) | oui |
-| `macross_delta` | Macross Δ | 2016 | 27 | [AniList](https://anilist.co/anime/20680), [Wikipedia](https://en.wikipedia.org/wiki/Satelight) | oui |
+| `ping_pong` | Ping Pong THE ANIMATION | 2014 | 203 | [AniList](https://anilist.co/anime/20607), [Wikipedia](https://en.wikipedia.org/wiki/Tatsunoko_Production) | oui |
+| `yozakura_quartet_hana_no_uta` | Yozakura Quartet: Hana no Uta | 2013 | 143 | [AniList](https://anilist.co/anime/18497), [Wikipedia](https://en.wikipedia.org/wiki/Tatsunoko_Production) | oui |
+| `kagaku_ninjatai_gatchaman` | Kagaku Ninja-Tai Gatchaman | 1972 | 94 | [AniList](https://anilist.co/anime/2389), [Wikipedia](https://en.wikipedia.org/wiki/Tatsunoko_Production) | oui |
+| `gatchaman_crowds` | Gatchaman Crowds | 2013 | 37 | [AniList](https://anilist.co/anime/18229), [Wikipedia](https://en.wikipedia.org/wiki/Tatsunoko_Production) | oui |
+| `yozakura_quartet_tsuki_ni_naku` | Yozakura Quartet: Tsuki ni Naku | 2013 | 20 | [AniList](https://anilist.co/anime/18499), [Wikipedia](https://en.wikipedia.org/wiki/Tatsunoko_Production) | oui |
+| `psycho_pass_2` | PSYCHO-PASS 2 | 2014 | 20 | [AniList](https://anilist.co/anime/20513), [Wikipedia](https://en.wikipedia.org/wiki/Tatsunoko_Production) | oui |
+| `gatchaman_crowds_insight` | Gatchaman Crowds insight | 2015 | 11 | [AniList](https://anilist.co/anime/20487), [Wikipedia](https://en.wikipedia.org/wiki/Tatsunoko_Production) | oui |
+| `gatchaman` | GATCHAMAN | 1994 | 4 | [AniList](https://anilist.co/anime/3154), [Wikipedia](https://en.wikipedia.org/wiki/Tatsunoko_Production) | oui |
 
 ## Ashi Productions
 
@@ -913,6 +1050,29 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `rockman_hoshi_ni_negai_o` | Rockman Hoshi ni Negai wo | 2002 | 30 | [AniList](https://anilist.co/anime/1854), [Wikipedia](https://en.wikipedia.org/wiki/Ashi_Productions) | oui |
 | `macross_dynamite_7` | Macross Dynamite 7 | 1997 | 10 | [AniList](https://anilist.co/anime/1398), [Wikipedia](https://en.wikipedia.org/wiki/Ashi_Productions) | oui |
 
+## Kinema Citrus
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `sayonara_lara` | Sayonara Lara | 2026 | 288 | [AniList](https://anilist.co/anime/177637), [Wikipedia](https://en.wikipedia.org/wiki/Kinema_Citrus) | oui |
+| `tate_no_yuusha_no_nariagari` | Tate no Yuusha no Nariagari | 2019 | 94 | [AniList](https://anilist.co/anime/99263), [Wikipedia](https://en.wikipedia.org/wiki/Kinema_Citrus) | oui |
+| `made_in_abyss:_retsujitsu_no_ougonkyo` | Made in Abyss: Retsujitsu no Ougonkyou | 2022 | 76 | [AniList](https://anilist.co/anime/114745), [Wikipedia](https://en.wikipedia.org/wiki/Kinema_Citrus) | oui |
+| `tate_no_yuusha_no_nariagari_season_3` | Tate no Yuusha no Nariagari Season 3 | 2023 | 56 | [AniList](https://anilist.co/anime/111322), [Wikipedia](https://en.wikipedia.org/wiki/Kinema_Citrus) | oui |
+| `made_in_abyss` | Made in Abyss | 2017 | 53 | [AniList](https://anilist.co/anime/97986), [Wikipedia](https://en.wikipedia.org/wiki/Kinema_Citrus) | oui |
+| `tate_no_yuusha_no_nariagari_season_4` | Tate no Yuusha no Nariagari Season 4 | 2025 | 35 | [AniList](https://anilist.co/anime/173780), [Wikipedia](https://en.wikipedia.org/wiki/Kinema_Citrus) | oui |
+| `made_in_abyss:_fukaki_tamashii_no_reimei` | Made in Abyss: Fukaki Tamashii no Reimei | 2020 | 35 | [AniList](https://anilist.co/anime/100643), [Wikipedia](https://en.wikipedia.org/wiki/Kinema_Citrus) | oui |
+
+## Science SARU
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `dandadan` | Dandadan | 2024 | 421 | [AniList](https://anilist.co/anime/171018), [Wikipedia](https://en.wikipedia.org/wiki/Science_Saru) | oui |
+| `eizouken_ni_wa_te_wo_dasu_na!` | Eizouken ni wa Te wo Dasu na! | 2020 | 292 | [AniList](https://anilist.co/anime/109298), [Wikipedia](https://en.wikipedia.org/wiki/Science_Saru) | oui |
+| `scott_pilgrim_takes_off` | Scott Pilgrim Takes Off | 2023 | 167 | [AniList](https://anilist.co/anime/170206), [Wikipedia](https://en.wikipedia.org/wiki/Science_Saru) | oui |
+| `the_ghost_in_the_shell` | Koukaku Kidoutai: THE GHOST IN THE SHELL | 2026 | 151 | [AniList](https://anilist.co/anime/177699), [Wikipedia](https://en.wikipedia.org/wiki/Science_Saru) | oui |
+| `devilman_crybaby` | DEVILMAN crybaby | 2018 | 87 | [AniList](https://anilist.co/anime/98460), [Wikipedia](https://en.wikipedia.org/wiki/Science_Saru) | oui |
+| `super_shiro` | SUPER SHIRO | 2019 | 21 | [AniList](https://anilist.co/anime/107993), [Wikipedia](https://en.wikipedia.org/wiki/Science_Saru) | oui |
+
 ## Actas
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
@@ -924,25 +1084,25 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `girls_und_panzer_der_film` | Girls und Panzer Movie | 2015 | 35 | [AniList](https://anilist.co/anime/18617), [Wikipedia](https://en.wikipedia.org/wiki/Actas) | oui |
 | `transformers:_armada` | Chou Robot Seimeitai Transformers Micron Densetsu | 2003 | 12 | [AniList](https://anilist.co/anime/1675), [Wikipedia](https://en.wikipedia.org/wiki/Actas) | oui |
 
-## Science SARU
+## Gainax
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
 |---|---|---|---|---|---|
-| `dandadan` | Dandadan | 2024 | 421 | [AniList](https://anilist.co/anime/171018), [Wikipedia](https://en.wikipedia.org/wiki/Science_Saru) | oui |
-| `eizouken_ni_wa_te_wo_dasu_na!` | Eizouken ni wa Te wo Dasu na! | 2020 | 292 | [AniList](https://anilist.co/anime/109298), [Wikipedia](https://en.wikipedia.org/wiki/Science_Saru) | oui |
-| `the_ghost_in_the_shell` | Koukaku Kidoutai: THE GHOST IN THE SHELL | 2026 | 151 | [AniList](https://anilist.co/anime/177699), [Wikipedia](https://en.wikipedia.org/wiki/Science_Saru) | oui |
-| `devilman_crybaby` | DEVILMAN crybaby | 2018 | 87 | [AniList](https://anilist.co/anime/98460), [Wikipedia](https://en.wikipedia.org/wiki/Science_Saru) | oui |
-| `super_shiro` | SUPER SHIRO | 2019 | 21 | [AniList](https://anilist.co/anime/107993), [Wikipedia](https://en.wikipedia.org/wiki/Science_Saru) | oui |
+| `tengen_toppa_gurren_lagann` | Tengen Toppa Gurren Lagann | 2007 | 406 | [AniList](https://anilist.co/anime/2001), [Wikipedia](https://en.wikipedia.org/wiki/Gainax) | oui |
+| `top_wo_nerae_2!_diebuster` | Top wo Nerae 2! DIEBUSTER | 2004 | 185 | [AniList](https://anilist.co/anime/1002), [Wikipedia](https://en.wikipedia.org/wiki/Gainax) | oui |
+| `panty_and_stocking_with_garterbelt` | Panty & Stocking with Garterbelt | 2010 | 124 | [AniList](https://anilist.co/anime/8795), [Wikipedia](https://en.wikipedia.org/wiki/Gainax) | oui |
+| `tengen_toppa_gurren_lagann:_lagann-hen` | Tengen Toppa Gurren Lagann: Lagann-hen | 2009 | 57 | [AniList](https://anilist.co/anime/4565), [Wikipedia](https://en.wikipedia.org/wiki/Gainax) | oui |
+| `tengen_toppa_gurren_lagann:_gurren-hen` | Tengen Toppa Gurren Lagann: Gurren-hen | 2008 | 27 | [AniList](https://anilist.co/anime/4107), [Wikipedia](https://en.wikipedia.org/wiki/Gainax) | oui |
 
-## White Fox
+## Studio Bind
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
 |---|---|---|---|---|---|
-| `re:_zero_kara_hajimeru_isekai_seikatsu_season_4` | Re:Zero kara Hajimeru Isekai Seikatsu 4th Season | 2026 | 120 | [AniList](https://anilist.co/anime/189046), [Wikipedia](https://en.wikipedia.org/wiki/White_Fox) | oui |
-| `re:_zero_kara_hajimeru_isekai_seikatsu` | Re:Zero kara Hajimeru Isekai Seikatsu | 2016 | 111 | [AniList](https://anilist.co/anime/21355), [Wikipedia](https://en.wikipedia.org/wiki/White_Fox) | oui |
-| `re:_zero_kara_hajimeru_isekai_seikatsu_season_3` | Re:Zero kara Hajimeru Isekai Seikatsu 3rd Season | 2024 | 89 | [AniList](https://anilist.co/anime/163134), [Wikipedia](https://en.wikipedia.org/wiki/White_Fox) | oui |
-| `re:_zero_kara_hajimeru_isekai_seikatsu_season_2` | Re:Zero kara Hajimeru Isekai Seikatsu 2nd Season | 2020 | 42 | [AniList](https://anilist.co/anime/108632), [Wikipedia](https://en.wikipedia.org/wiki/White_Fox) | oui |
-| `re:_zero_kara_hajimeru_isekai_seikatsu_the_frozen_bond` | Re:Zero kara Hajimeru Isekai Seikatsu OVA | 2018 | 12 | [AniList](https://anilist.co/anime/100049), [Wikipedia](https://en.wikipedia.org/wiki/White_Fox) | `re:_zero_kara_hajimeru_isekai_seikatsu` |
+| `oniichan_wa_oshimai!` | Onii-chan wa Oshimai! | 2023 | 338 | [AniList](https://anilist.co/anime/147864), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Bind) | oui |
+| `mushoku_tensei:_isekai_ittara_honki_dasu` | Mushoku Tensei: Isekai Ittara Honki Dasu | 2021 | 235 | [AniList](https://anilist.co/anime/108465), [Wikipedia](https://en.wikipedia.org/wiki/Mushoku_Tensei:_Jobless_Reincarnation) | oui |
+| `ruri_no_houseki` | Ruri no Houseki | 2025 | 197 | [AniList](https://anilist.co/anime/180929), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Bind) | oui |
+| `mushoku_tensei_ii:_isekai_ittara_honki_dasu` | Mushoku Tensei II: Isekai Ittara Honki Dasu | 2023 | 76 | [AniList](https://anilist.co/anime/146065), [Wikipedia](https://en.wikipedia.org/wiki/Mushoku_Tensei:_Jobless_Reincarnation) | oui |
+| `mushoku_tensei_iii:_isekai_ittara_honki_dasu` | Mushoku Tensei III: Isekai Ittara Honki Dasu | 2026 | 62 | [AniList](https://anilist.co/anime/178789), [Wikipedia](https://en.wikipedia.org/wiki/Mushoku_Tensei:_Jobless_Reincarnation) | oui |
 
 ## Sharefun Studio
 
@@ -972,24 +1132,6 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `evangelion_3.0:_you_can_(not)_redo` | Evangelion Shin Movie: Kyuu | 2012 | 109 | [AniList](https://anilist.co/anime/3785), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Khara) | oui |
 | `evangelion_1.0:_you_are_(not)_alone` | Evangelion Shin Movie: Jo | 2007 | 58 | [AniList](https://anilist.co/anime/2759), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Khara) | oui |
 
-## Gainax
-
-| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
-|---|---|---|---|---|---|
-| `tengen_toppa_gurren_lagann` | Tengen Toppa Gurren Lagann | 2007 | 406 | [AniList](https://anilist.co/anime/2001), [Wikipedia](https://en.wikipedia.org/wiki/Gainax) | oui |
-| `panty_and_stocking_with_garterbelt` | Panty & Stocking with Garterbelt | 2010 | 124 | [AniList](https://anilist.co/anime/8795), [Wikipedia](https://en.wikipedia.org/wiki/Gainax) | oui |
-| `tengen_toppa_gurren_lagann:_lagann-hen` | Tengen Toppa Gurren Lagann: Lagann-hen | 2009 | 57 | [AniList](https://anilist.co/anime/4565), [Wikipedia](https://en.wikipedia.org/wiki/Gainax) | oui |
-| `tengen_toppa_gurren_lagann:_gurren-hen` | Tengen Toppa Gurren Lagann: Gurren-hen | 2008 | 27 | [AniList](https://anilist.co/anime/4107), [Wikipedia](https://en.wikipedia.org/wiki/Gainax) | oui |
-
-## Studio Bind
-
-| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
-|---|---|---|---|---|---|
-| `oniichan_wa_oshimai!` | Onii-chan wa Oshimai! | 2023 | 338 | [AniList](https://anilist.co/anime/147864), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Bind) | oui |
-| `mushoku_tensei:_isekai_ittara_honki_dasu` | Mushoku Tensei: Isekai Ittara Honki Dasu | 2021 | 235 | [AniList](https://anilist.co/anime/108465), [Wikipedia](https://en.wikipedia.org/wiki/Mushoku_Tensei:_Jobless_Reincarnation) | oui |
-| `mushoku_tensei_ii:_isekai_ittara_honki_dasu` | Mushoku Tensei II: Isekai Ittara Honki Dasu | 2023 | 76 | [AniList](https://anilist.co/anime/146065), [Wikipedia](https://en.wikipedia.org/wiki/Mushoku_Tensei:_Jobless_Reincarnation) | oui |
-| `mushoku_tensei_iii:_isekai_ittara_honki_dasu` | Mushoku Tensei III: Isekai Ittara Honki Dasu | 2026 | 62 | [AniList](https://anilist.co/anime/178789), [Wikipedia](https://en.wikipedia.org/wiki/Mushoku_Tensei:_Jobless_Reincarnation) | oui |
-
 ## HMCH
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
@@ -999,14 +1141,31 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `the_legend_of_hei_movie` | Luo Xiaohei Zhan Ji (Movie) | 2019 | 98 | [AniList](https://anilist.co/anime/112023), [Wikipedia](https://en.wikipedia.org/wiki/The_Legend_of_Hei) | `the_legend_of_hei` |
 | `the_legend_of_hei_season_2` | Luo Xiaohei Zhan Ji 2 | 2025 | 33 | [AniList](https://anilist.co/anime/166475), [Wikipedia](https://en.wikipedia.org/wiki/The_Legend_of_Hei_2) | `the_legend_of_hei` |
 
-## Kinema Citrus
+## Studio KAI
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
 |---|---|---|---|---|---|
-| `sayonara_lara` | Sayonara Lara | 2026 | 288 | [AniList](https://anilist.co/anime/177637), [Wikipedia](https://en.wikipedia.org/wiki/Kinema_Citrus) | oui |
-| `tate_no_yuusha_no_nariagari` | Tate no Yuusha no Nariagari | 2019 | 94 | [AniList](https://anilist.co/anime/99263), [Wikipedia](https://en.wikipedia.org/wiki/Kinema_Citrus) | oui |
-| `tate_no_yuusha_no_nariagari_season_3` | Tate no Yuusha no Nariagari Season 3 | 2023 | 56 | [AniList](https://anilist.co/anime/111322), [Wikipedia](https://en.wikipedia.org/wiki/Kinema_Citrus) | oui |
-| `tate_no_yuusha_no_nariagari_season_4` | Tate no Yuusha no Nariagari Season 4 | 2025 | 35 | [AniList](https://anilist.co/anime/173780), [Wikipedia](https://en.wikipedia.org/wiki/Kinema_Citrus) | oui |
+| `yuusha_kei_ni_shosu:_choubatsu_yuusha_9004-tai_keimu_kiroku` | Yuusha Kei ni Shosu: Choubatsu Yuusha 9004-tai Keimu Kiroku | 2026 | 216 | [AniList](https://anilist.co/anime/167152), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Kai) | oui |
+| `fuuto_pi` | Fuuto Tantei | 2022 | 163 | [AniList](https://anilist.co/anime/131912), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Kai) | oui |
+| `uma_musume_pretty_derby_season_3` | Uma Musume: Pretty Derby Season 3 | 2023 | 53 | [AniList](https://anilist.co/anime/156632), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Kai) | oui |
+| `uma_musume_pretty_derby_season_2` | Uma Musume: Pretty Derby Season 2 | 2021 | 37 | [AniList](https://anilist.co/anime/124223), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Kai) | oui |
+
+## Doga Kobo
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `new_game` | NEW GAME! | 2016 | 151 | [AniList](https://anilist.co/anime/21455), [Wikipedia](https://en.wikipedia.org/wiki/Doga_Kobo) | oui |
+| `oshi_no_ko season:2` | [Oshi no Ko] 2nd Season | 2024 | 35 | [AniList](https://anilist.co/anime/166531), [Wikipedia](https://en.wikipedia.org/wiki/Doga_Kobo) | `oshi_no_ko` |
+| `oshi_no_ko season:1` | [Oshi no Ko] | 2023 | 27 | [AniList](https://anilist.co/anime/150672), [Wikipedia](https://en.wikipedia.org/wiki/Doga_Kobo) | `oshi_no_ko` |
+| `oshi_no_ko season:3` | [Oshi no Ko] 3rd Season | 2026 | 19 | [AniList](https://anilist.co/anime/182587), [Wikipedia](https://en.wikipedia.org/wiki/Doga_Kobo) | `oshi_no_ko` |
+
+## Yumeta Company
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `monster_strike_deadverse_reloaded` | Monster Strike: Deadverse Reloaded | 2025 | 36 | [AniList](https://anilist.co/anime/196230), [Wikipedia](https://en.wikipedia.org/wiki/Yumeta_Company) | oui |
+| `digimon_adventure_last_evolution_kizuna` | Digimon Adventure: LAST EVOLUTION Kizuna | 2020 | 31 | [AniList](https://anilist.co/anime/108260), [Wikipedia](https://en.wikipedia.org/wiki/Yumeta_Company) | oui |
+| `digimon_adventure_02:_the_beginning` | Digimon Adventure 02 THE BEGINNING | 2023 | 17 | [AniList](https://anilist.co/anime/137310), [Wikipedia](https://en.wikipedia.org/wiki/Yumeta_Company) | oui |
 
 ## P.A. Works
 
@@ -1016,22 +1175,6 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `uma_musume_pretty_derby` | Uma Musume: Pretty Derby | 2018 | 17 | [AniList](https://anilist.co/anime/98514), [Wikipedia](https://en.wikipedia.org/wiki/P.A._Works) | oui |
 | `bannou_yasai_ninninman` | Bannou Yasai Ninninman | 2011 | 17 | [AniList](https://anilist.co/anime/10501), [Wikipedia](https://en.wikipedia.org/wiki/P.A._Works) | oui |
 
-## Studio KAI
-
-| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
-|---|---|---|---|---|---|
-| `yuusha_kei_ni_shosu:_choubatsu_yuusha_9004-tai_keimu_kiroku` | Yuusha Kei ni Shosu: Choubatsu Yuusha 9004-tai Keimu Kiroku | 2026 | 216 | [AniList](https://anilist.co/anime/167152), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Kai) | oui |
-| `uma_musume_pretty_derby_season_3` | Uma Musume: Pretty Derby Season 3 | 2023 | 53 | [AniList](https://anilist.co/anime/156632), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Kai) | oui |
-| `uma_musume_pretty_derby_season_2` | Uma Musume: Pretty Derby Season 2 | 2021 | 37 | [AniList](https://anilist.co/anime/124223), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Kai) | oui |
-
-## Tatsunoko Production
-
-| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
-|---|---|---|---|---|---|
-| `yozakura_quartet_hana_no_uta` | Yozakura Quartet: Hana no Uta | 2013 | 143 | [AniList](https://anilist.co/anime/18497), [Wikipedia](https://en.wikipedia.org/wiki/Tatsunoko_Production) | oui |
-| `yozakura_quartet_tsuki_ni_naku` | Yozakura Quartet: Tsuki ni Naku | 2013 | 20 | [AniList](https://anilist.co/anime/18499), [Wikipedia](https://en.wikipedia.org/wiki/Tatsunoko_Production) | oui |
-| `psycho_pass_2` | PSYCHO-PASS 2 | 2014 | 20 | [AniList](https://anilist.co/anime/20513), [Wikipedia](https://en.wikipedia.org/wiki/Tatsunoko_Production) | oui |
-
 ## E&G Films
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
@@ -1040,20 +1183,28 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `slayers` | Slayers | 1995 | 26 | [AniList](https://anilist.co/anime/534), [Wikipedia](https://en.wikipedia.org/wiki/The_Slayers) | oui |
 | `slayers_next` | Slayers NEXT | 1996 | 19 | [AniList](https://anilist.co/anime/535), [Wikipedia](https://en.wikipedia.org/wiki/The_Slayers) | oui |
 
-## Doga Kobo
+## M.S.C
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
 |---|---|---|---|---|---|
-| `oshi_no_ko season:2` | [Oshi no Ko] 2nd Season | 2024 | 35 | [AniList](https://anilist.co/anime/166531), [Wikipedia](https://en.wikipedia.org/wiki/Doga_Kobo) | `oshi_no_ko` |
-| `oshi_no_ko season:1` | [Oshi no Ko] | 2023 | 27 | [AniList](https://anilist.co/anime/150672), [Wikipedia](https://en.wikipedia.org/wiki/Doga_Kobo) | `oshi_no_ko` |
-| `oshi_no_ko season:3` | [Oshi no Ko] 3rd Season | 2026 | 19 | [AniList](https://anilist.co/anime/182587), [Wikipedia](https://en.wikipedia.org/wiki/Doga_Kobo) | `oshi_no_ko` |
+| `prince_of_tennis_zenkoku_taikai-hen` | Tennis no Ouji-sama: Zenkoku Taikai-hen | 2006 | 22 | [AniList](https://anilist.co/anime/995), [Wikipedia](https://en.wikipedia.org/wiki/The_Prince_of_Tennis) | oui |
+| `prince_of_tennis_zenkoku_taikai-hen_semifinal` | Tennis no Ouji-sama: Zenkoku Taikai-hen Semifinal | 2007 | 20 | [AniList](https://anilist.co/anime/2752), [Wikipedia](https://en.wikipedia.org/wiki/The_Prince_of_Tennis) | oui |
+| `prince_of_tennis_another_story` | Tennis no Ouji-sama OVA ANOTHER STORY: Kako to Mirai no Message | 2009 | 13 | [AniList](https://anilist.co/anime/5751), [Wikipedia](https://en.wikipedia.org/wiki/The_Prince_of_Tennis) | oui |
 
-## Yumeta Company
+## Radix
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
 |---|---|---|---|---|---|
-| `digimon_adventure_last_evolution_kizuna` | Digimon Adventure: LAST EVOLUTION Kizuna | 2020 | 31 | [AniList](https://anilist.co/anime/108260), [Wikipedia](https://en.wikipedia.org/wiki/Yumeta_Company) | oui |
-| `digimon_adventure_02:_the_beginning` | Digimon Adventure 02 THE BEGINNING | 2023 | 17 | [AniList](https://anilist.co/anime/137310), [Wikipedia](https://en.wikipedia.org/wiki/Yumeta_Company) | oui |
+| `sakura_taisen:_ouka_kenran` | Sakura Taisen: Ouka Kenran | 1997 | 41 | [AniList](https://anilist.co/anime/1165), [Wikipedia](https://en.wikipedia.org/wiki/Radix_Ace_Entertainment) | oui |
+| `sakura_taisen:_gouka_kenran` | Sakura Taisen: Gouka Kenran | 1999 | 32 | [AniList](https://anilist.co/anime/1166), [Wikipedia](https://en.wikipedia.org/wiki/Radix_Ace_Entertainment) | oui |
+| `sakura_taisen_monogatari:_mysterious_paris` | Sakura Taisen: Le Nouveau Paris | 2004 | 13 | [AniList](https://anilist.co/anime/562), [Wikipedia](https://en.wikipedia.org/wiki/Radix_Ace_Entertainment) | oui |
+
+## Silver Link
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `princession_orchestra` | Princess-Session Orchestra | 2025 | 150 | [AniList](https://anilist.co/anime/178052), [Wikipedia](https://en.wikipedia.org/wiki/Silver_Link) | oui |
+| `fate/kaleid_liner_prisma☆illya` | Fate/kaleid liner Prisma☆Illya | 2013 | 146 | [AniList](https://anilist.co/anime/14829), [Wikipedia](https://en.wikipedia.org/wiki/Silver_Link) | oui |
 
 ## APPP
 
@@ -1068,6 +1219,13 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 |---|---|---|---|---|---|
 | `metal_fight_beyblade_4d` | Metal Fight Beyblade 4D | 2011 | 20 | [AniList](https://anilist.co/anime/10370), [Wikipedia](https://en.wikipedia.org/wiki/SynergySP) | oui |
 | `metal_fight_beyblade_zero_g` | Metal Fight Beyblade ZERO G | 2012 | 12 | [AniList](https://anilist.co/anime/13231), [Wikipedia](https://en.wikipedia.org/wiki/SynergySP) | oui |
+
+## Zuiyo Eizo
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `heidi_girl_of_the_alps` | Alps no Shoujo Heidi | 1974 | 150 | [AniList](https://anilist.co/anime/2225), [Wikipedia](https://en.wikipedia.org/wiki/Heidi,_Girl_of_the_Alps) | oui |
+| `yama_nezumi_rocky_chuck` | Yama Nezumi Rocky Chuck | 1973 | 48 | [AniList](https://anilist.co/anime/4615), [Wikipedia](https://en.wikipedia.org/wiki/Fables_of_the_Green_Forest) | oui |
 
 ## Brain's Base
 
@@ -1111,6 +1269,13 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `flip_flappers` | Flip Flappers | 2016 | 243 | [AniList](https://anilist.co/anime/21714), [Wikipedia](https://en.wikipedia.org/wiki/Studio_3Hz) | oui |
 | `sword_art_online_alternative:_gun_gale_online` | Sword Art Online Alternative: Gun Gale Online | 2018 | 18 | [AniList](https://anilist.co/anime/100183), [Wikipedia](https://en.wikipedia.org/wiki/Studio_3Hz) | oui |
 
+## Soigné
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `kamiina_botan_yoeru_sugata_wa_yuri_no_hana` | Kamiina Botan, Yoeru Sugata wa Yuri no Hana | 2026 | 240 | [AniList](https://anilist.co/anime/187869), [Anime News Network](https://www.animenewsnetwork.com/encyclopedia/anime.php?id=35118) | oui |
+| `mono` | mono | 2025 | 151 | [AniList](https://anilist.co/anime/176246), [Wikipedia](https://en.wikipedia.org/wiki/Mono_%28manga%29) | oui |
+
 ## Drive
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
@@ -1118,17 +1283,18 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | `kono_subarashii_sekai_ni_bakuen_wo!` | Kono Subarashii Sekai ni Bakuen wo! | 2023 | 19 | [AniList](https://anilist.co/anime/150075), [Wikipedia](https://en.wikipedia.org/wiki/Drive_%28studio%29) | oui |
 | `kono_subarashii_sekai_ni_shukufuku_wo!_3` | Kono Subarashii Sekai ni Shukufuku wo! 3 | 2024 | 18 | [AniList](https://anilist.co/anime/136804), [Wikipedia](https://en.wikipedia.org/wiki/Drive_%28studio%29) | oui |
 
+## Studio Mir
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `devil_may_cry_2025` | Devil May Cry | 2025 | 141 | [Anime News Network](https://www.animenewsnetwork.com/news/2024-09-19/animated-devil-may-cry-series-teaser-reveals-april-2025-netflix-debut/.215787), [Wikipedia](https://en.wikipedia.org/wiki/Devil_May_Cry_%28TV_series%29) | oui |
+| `devil_may_cry_season_2` | Devil May Cry (saison 2) | 2026 | 74 | [Anime News Network](https://www.animenewsnetwork.com/news/2024-09-19/animated-devil-may-cry-series-teaser-reveals-april-2025-netflix-debut/.215787), [Wikipedia](https://en.wikipedia.org/wiki/Devil_May_Cry_%28TV_series%29) | `devil_may_cry_2025` |
+
 ## Studio Colorido
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
 |---|---|---|---|---|---|
 | `pokemon:_twilight_wings` | Hakumei no Tsubasa | 2020 | 64 | [AniList](https://anilist.co/anime/113932), [Wikipedia](https://en.wikipedia.org/wiki/Studio_Colorido) | oui |
-
-## Silver Link
-
-| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
-|---|---|---|---|---|---|
-| `fate/kaleid_liner_prisma☆illya` | Fate/kaleid liner Prisma☆Illya | 2013 | 146 | [AniList](https://anilist.co/anime/14829), [Wikipedia](https://en.wikipedia.org/wiki/Silver_Link) | oui |
 
 ## Triangle Staff
 
@@ -1141,12 +1307,6 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
 |---|---|---|---|---|---|
 | `cyborg_009_(2001)` | Cyborg 009: THE CYBORG SOLDIER | 2001 | 132 | [AniList](https://anilist.co/anime/1678), [Wikipedia](https://en.wikipedia.org/wiki/Cyborg_009:_The_Cyborg_Soldier) | oui |
-
-## Zuiyo Eizo
-
-| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
-|---|---|---|---|---|---|
-| `yama_nezumi_rocky_chuck` | Yama Nezumi Rocky Chuck | 1973 | 48 | [AniList](https://anilist.co/anime/4615), [Wikipedia](https://en.wikipedia.org/wiki/Fables_of_the_Green_Forest) | oui |
 
 ## Sunrise Beyond
 
@@ -1190,12 +1350,6 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 |---|---|---|---|---|---|
 | `full_metal_panic_(2002)` | Full Metal Panic! | 2002 | 43 | [AniList](https://anilist.co/anime/71), [Wikipedia](https://en.wikipedia.org/wiki/Gonzo_%28company%29) | oui |
 
-## Soigné
-
-| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
-|---|---|---|---|---|---|
-| `kamiina_botan_yoeru_sugata_wa_yuri_no_hana` | Kamiina Botan, Yoeru Sugata wa Yuri no Hana | 2026 | 240 | [AniList](https://anilist.co/anime/187869), [Anime News Network](https://www.animenewsnetwork.com/encyclopedia/anime.php?id=35118) | oui |
-
 ## LIDENFILMS
 
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
@@ -1207,3 +1361,57 @@ Si tout est bon, le fichier à lancer est [clip_tags.sql](clip_tags.sql). Les ca
 | Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
 |---|---|---|---|---|---|
 | `seitokai_ni_mo_ana_wa_aru!` | Seitokai ni mo Ana wa Aru! | 2026 | 216 | [AniList](https://anilist.co/anime/191656), [Wikipedia](https://en.wikipedia.org/wiki/Passione_%28company%29) | oui |
+
+## Kaname Production
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `plawres_sanshiro` | Plawres Sanshirou | 1983 | 201 | [AniList](https://anilist.co/anime/1873), [Wikipedia](https://en.wikipedia.org/wiki/Plawres_Sanshiro) | oui |
+
+## Bibury Animation Studios
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `azur_lane_(tv)` | Azur Lane | 2019 | 86 | [AniList](https://anilist.co/anime/104159), [Wikipedia](https://en.wikipedia.org/wiki/Azur_Lane) | oui |
+
+## Tezuka Productions
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `tetsuwan_atom_(2003)` | Astro Boy Tetsuwan Atom | 2003 | 182 | [AniList](https://anilist.co/anime/971), [Wikipedia](https://en.wikipedia.org/wiki/Astro_Boy_%282003_TV_series%29) | oui |
+
+## Bee Train
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `medarot` | Medarot | 1999 | 178 | [AniList](https://anilist.co/anime/1138), [Wikipedia](https://en.wikipedia.org/wiki/Bee_Train_Production) | oui |
+
+## Connect
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `mahouka_koukou_no_yuutousei` | Mahouka Koukou no Yuutousei | 2021 | 13 | [AniList](https://anilist.co/anime/127688), [Wikipedia](https://en.wikipedia.org/wiki/Connect_%28studio%29) | oui |
+
+## Pine Jam
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `do_it_yourself` | Do It Yourself!! | 2022 | 159 | [AniList](https://anilist.co/anime/131516), [Wikipedia](https://en.wikipedia.org/wiki/Pine_Jam) | oui |
+
+## Studio Junio
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `saber_marionette_j` | Saber Marionette J | 1996 | 49 | [AniList](https://anilist.co/anime/573), [Wikipedia](https://en.wikipedia.org/wiki/Saber_Marionette_J) | oui |
+
+## Hal Film Maker
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `saber_marionette_j_to_x` | Saber Marionette J to X | 1998 | 18 | [AniList](https://anilist.co/anime/1231), [Wikipedia](https://en.wikipedia.org/wiki/Hal_Film_Maker) | oui |
+
+## E&H Production
+
+| Étiquette | Titre | Année | Clips | Sources | Dans le SQL |
+|---|---|---|---|---|---|
+| `magic_knight_rayearth_(2026)` | Magic Knight Rayearth (2026) | 2026 | 23 | [AniList](https://anilist.co/anime/178868), [Wikipedia](https://en.wikipedia.org/wiki/E%26H_Production) | oui |

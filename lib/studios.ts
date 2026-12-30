@@ -18,7 +18,7 @@ const PARTS = data as unknown as AnimeParts;
 const NAMES: Record<string, string> = {
     'mappa': 'MAPPA', 'ufotable': 'ufotable', 'olm': 'OLM', 'tms_entertainment': 'TMS Entertainment', 'j.c.staff': 'J.C.Staff', 'p.a._works': 'P.A. Works', 'production_i.g': 'Production I.G', 'comix_wave_films': 'CoMix Wave Films',
     'cloverworks': 'CloverWorks', 'science_saru': 'Science SARU', 'aic': 'AIC', 'aic_asta': 'AIC A.S.T.A.', '8-bit': '8bit', 'cygamespictures': 'CygamesPictures', 'e&g_films': 'E&G Films', 'studio_kai': 'Studio KAI',
-    'appp': 'APPP', 'brains_base': 'Brain\'s Base', 'group_tac': 'Group TAC', 'studio_3hz': 'Studio 3Hz', 'synergysp': 'SynergySP', 'c2c': 'C2C', 'hmch': 'HMCH', 'lay-duce': 'Lay-duce', 'lidenfilms': 'LIDENFILMS', 'soigne': 'Soigné',
+    'appp': 'APPP', 'brains_base': 'Brain\'s Base', 'group_tac': 'Group TAC', 'studio_3hz': 'Studio 3Hz', 'synergysp': 'SynergySP', 'c2c': 'C2C', 'hmch': 'HMCH', 'lay-duce': 'Lay-duce', 'lidenfilms': 'LIDENFILMS', 'soigne': 'Soigné', 'm.s.c': 'M.S.C', 'e&h_production': 'E&H Production',
 };
 export const studioName = (tag: string): string => NAMES[tag] ?? capitals(tag);
 
