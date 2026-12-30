@@ -1,4 +1,4 @@
-const KOFI = "https://ko-fi.com/foufouadi";
+export const KOFI = "https://ko-fi.com/foufouadi";
 
 /** Tasse dessinée ici : le bouton officiel de Ko-fi chargerait du code extérieur chez les visiteurs. */
 function Cup({ className }: { className: string }) {
@@ -28,7 +28,7 @@ export function KofiCard() {
                 <Cup className="h-14 w-14 shrink-0 text-white" />
                 <span className="min-w-0">
                     <span className="block text-lg font-bold text-foreground">Buy me a coffee</span>
-                    <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">I&apos;m a student and I pay for the server myself. If you like the site, €5 covers about a month.</span>
+                    <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">I pay for the server myself, €5 covers about a month</span>
                 </span>
             </span>
             <span className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-white px-6 text-sm font-semibold text-black transition-colors group-hover:bg-white/90">Open Ko-fi</span>
