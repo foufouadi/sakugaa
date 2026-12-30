@@ -11,6 +11,16 @@ export interface Update {
 
 export const UPDATES: { date: string; items: Update[] }[] = [
     {
+        date: '2026-12-30',
+        items: [
+            {
+                title: 'You can look up a studio now',
+                text: 'I started with Ghibli, and the rest is up to you. Hit Add a tag on any clip and pick the studio, the whole season gets it once I\'ve checked. And if a tag looks wrong, just hit Wrong? and I\'ll take a look',
+                link: { href: '/animations?search=studio_ghibli', label: 'Watch some Ghibli' },
+            },
+        ],
+    },
+    {
         date: '2026-12-29',
         items: [
             {
