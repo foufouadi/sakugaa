@@ -19,15 +19,13 @@ const dmSans = DM_Sans({
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-    title: {
-        default: "Sakugaa",
-        template: "%s | Sakugaa",
-    },
+    // Google affiche déjà le nom du site au-dessus du titre.
+    title: "Sakugaa",
     description: "The best animated scenes in anime, and who drew them",
     keywords: ["sakuga", "anime", "animation", "sakugabooru", "animators", "clips", "japanese animation"],
     metadataBase: new URL("https://sakugaa.com"),
     openGraph: {
-        title: "Anime sakuga clips | Sakugaa",
+        title: "Anime sakuga clips on Sakugaa",
         description: "The best animated scenes in anime, and who drew them",
         url: "https://sakugaa.com",
         siteName: "Sakugaa",

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { UPDATES } from "@/lib/updates";
 
 export const metadata: Metadata = {
-    title: "Updates",
+    title: "Sakugaa updates",
     description: "What's new on Sakugaa",
     alternates: { canonical: "/updates" },
 };

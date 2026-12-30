@@ -3,7 +3,7 @@ import { ContactForm } from "@/components/contact-form";
 import { LinkRows } from "@/components/link-rows";
 
 export const metadata: Metadata = {
-    title: "Contact",
+    title: "Contact Sakugaa",
     description: "Write to me about Sakugaa",
     alternates: { canonical: "/contact" },
 };

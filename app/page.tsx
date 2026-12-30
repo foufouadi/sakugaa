@@ -29,11 +29,11 @@ const SITE = {
 /** L'aperçu du lien montre le clip vedette. */
 export async function generateMetadata(): Promise<Metadata> {
     const image = (await getTrending().catch(() => null))?.clips[0]?.frame;
-    const title = 'Anime sakuga clips | Sakugaa';
+    const title = 'Anime sakuga clips on Sakugaa';
     const description = 'The best animated scenes in anime, and who drew them';
     const images = image ? { images: [{ url: image }] } : {};
     return {
-        title: { absolute: title },
+        title,
         description,
         alternates: { canonical: '/' },
         openGraph: { title, description, url: '/', siteName: 'Sakugaa', type: 'website', locale: 'en_US', ...images },

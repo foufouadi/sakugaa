@@ -32,7 +32,7 @@ const smallPage = (title: string, text: string, headers: Record<string, string>,
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} | Sakugaa</title>
+<title>${title}</title>
 <style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0a0b;color:#fafafa;font:16px/1.6 system-ui,sans-serif}
 main{max-width:26rem;padding:2rem;text-align:center}

@@ -5,7 +5,7 @@ import { Cup, KOFI } from "@/components/kofi";
 import { LinkRows, type LinkRow } from "@/components/link-rows";
 
 export const metadata: Metadata = {
-    title: "About",
+    title: "About Sakugaa",
     description: "Who makes Sakugaa and how to reach me",
 };
 
