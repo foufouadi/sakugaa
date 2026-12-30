@@ -248,9 +248,7 @@ export function suggest(index: TagIndex, text: string, allowed: (name: string, k
     const byCount = [...via.keys(), ...people.keys()].sort((a, b) => b[2] - a[2]);
     // « mob p » : Mob Psycho 100 passe avant un épisode spécial presque vide dont l'étiquette commence pareil.
     const famous = byCount.filter(entry => nameKey(via.get(entry) ?? '').startsWith(query) && entry[2] >= (starts[0]?.[2] ?? Infinity) * OBSCURE);
-    // « ghibli » : les films du studio passent avant les étiquettes qui commencent pareil.
-    const same = byCount.filter(entry => nameKey(via.get(entry) ?? '') === query);
-    return [...new Set([...(exact && ok(exact) ? [exact] : []), ...same, ...famous, ...starts, ...byCount, ...contains])].slice(0, limit).map(entry => {
+    return [...new Set([...(exact && ok(exact) ? [exact] : []), ...famous, ...starts, ...byCount, ...contains])].slice(0, limit).map(entry => {
         const other = via.get(entry) ?? people.get(entry);
         const group = index.groups.get(entry[0]);
         return { name: entry[0], kind: entry[1], count: entry[2], ...(group && { group }), ...(other && !nameKey(entry[0]).startsWith(query) ? { via: other } : {}) };
