@@ -31,8 +31,8 @@ export default function AboutPage() {
                                 making a site for it
                             </p>
                             <p>
-                                It&apos;s a little side project that I build alone, and I keep adding new tools to it. All the code
-                                is <a href="https://github.com/foufouadi/sakugaa" target="_blank" rel="noopener noreferrer" className={link}>public on GitHub</a> if
+                                It&apos;s a little side project that I build alone, and I keep adding new tools to it. It&apos;s all open
+                                source, the code is <a href="https://github.com/foufouadi/sakugaa" target="_blank" rel="noopener noreferrer" className={link}>on GitHub</a> if
                                 you&apos;re curious. I hope you like it
                             </p>
                             <p>

@@ -24,6 +24,10 @@ You can save clips to your favorites. With a Google account, they follow you on 
 
 Next.js 16, React 19, TypeScript and Tailwind CSS, running on Cloudflare Workers through [OpenNext](https://opennext.js.org/cloudflare), with D1 for accounts, favorites and comments.
 
+## License
+
+The code is open source under the [AGPL-3.0](./LICENSE): you can reuse it, and if you run a modified version as a site, you share its code too. The clips are not covered by it.
+
 ## Credits
 
 The clips belong to their studios and rights holders, and their credits to the Sakugabooru community.
