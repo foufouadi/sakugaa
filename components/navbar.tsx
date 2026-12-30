@@ -1,6 +1,6 @@
 "use client"
 
-import { Heart, Menu, Plus, UserRound, X, ArrowRight } from "lucide-react"
+import { Heart, Menu, Plus, UserRound, X } from "lucide-react"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -13,14 +13,18 @@ import { useAccount } from "@/lib/account"
 import { recordVisit } from "@/lib/nav-history"
 
 const navLinks = [
-    { name: "Home", href: "/", desc: "Featured cuts & search" },
-    { name: "Clips", href: "/animations", desc: "Browse all sakuga clips" },
-    { name: "Trending", href: "/trending", desc: "Top clips of the week and month" },
-    { name: "Anime", href: "/anime", desc: "Most popular anime right now" },
-    { name: "Animators", href: "/artists", desc: "Discover key animators" },
-    { name: "Updates", href: "/updates", desc: "What's new on the site" },
-    { name: "About", href: "/about", desc: "Who makes it & how to reach me" },
+    { name: "Home", href: "/" },
+    { name: "Clips", href: "/animations" },
+    { name: "Trending", href: "/trending" },
+    { name: "Anime", href: "/anime" },
+    { name: "Animators", href: "/artists" },
+    { name: "Updates", href: "/updates" },
+    { name: "About", href: "/about" },
 ]
+
+/** Dans le menu du téléphone : les pages de clips l'une sous l'autre, les autres sur une seule ligne en bas. */
+const CLIP_PAGES = 5
+const other = "flex h-12 items-center text-base font-medium text-muted-foreground active:text-foreground aria-[current]:text-foreground"
 
 /** « posting » : tout le monde peut poster un clip en ce moment. */
 export function Navbar({ posting }: { posting: boolean }) {
@@ -234,26 +238,28 @@ export function Navbar({ posting }: { posting: boolean }) {
                     />
                     <div
                         id="mobile-menu"
-                        className={`fixed top-0 left-0 right-0 z-50 lg:hidden bg-card border-b border-border rounded-b-3xl shadow-2xl pt-20 pb-6 px-4 transition-[transform,opacity] duration-260 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                        className={`fixed top-0 left-0 right-0 z-50 lg:hidden bg-card border-b border-border rounded-b-3xl shadow-2xl max-h-dvh overflow-y-auto overscroll-contain pt-[5.25rem] pb-3 px-5 md:px-10 transition-[transform,opacity] duration-260 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                             menuVisible ? 'translate-y-0 opacity-100' : '-translate-y-4 opacity-0'
                         }`}
                     >
-                        <div className="flex flex-col gap-1">
-                            {[...navLinks, ...(posting ? [{ name: 'Post a clip', href: '/posts/new', desc: 'Share a cut you love' }] : [])].map((link) => (
-                                <Link
-                                    key={link.name}
-                                    href={link.href}
-                                    prefetch={false}
-                                    onClick={close}
-                                    className="group flex items-center justify-between px-4 py-3.5 rounded-2xl hover:bg-surface-muted transition-colors"
-                                >
-                                    <span>
-                                        <span className="block text-base font-bold text-foreground">{link.name}</span>
-                                        <span className="block text-xs text-muted-foreground mt-0.5">{link.desc}</span>
-                                    </span>
-                                    <ArrowRight className="w-4 h-4 text-muted-foreground transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
-                                </Link>
+                        {navLinks.slice(0, CLIP_PAGES).map((link, i) => (
+                            <Link
+                                key={link.name}
+                                href={link.href}
+                                prefetch={false}
+                                onClick={close}
+                                aria-current={i === activeIndex ? 'page' : undefined}
+                                className="flex h-12 items-center text-xl font-semibold tracking-tight text-foreground/70 active:text-foreground aria-[current]:text-foreground"
+                            >
+                                {link.name}
+                            </Link>
+                        ))}
+                        <div className="mt-3 flex gap-7 border-t border-border pt-2">
+                            {navLinks.slice(CLIP_PAGES).map((link, i) => (
+                                <Link key={link.name} href={link.href} prefetch={false} onClick={close} aria-current={i + CLIP_PAGES === activeIndex ? 'page' : undefined} className={other}>{link.name}</Link>
                             ))}
+                            {/* Sur les plus petits écrans, le bouton « + » du haut n'a pas la place. */}
+                            {posting && <Link href="/posts/new" prefetch={false} onClick={close} className={`${other} min-[22.5rem]:hidden`}>Post a clip</Link>}
                         </div>
                     </div>
                 </>
