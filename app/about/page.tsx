@@ -24,9 +24,13 @@ export default function AboutPage() {
             <div className="mx-auto max-w-6xl">
                 <div className="grid items-start gap-14 lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-x-20 lg:gap-y-9">
                     <div>
-                        <h1 className="text-4xl sm:text-5xl xl:text-6xl font-bold tracking-tight leading-[1.05] text-balance">Hi, I&apos;m Foued Attar, a student from Lyon</h1>
+                        <h1 className="text-4xl sm:text-5xl xl:text-6xl font-bold tracking-tight leading-[1.05] text-balance">Hi, I&apos;m Foued Attar</h1>
                         <div className="mt-7 max-w-md space-y-4 text-lg leading-relaxed">
-                            <p>I love animation and sakuga, so I made this site. I build it alone and keep adding new tools to it</p>
+                            <p>
+                                I&apos;m a French dev, still a student, and I live in Lyon. I love animation and sakuga, so I ended up
+                                making a site for it
+                            </p>
+                            <p>It&apos;s a little side project that I build alone, and I keep adding new tools to it. I hope you like it</p>
                             <p>
                                 If you enjoy using it, you can <a href={KOFI} target="_blank" rel="noopener noreferrer" className={link}>leave me a tip</a> to
                                 say thanks for the work. Even without that, thanks for using it!
