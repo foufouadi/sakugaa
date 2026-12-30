@@ -44,9 +44,16 @@ function popularHref(kind: Kind, period: Period, page = 1) {
 
 export function popularMetadata(kind: Kind, period: Period, page: number): Metadata {
     const { what } = KINDS[kind];
-    return {
-        title: `Popular ${what} this ${period}` + (page > 1 ? `, page ${page}` : ''),
+    const text = kind === 'artist' ? {
+        title: 'Anime animators and their best sakuga clips' + (period === DEFAULT_PERIOD.artist ? '' : `, this ${period}`),
+        description: `The most popular anime animators this ${period}. Search any of them to watch all their sakuga clips frame by frame.`,
+    } : {
+        title: `Popular ${what} this ${period}`,
         description: `The ${what} with the best-rated sakuga clips of the ${period}. Search any of them to watch all their animation cuts.`,
+    };
+    return {
+        title: text.title + (page > 1 ? `, page ${page}` : ''),
+        description: text.description,
         alternates: { canonical: popularHref(kind, period, page) },
         ...(page > 1 || period !== DEFAULT_PERIOD[kind] ? { robots: { index: false, follow: true } } : {}),
     };

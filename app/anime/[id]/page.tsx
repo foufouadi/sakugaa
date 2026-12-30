@@ -11,6 +11,9 @@ import { getClips, resolveAnime } from '@/lib/sakuga';
 
 export const dynamic = 'force-dynamic';
 
+/** Films dont le nom court perd celui de la série, que les gens tapent dans Google : « Conan Movie 29 ». */
+const FULL_IN_SEARCH = /^(detective_conan|my_hero_academia|naruto_shippuuden)_movie/;
+
 interface PageProps {
     params: Promise<{ id: string }>;
     searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -19,8 +22,9 @@ interface PageProps {
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
     const resolved = await resolveAnime((await params).id);
     if (!resolved) return { title: 'Anime not found', robots: { index: false } };
-    const name = prettyTag(resolved.tag);
-    const full = fullTitle(resolved.tag);
+    const long = fullTitle(resolved.tag);
+    const name = long && FULL_IN_SEARCH.test(resolved.tag) ? long : prettyTag(resolved.tag);
+    const full = long === name ? null : long;
     const state = parseListState(await searchParams);
     return {
         title: `${name} sakuga: best animation cuts` + (state.page > 1 ? `, page ${state.page}` : ''),
