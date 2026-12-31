@@ -41,11 +41,11 @@ export interface Route {
 const ALONG = -2;
 const START = -1;
 
-/** « tables » : une par cadrage, le plus probable d'abord ; « known » : dessins montrés, -1 pour une image qui n'en a pas. */
-export function routeThrough(tables: Table[], known: Map<number, number>, images: number): Route {
+/** « tables » : une par cadrage, le plus probable d'abord ; « sure » : les suivants qui sont aussi sûrs que lui ; « known » : dessins montrés, -1 pour une image qui n'en a pas. */
+export function routeThrough(tables: Table[], known: Map<number, number>, images: number, sure = 1): Route {
     const fits = new Float32Array(tables[0]!.excess.length).fill(FLOOR);
     tables.forEach(({ excess, deviation }, at) => {
-        const less = at ? OTHER_FRAMING : 0;
+        const less = at < sure ? 0 : OTHER_FRAMING;
         for (let cell = 0; cell < fits.length; cell++) fits[cell] = Math.min(CAP, Math.max(fits[cell]!, excess[cell]! / deviation - less));
     });
     const drawings = fits.length / images;

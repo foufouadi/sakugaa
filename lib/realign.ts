@@ -41,12 +41,12 @@ const TRIM = 4;
 const EXTEND = 16;
 
 /** Passages de tout le clip, en passant par les images montrées. */
-async function linesThrough({ a, b, cuts, run }: Scene, marks: Mark[], framings: Framing[]): Promise<{ lines: Line[]; route: Route }> {
+async function linesThrough({ a, b, cuts, run }: Scene, marks: Mark[], framings: Framing[], sure: number): Promise<{ lines: Line[]; route: Route }> {
     const ratio = ratioOf(a.images[0]!);
     const { features } = await run.search({ images: samplesOf(a), framing: wholeFraming, ratio });
     const known = new Map(marks.map(({ image, drawing }) => [sampleOf(a, image), drawing === null ? -1 : sampleOf(b, drawing)]));
     const tables = await Promise.all(framings.map(async framing => (await run.search({ images: samplesOf(b), framing, ratio, against: features })).found!.table));
-    const route = routeThrough(tables, known, features.length);
+    const route = routeThrough(tables, known, features.length, sure);
 
     const lines: Line[] = [];
     a.images.forEach((_, image) => {
@@ -271,6 +271,57 @@ function emptyAround([first, last]: Shot, { image }: Mark, points: Point[]): Sho
     return [before ? image : first, after ? image : last];
 }
 
+/** Cadrages différents essayés pour tout le clip : chacun prend du temps. */
+const MAX_FRAMINGS = 3;
+const sameFraming = (one: Framing, other: Framing) => one.kind === other.kind && Math.abs(one.zoom - other.zoom) < 0.05 && Math.abs(one.dx - other.dx) < 0.05 && Math.abs(one.dy - other.dy) < 0.05;
+
+/**
+ * Autour de l'image montrée, là où la recherche n'a rien reconnu : dans un même plan, la suite des dessins est la suite de
+ * l'animation. Ils continuent donc au même rythme, jusqu'à un changement de plan de l'un ou de l'autre, un passage déjà
+ * trouvé, ou une image que le visiteur a dite sans dessin. « now » est complété sur place ; renvoie les images changées.
+ */
+export function carryOn(scene: Pick<Scene, 'a' | 'b' | 'cuts' | 'drawnCuts'>, now: number[], shown: Point, points: Point[], isBare: (image: number) => boolean): Shot | null {
+    const { a, b, drawnCuts } = scene;
+    const shot = shotOf(scene, shown.image);
+    const sceneAt = (drawing: number) => drawnCuts.findLastIndex(cut => cut <= drawing);
+    const offsetOf = ({ image, drawing }: Point) => middleOf(b, drawing) - middleOf(a, image);
+    const own = points.filter(point => within(shot, point.image) && sceneAt(point.drawing) === sceneAt(shown.drawing)).sort((x, y) => x.image - y.image);
+    // Des dessins à leur propre rythme : au-delà des images montrées, on ne sait pas comment ils avancent.
+    const uneven = own.some(point => Math.abs(offsetOf(point) - offsetOf(shown)) > SLACK * FRAME);
+    if (own.some((point, at) => at && point.drawing < own[at - 1]!.drawing)) return null;
+    const knots = own.map(({ image, drawing }): Knot => [middleOf(a, image), middleOf(b, drawing)]);
+    const area: Shot = uneven ? [own[0]!.image, own.at(-1)!.image] : shot;
+    const edges = ([1, -1] as const).map(toward => {
+        let [edge, anchor, ended] = [shown.image, shown, false];
+        /** Dessins mal placés, à rebours de celui qu'il a montré : leur suite l'est aussi. */
+        let wrong = -1;
+        for (let image = shown.image + toward; within(area, image) && !isBare(image); image += toward) {
+            const time = placeOf(knots, middleOf(a, image));
+            const target = time < 0 || time >= b.starts.at(-1)! ? -1 : imageAt(b, time);
+            ended ||= target < 0 || sceneAt(target) !== sceneAt(shown.drawing);
+            const old = now[image]!;
+            const isOwn = points.some(point => point.image === image);
+            const backward = old >= 0 && !isOwn && sceneAt(old) === sceneAt(shown.drawing)
+                && ((old - shown.drawing) * toward <= 0 ? Math.abs(old - target) > SLACK : wrong >= 0 && Math.abs(old - wrong) <= SLACK);
+            wrong = backward ? old : -1;
+            if (ended && !backward) break;
+            if (old >= 0 && !backward) {
+                // Il rejoint des dessins déjà trouvés : ceux d'entre deux avancent de l'un à l'autre.
+                if (sceneAt(old) === sceneAt(shown.drawing) && old !== target) {
+                    for (let at = anchor.image + toward; at !== image; at += toward) now[at] = Math.round(anchor.drawing + (old - anchor.drawing) * (at - anchor.image) / (image - anchor.image));
+                }
+                if (Math.abs(old - target) > SLACK) break;
+                anchor = { image, drawing: old };
+                continue;
+            }
+            now[image] = ended ? -1 : target;
+            edge = image;
+        }
+        return edge;
+    });
+    return edges.some(edge => edge !== shown.image) ? [edges[1]!, edges[0]!] : null;
+}
+
 /** Écart, en images, au-dessous duquel un calage est déjà le bon. */
 const CLOSE = 2;
 /** Un dessin ne sert pas à deux endroits : moins d'images que ça en double, c'est seulement un bord qui a glissé. */
@@ -311,16 +362,30 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
     // Aucun dessin montré, et aucun ailleurs : il n'y a rien à calculer.
     if (!points.length && !drawn.length) return;
     const kept = drawing === null ? null : keptIn(scene, shot, points, shown, before);
+    const bare = chosen.filter(mark => mark.drawing === null).flatMap(bareWith);
     if (kept) {
-        if (kept.some((other, at) => other !== before[shot[0] + at]))
-            pieces = replacePart(pieces, { from: a.starts[shot[0]]!, to: a.starts[shot[1] + 1]! }, piecesOf([...Array.from({ length: shot[0] }, () => -1), ...kept], a.starts, b.starts));
+        const whole = [...before];
+        whole.splice(shot[0], kept.length, ...kept);
+        carryOn(scene, whole, { image: shown, drawing: drawing! }, points, image => bare.includes(image));
+        const own = whole.slice(shot[0], shot[1] + 1);
+        if (own.some((other, at) => other !== before[shot[0] + at]))
+            pieces = replacePart(pieces, { from: a.starts[shot[0]]!, to: a.starts[shot[1] + 1]! }, piecesOf([...Array.from({ length: shot[0] }, () => -1), ...own], a.starts, b.starts));
         return onStep(1, { pieces, more: false });
     }
     const guides = points.length ? points.filter(({ image }) => image === shown) : drawn.filter(({ image }) => !within(shot, image));
     const guide = guides.length ? guides : points.length ? points : drawn;
     const framing = await framingOf(scene, [0, a.images.length - 1], guide.filter((_, at) => at % Math.ceil(guide.length / SAMPLED) === 0));
 
-    const { lines, route } = await linesThrough(scene, chosen, [framing, wholeFraming]);
+    // Les autres scènes montrées ont parfois un autre cadrage : une feuille en quatre cases, puis une image entière.
+    const sceneAt = (other: number) => scene.drawnCuts.findLastIndex(cut => cut <= other);
+    const otherScenes = new Map(points.filter(point => drawing === null || sceneAt(point.drawing) !== sceneAt(drawing)).map(point => [sceneAt(point.drawing), point]));
+    const framings = [framing];
+    for (const point of otherScenes.values()) {
+        const found = await framingOf(scene, shotOf(scene, point.image), [point]);
+        if (framings.length < MAX_FRAMINGS && !framings.some(known => sameFraming(known, found))) framings.push(found);
+    }
+
+    const { lines, route } = await linesThrough(scene, chosen, [...framings, wholeFraming], framings.length);
     let more = false;
     let [step, steps] = [1, 1];
     const now = [...before];
@@ -337,7 +402,6 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
     const steadyShot: Shot | null = steady && [steady.first, steady.first + steady.drawings.length - 1];
     const own = drawing === null ? null : steadyShot ? { first: steadyShot[0], last: steadyShot[1], sure: steadyShot } : passageAt(lines, shown) ?? { first: shot[0], last: shot[1], sure: shot };
     const had = ([first, last]: Shot) => before.slice(first, last + 1).some(other => other >= 0);
-    const bare = chosen.filter(mark => mark.drawing === null).flatMap(bareWith);
     const parts = own && !steady ? partsOf(scene, own, image => !bare.includes(image) && (!had(shot) || had(shotOf(scene, image)))) : [];
 
     // Les autres morceaux : ceux qui avaient la même erreur que l'image montrée, et ceux qui vont nettement mieux ailleurs.
@@ -426,7 +490,6 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
      * l'animation, ou l'inverse. C'est l'ancien calage qui se trompait de moment, sauf si la scène se répète vraiment.
      */
     const dropBackward = () => {
-        const sceneAt = (other: number) => scene.drawnCuts.findLastIndex(cut => cut <= other);
         const shownScenes = placed.map(point => sceneAt(point.drawing));
         const [lowest, highest] = [Math.min(...shownScenes), Math.max(...shownScenes)];
         const isBackward = (image: number) => {
@@ -454,6 +517,24 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
             const here = mean(run.map(image => fit(image, now[image]!)));
             if (here < Math.max(EXPECTED, there * AS_GOOD, atHome(run) * AS_GOOD)) put([first, last], run.map(() => -1));
             first = last;
+        }
+    };
+    /**
+     * Des dessins qui débordent de quelques images sur le plan d'à côté, sans changer de scène ni le remplir : ils
+     * s'arrêtent avec le plan montré. Sinon, la comparaison commencerait ou finirait sur des images qui n'ont rien à voir.
+     */
+    const dropOverflow = () => {
+        for (const [toward, edge] of [[-1, shot[0]], [1, shot[1]]] as const) {
+            if (now[edge]! < 0) continue;
+            const run: number[] = [];
+            for (let image = edge + toward; now[image] !== undefined && now[image]! >= 0 && sceneAt(now[image]!) === sceneAt(now[edge]!) && run.length <= EXTEND; image += toward) run.push(image);
+            // Plus long, reconnu, ou déjà là avant ce choix : ce n'est pas un débordement.
+            if (!run.length || run.length > EXTEND || run.some(image => placed.some(point => point.image === image) || before[image] === now[image])) continue;
+            // Un petit plan qui a tous ses dessins, et leur ressemble : il est à eux.
+            const next = shotOf(scene, edge + toward);
+            const isWhole = run.at(-1) === next[toward > 0 ? 1 : 0];
+            if (isWhole && run.reduce((sum, image) => sum + route.fit(sampleOf(a, image), sampleOf(b, now[image]!)), 0) / run.length >= EXPECTED) continue;
+            put([Math.min(...run), Math.max(...run)], run.toSorted((x, y) => x - y).map(image => (before[image]! >= 0 && sceneAt(before[image]!) !== sceneAt(now[edge]!) ? before[image]! : -1)));
         }
     };
     /** Entre deux images montrées, un trou très court fait partie du passage : ses dessins avancent d'un bord à l'autre. */
@@ -494,5 +575,11 @@ export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[],
         dropTwice();
         dropBackward();
         fillHoles();
+        if (drawing !== null) dropOverflow();
+        if (drawing !== null) {
+            const next = [...now];
+            const part = carryOn(scene, next, { image: shown, drawing }, points, image => bare.includes(image));
+            if (part) put(part, next.slice(part[0], part[1] + 1));
+        }
     }
 }

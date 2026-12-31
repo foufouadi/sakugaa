@@ -96,6 +96,15 @@ export function likelyFramings(drawings: number, animation: number): Framing[] {
     return [...[1, 0.92, 0.85, 0.78].map(crop), ...[1, 0.85, 0.7].map(whole)];
 }
 
+/** Feuille partagée en deux ou en quatre cases, qui montrent chacune la même scène à une étape différente : les places d'une case. */
+export function panelFramings(sheet: number, animation: number): Framing[] {
+    const zoom = 0.5;
+    // Cases collées au milieu de la feuille, avec des bandes noires autour, ou réparties sur toute la hauteur.
+    const beside = zoom * sheet / animation / 2;
+    const heights = [...new Set([0, beside, -beside, 0.25, -0.25])];
+    return [-0.25, 0.25].flatMap(dx => heights.map((dy): Framing => ({ kind: 'crop', zoom, dx, dy })));
+}
+
 export interface Fit { framing: Framing; value: number }
 
 /** Cherche le cadrage exact, un réglage après l'autre. */

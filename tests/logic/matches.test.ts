@@ -1,9 +1,11 @@
 /** Les calages gardés et leur correction par les visiteurs. */
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { parseFixes, parseRecord, sameRecord, type MatchRecord } from '../../lib/match-record';
 import { cleanBudgets } from '../../server/day-budget';
 import type { AccountEnv } from '../../server/env';
-import { cleanMatches, listMatches, matchResponse } from '../../server/matches';
+import { sha256 } from '../../server/crypto';
+import { acceptFix, cleanMatches, fixedReports, keepMatch, listMatches, matchResponse, seeFixedReports } from '../../server/matches';
 import { file, memoryDatabase, same } from './tools';
 
 const [ANNA, BOB, CLEO, DAVE] = ['203.0.113.1', '203.0.113.2', '203.0.113.3', '203.0.113.4'];
@@ -12,6 +14,7 @@ interface Answer { result: { pieces: { offset: number }[] } | null; trial?: stri
 
 // Une seule base, comme sur le site : ses tables ne sont créées qu'une fois. Chaque essai a sa propre paire de clips.
 const { sqlite, db, value } = memoryDatabase();
+sqlite.exec(readFileSync(new URL('../../migrations/0001_accounts.sql', import.meta.url), 'utf8'));
 let pairs = 0;
 function site() {
     const env = { DB: db, ACCOUNT_KEY: 'k'.repeat(40), ACCOUNT_LIMIT: { limit: async () => ({ success: true }) } } as unknown as AccountEnv;
@@ -61,6 +64,46 @@ describe('Calages gardés', () => {
         await cleanBudgets(env);
         await cleanMatches(env);
         same((await see(BOB)).result?.pieces[0]?.offset, 1.5);
+    });
+});
+
+describe('Merci à qui a signalé', () => {
+    const signedIn = async (id: string) => {
+        sqlite.prepare('INSERT OR IGNORE INTO users (id, google_key, name, created_at) VALUES (?, ?, ?, 0)').run(id, id, id);
+        sqlite.prepare('INSERT OR REPLACE INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, 0, 4000000000)').run(await sha256(`jeton-${id}`), id);
+        return { cookie: `__Host-session=jeton-${id}` };
+    };
+    const saidNo = async (pair: string, env: AccountEnv, headers: Record<string, string>, ip: string, more: object = { good: false }) => {
+        const url = new URL('https://sakugaa.com/api/match/feedback');
+        const request = new Request(url, { method: 'POST', headers: { ...headers, 'cf-connecting-ip': ip, origin: url.origin, 'content-type': 'application/json' }, body: JSON.stringify({ pair, clips: [1, 2], ...more }) });
+        same((await matchResponse(request, url, env))!.status, 200);
+    };
+    const open = () => {
+        const { env, ...rest } = site();
+        return { ...rest, env: { ...env, GOOGLE_CLIENT_ID: 'g', GOOGLE_CLIENT_SECRET: 'g', ADMIN_ID: 'chef' } as unknown as AccountEnv };
+    };
+    it('avec un compte, prévenu une fois la correction acceptée, pas avant', async () => {
+        const { env, pair, send, fix } = open();
+        await send(ANNA, at(1.5));
+        await saidNo(pair, env, await signedIn('lea'), BOB);
+        await saidNo(pair, env, await signedIn('chef'), DAVE);
+        await saidNo(pair, env, {}, CLEO);
+        same(await fixedReports(db, 'lea'), [], 'pas encore corrigé');
+        await fix(CLEO, 2);
+        same(await acceptFix(db, pair, [1, 2], String(value(`SELECT voter FROM match_fixes WHERE pair = '${pair}'`))), true);
+        same((await fixedReports(db, 'lea')).map(({ clipId, otherId, seen }) => [clipId, otherId, seen]), [[1, 2, false]]);
+        same(value(`SELECT COUNT(*) FROM match_thanks WHERE pair = '${pair}'`), 1, 'ni l\'administrateur, ni les visiteurs sans compte');
+        await seeFixedReports(db, 'lea');
+        same((await fixedReports(db, 'lea'))[0]?.seen, true);
+        sqlite.exec("DELETE FROM users WHERE id = 'lea'");
+        same(value(`SELECT COUNT(*) FROM match_thanks WHERE pair = '${pair}'`), 0, 'le compte supprimé emporte tout');
+    });
+    it('rien à annoncer si le calage était bon', async () => {
+        const { env, pair, send } = open();
+        await send(ANNA, at(1.5));
+        await saidNo(pair, env, await signedIn('max'), BOB);
+        same(await keepMatch(new Request('https://sakugaa.com/'), env, db, pair, [1, 2]), true);
+        same(await fixedReports(db, 'max'), []);
     });
 });
 

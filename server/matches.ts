@@ -61,6 +61,9 @@ function prepare(db: Database): Promise<unknown> {
         // Qui a ouvert quelle comparaison : une ligne par connexion, pour compter des personnes.
         db.prepare(`CREATE TABLE IF NOT EXISTS match_opens (pair TEXT NOT NULL, voter TEXT NOT NULL, left_id INTEGER NOT NULL, right_id INTEGER NOT NULL,
             at INTEGER NOT NULL, PRIMARY KEY (pair, voter)) WITHOUT ROWID`),
+        // Personnes connectées qui ont signalé ce calage, pour leur dire merci quand il est corrigé (« fixed_at »).
+        db.prepare(`CREATE TABLE IF NOT EXISTS match_thanks (pair TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, left_id INTEGER NOT NULL,
+            right_id INTEGER NOT NULL, at INTEGER NOT NULL, fixed_at INTEGER, seen INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (pair, user_id)) WITHOUT ROWID`),
         // Avant, ce que les visiteurs avaient confirmé était noté à part.
         db.prepare('CREATE TABLE IF NOT EXISTS match_checked (pair TEXT PRIMARY KEY, version INTEGER NOT NULL) WITHOUT ROWID'),
         db.prepare('UPDATE matches SET verified = 2 WHERE verified = 0 AND EXISTS (SELECT 1 FROM match_checked c WHERE c.pair = matches.pair AND c.version = matches.version)'),
@@ -175,7 +178,7 @@ async function answer(request: Request, body: Record<string, unknown>, pair: str
             WHERE EXISTS (SELECT 1 FROM match_trials WHERE pair = ?1 AND id = ?3)`).bind(pair, voter, trial, now()).run();
         // Une ligne par connexion : la même personne ne compte pas deux fois.
         const agreed = await db.prepare('SELECT COUNT(*) AS people FROM match_agreed WHERE pair = ? AND trial = ?').bind(pair, trial).first<{ people: number }>();
-        if ((agreed?.people ?? 0) >= ENOUGH_GOOD) await db.batch([store(db, pair, clips, record, 2), ...forget(db, pair)]);
+        if ((agreed?.people ?? 0) >= ENOUGH_GOOD) await db.batch([store(db, pair, clips, record, 2), ...forget(db, pair), thank(db, pair)]);
         return json({ ok: true });
     }
     const fixes = good ? null : parseFixes(body.fixes);
@@ -203,8 +206,32 @@ async function answer(request: Request, body: Record<string, unknown>, pair: str
             AND (SELECT SUM(good) FROM match_feedback WHERE pair = ?1) >= ?3 AND (SELECT SUM(1 - good) FROM match_feedback WHERE pair = ?1) = 0`)
             .bind(pair, MATCH_VERSION, ENOUGH_GOOD));
     }
+    // Sans compte, personne à prévenir ; l'administrateur, lui, sait ce qu'il corrige.
+    const user = isReady(env) ? await currentUser(request, env) : null;
+    if (user && !user.admin) {
+        statements.push(good ? db.prepare('DELETE FROM match_thanks WHERE pair = ? AND user_id = ? AND fixed_at IS NULL').bind(pair, user.id)
+            : db.prepare('INSERT OR REPLACE INTO match_thanks (pair, user_id, left_id, right_id, at) VALUES (?, ?, ?, ?, ?)').bind(pair, user.id, ...clips, now()));
+    }
     await db.batch(statements);
     return json({ ok: true });
+}
+
+/** Le calage signalé est corrigé : ceux qui l'avaient dit le verront sur leur compte. */
+const thank = (db: Database, pair: string) => db.prepare('UPDATE match_thanks SET fixed_at = ?1, at = ?1 WHERE pair = ?2 AND fixed_at IS NULL').bind(now(), pair);
+/** Rien n'a été corrigé : il n'y a rien à annoncer. */
+const unthank = (db: Database, pair: string) => db.prepare('DELETE FROM match_thanks WHERE pair = ? AND fixed_at IS NULL').bind(pair);
+
+export interface FixedReport { clipId: number; otherId: number; createdAt: number; seen: boolean }
+/** Calages signalés par cette personne, et corrigés depuis. */
+export async function fixedReports(db: Database, userId: string): Promise<FixedReport[]> {
+    await prepare(db);
+    const { results } = await db.prepare(`SELECT left_id AS clipId, right_id AS otherId, fixed_at AS createdAt, seen FROM match_thanks
+        WHERE user_id = ? AND fixed_at IS NOT NULL ORDER BY fixed_at DESC LIMIT 30`).bind(userId).all<Omit<FixedReport, 'seen'> & { seen: number }>();
+    return results.map(row => ({ ...row, seen: row.seen === 1 }));
+}
+export async function seeFixedReports(db: Database, userId: string): Promise<void> {
+    await prepare(db);
+    await db.prepare('UPDATE match_thanks SET seen = 1 WHERE user_id = ? AND fixed_at IS NOT NULL AND seen = 0').bind(userId).run();
 }
 
 /** Répond à /api/match ; null pour tout le reste du site. */
@@ -322,7 +349,7 @@ const forget = (db: Database, pair: string) => TEMPORARY.map(table => db.prepare
 /** Décision prise à la main : ces deux vidéos ne vont pas ensemble. */
 export async function refuseMatch(db: Database, pair: string, clips: Clips): Promise<void> {
     await prepare(db);
-    await db.batch([store(db, pair, clips, { pieces: null }, 1), ...forget(db, pair)]);
+    await db.batch([store(db, pair, clips, { pieces: null }, 1), ...forget(db, pair), unthank(db, pair)]);
 }
 
 /** Le calage gardé est oublié : la recherche repart de zéro chez les prochains visiteurs. */
@@ -337,7 +364,7 @@ export async function keepMatch(request: Request, env: AccountEnv, db: Database,
     const row = await stored(db, pair);
     const result = row ? JSON.parse(row.result) as MatchRecord : await waitingResult(db, pair, await voterOf(request, env, pair));
     if (!result) return false;
-    await db.batch([store(db, pair, clips, result, 1), ...forget(db, pair)]);
+    await db.batch([store(db, pair, clips, result, 1), ...forget(db, pair), unthank(db, pair)]);
     return true;
 }
 
@@ -347,7 +374,7 @@ export async function acceptFix(db: Database, pair: string, clips: Clips, voter:
     const row = await db.prepare('SELECT result FROM match_fixes WHERE pair = ? AND voter = ?').bind(pair, voter).first<{ result: string }>();
     const record = row && parseRecord(JSON.parse(row.result));
     if (!record) return false;
-    await db.batch([store(db, pair, clips, record, 1), ...forget(db, pair)]);
+    await db.batch([store(db, pair, clips, record, 1), ...forget(db, pair), thank(db, pair)]);
     return true;
 }
 
@@ -356,5 +383,5 @@ export async function cleanMatches(env: AccountEnv): Promise<void> {
     const db = env.DB;
     if (!db) return;
     await prepare(db);
-    await db.batch([...TEMPORARY, 'match_opens'].map(table => db.prepare(`DELETE FROM ${table} WHERE at < ?`).bind(now() - KEEP_SECONDS)));
+    await db.batch([...TEMPORARY, 'match_opens', 'match_thanks'].map(table => db.prepare(`DELETE FROM ${table} WHERE at < ?`).bind(now() - KEEP_SECONDS)));
 }

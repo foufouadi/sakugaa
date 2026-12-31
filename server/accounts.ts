@@ -17,7 +17,7 @@ import { saveAvatar, serveAvatar } from './avatar';
 import { allowed, isReady, siteOrigin, type AccountEnv, type ReadyEnv } from './env';
 import { finishLogin, startLogin } from './google';
 import { fail, json, readJson as readBody } from './http';
-import { acceptFix, findClips, keepMatch, listMatches, parseClips, redoMatch, refuseMatch } from './matches';
+import { acceptFix, findClips, fixedReports, keepMatch, listMatches, parseClips, redoMatch, refuseMatch, seeFixedReports } from './matches';
 import { PERIODS } from './period';
 import { LIKES_PATH, likesResponse } from './likes';
 import { isPublished, moderatePosts, postsResponse, removePostsOf, servePostFile, unseenAnswers } from './posts';
@@ -189,14 +189,14 @@ async function writeComment(request: Request, env: ReadyEnv, user: SessionUser, 
 
 async function notifications(request: Request, action: string | undefined, env: ReadyEnv, user: SessionUser): Promise<Response> {
     if (request.method === 'GET' && !action) {
-        const { results } = await env.DB.prepare(`
+        const [{ results }, fixed] = await Promise.all([env.DB.prepare(`
             SELECT c.id, c.clip_id AS clipId, c.body, c.created_at AS createdAt, u.name, a.id AS avatar, n.seen
             FROM notifications n JOIN comments c ON c.id = n.comment_id JOIN users u ON u.id = c.user_id LEFT JOIN avatars a ON a.user_id = u.id
-            WHERE n.user_id = ? AND u.banned = 0 ORDER BY n.comment_id DESC LIMIT 30`).bind(user.id).all<{ seen: number }>();
-        return json({ notifications: results.map(row => ({ ...row, seen: row.seen === 1 })) });
+            WHERE n.user_id = ? AND u.banned = 0 ORDER BY n.comment_id DESC LIMIT 30`).bind(user.id).all<{ seen: number }>(), fixedReports(env.DB, user.id)]);
+        return json({ notifications: results.map(row => ({ ...row, seen: row.seen === 1 })), fixed });
     }
     if (request.method === 'POST' && action === 'seen') {
-        await env.DB.prepare('UPDATE notifications SET seen = 1 WHERE user_id = ? AND seen = 0').bind(user.id).run();
+        await Promise.all([env.DB.prepare('UPDATE notifications SET seen = 1 WHERE user_id = ? AND seen = 0').bind(user.id).run(), seeFixedReports(env.DB, user.id)]);
         return json({ ok: true });
     }
     return fail(405, 'method');
@@ -342,13 +342,14 @@ async function rename(request: Request, env: ReadyEnv, user: SessionUser): Promi
 async function me(request: Request, action: string | undefined, env: ReadyEnv, user: SessionUser | null, ctx: Context): Promise<Response> {
     if (request.method === 'GET') {
         if (!user) return json({ user: null }, 200, clearedCookies());
-        const [row, answers] = await Promise.all([
+        const [row, answers, fixed] = await Promise.all([
             env.DB.prepare(`
                 SELECT COUNT(*) AS unread FROM notifications n JOIN comments c ON c.id = n.comment_id JOIN users u ON u.id = c.user_id
                 WHERE n.user_id = ? AND n.seen = 0 AND u.banned = 0`).bind(user.id).first<{ unread: number }>(),
             unseenAnswers(env.DB, user.id),
+            fixedReports(env.DB, user.id),
         ]);
-        return json({ user: { id: user.id, name: user.name, avatar: user.avatar, admin: user.admin, unread: (row?.unread ?? 0) + answers, posting: user.admin || postingOf(ctx).open } });
+        return json({ user: { id: user.id, name: user.name, avatar: user.avatar, admin: user.admin, unread: (row?.unread ?? 0) + answers + fixed.filter(({ seen }) => !seen).length, posting: user.admin || postingOf(ctx).open } });
     }
     if (!user) return fail(401, 'signin');
     if (request.method === 'PUT' && action === 'name') return rename(request, env, user);

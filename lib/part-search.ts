@@ -3,7 +3,7 @@ import { describe, type FoundFraming, type FramingJob } from '@/lib/edges';
 import type { SearchAnswer, SearchJob } from '@/lib/edges-solve';
 import { FRAME } from '@/lib/frame-rate';
 import { drawingsOf, imageAt, lookAt, middleOf, remember, type Film, type Look, type NoteOf, type Run } from '@/lib/exact-poses';
-import { frameImage, likelyFramings, ratioOf, type Framing, type Gray } from '@/lib/framing';
+import { frameImage, likelyFramings, panelFramings, ratioOf, type Framing, type Gray } from '@/lib/framing';
 import { cutsOf, REACH, wholeFraming, type Fixed } from '@/lib/poses';
 
 export interface Point { image: number; drawing: number }
@@ -25,19 +25,24 @@ export interface Scene {
 /** Voisines de l'image montrée, au même écart : une seule paire pourrait tromper sur le cadrage. */
 const AROUND = [0, 0, -4, 4, -9, 9];
 const MIN_GAIN = 1.05;
+/** Lire une seule case de la feuille : il faut qu'elle ressemble nettement mieux que la feuille entière. */
+const PANEL_GAIN = 1.15;
 
 /** Cadrage des dessins pour lequel ils tombent sur l'animation, d'après des images dont on connaît le dessin. */
 export async function framingOf({ a, b, run }: Scene, [first, last]: Shot, points: Point[]): Promise<Framing> {
     const pairs = points.flatMap(({ image, drawing }) => AROUND.map(step => ({ image: image + step, drawing: drawing + step })))
         .filter(({ image, drawing }) => image >= first && image <= last && drawing >= 0 && drawing < b.images.length);
     const ratio = ratioOf(a.images[first]!);
-    const framings = likelyFramings(ratioOf(b.images[points[0]!.drawing]!), ratio);
+    const sheet = ratioOf(b.images[points[0]!.drawing]!);
+    const [framings, panels] = [likelyFramings(sheet, ratio), panelFramings(sheet, ratio)];
     const { likely, exact } = await run.frame({
-        kind: 'framing', ratio, likely: framings,
+        kind: 'framing', ratio, likely: [...framings, ...panels],
         own: pairs.map(({ image }) => describe(frameImage(a.images[image]!, wholeFraming, ratio))),
         drawings: pairs.map(({ drawing }) => b.images[drawing]!),
     });
-    const best = topOf(likely);
+    const best = topOf(likely.slice(0, framings.length));
+    const panel = topOf(likely.slice(framings.length));
+    if (likely[framings.length + panel]! > Math.max(likely[best]!, exact.value) * PANEL_GAIN) return panels[panel]!;
     return exact.value > likely[best]! * MIN_GAIN ? exact.framing : framings[best]!;
 }
 

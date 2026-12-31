@@ -50,6 +50,10 @@ export default function PrivacyPage() {
                     people who open that comparison, without your name, and it stays for everyone once two of them say it
                     is right.
                 </p>
+                <p>
+                    If you&apos;re signed in when you say it&apos;s off or fix it, that is kept with your account for 30 days at most, only so
+                    you can be told once it&apos;s fixed.
+                </p>
             </LegalSection>
 
             <LegalSection title="Cookies">
