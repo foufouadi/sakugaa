@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
     return (
-        <LegalPage title="Privacy" updated="December 31, 2026">
+        <LegalPage title="Privacy" updated="January 1, 2027">
             <LegalSection title="When you visit the site">
                 <p>
                     I make Sakugaa on my own, and I&apos;d like to know if it works well for the people who use it. So the site

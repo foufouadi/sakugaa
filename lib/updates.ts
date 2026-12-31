@@ -11,7 +11,7 @@ export interface Update {
 
 export const UPDATES: { date: string; items: Update[] }[] = [
     {
-        date: '2026-12-31',
+        date: '2027-01-01',
         items: [
             {
                 title: 'Just scroll',
@@ -25,7 +25,7 @@ export const UPDATES: { date: string; items: Update[] }[] = [
             },
             {
                 title: 'One profile for everything',
-                text: 'Your favorites, your likes, what you watched and what you posted are all behind the little icon up top now, and it works without an account. You can sort favorites into collections too. It\'s all private unless you make it public, then you get a link to send around',
+                text: 'Your favorites, your likes, what you watched and what you posted are all behind the little icon up top now, and it works without an account. You can sort favorites into collections too. Your favorites, likes and collections stay private unless you make them public, then you get a link to send around',
                 link: { href: '/profile', label: 'Open your profile' },
             },
             {
@@ -38,6 +38,11 @@ export const UPDATES: { date: string; items: Update[] }[] = [
                 text: 'There\'s a little camera under the video, hit it and you get that exact frame as a picture. Pretty handy if you want to draw it',
                 link: { href: '/trending', label: 'Find a good frame' },
             },
+        ],
+    },
+    {
+        date: '2026-12-31',
+        items: [
             {
                 title: 'More than 80 studios are in',
                 text: 'Yesterday it was just Ghibli, now you\'ve got MAPPA, Bones, ufotable, Kyoto Animation and a lot more. Hit Studios in Clips and pick yours. Some anime were made by a few studios, so I left those out for now. If you know who did what, hit Add a tag and tell me',
