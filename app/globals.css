@@ -229,101 +229,38 @@ html:has(dialog[open]) {
     body:has([data-bottom-bar]) { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
 }
 
-/* Un like ou un favori qu'on vient de mettre : l'icône rebondit, et un anneau s'ouvre autour. */
+/* Un like ou un favori qu'on vient de mettre : l'icône grandit d'un coup, comme un ressort. */
 @keyframes pop {
-  0% { transform: scale(0.4); }
-  45% { transform: scale(1.35); }
-  70% { transform: scale(0.9); }
+  from { transform: scale(0); }
+  40% { transform: scale(1.28); }
+  65% { transform: scale(0.92); }
+  85% { transform: scale(1.04); }
 }
 
-@keyframes pop-ring {
-  from { opacity: 0.9; transform: scale(0.3); }
-  to { opacity: 0; transform: scale(2.1); }
-}
-
-.pop { animation: pop 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
-
-.pop-ring::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 2px solid currentColor;
-  border-radius: 9999px;
-  opacity: 0;
-  pointer-events: none;
-  animation: pop-ring 0.5s ease-out;
-}
-
-/* Autour de l'icône, une couronne de points. */
-.pop-ring::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  margin: -2px;
-  border-radius: 9999px;
-  opacity: 0;
-  pointer-events: none;
-  box-shadow: 0 -20px, 14px -14px, 20px 0, 14px 14px, 0 20px, -14px 14px, -20px 0, -14px -14px;
-  animation: pop-dots 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.06s;
-}
-
-@keyframes pop-dots {
-  from { opacity: 1; transform: scale(0.3) rotate(-20deg); }
-  60% { opacity: 1; }
-  to { opacity: 0; transform: scale(1.35) rotate(15deg); }
-}
-
-/* Sous le cœur de deux touchers : une onde, et des éclats. */
-.tap-wave {
-  position: absolute;
-  top: -80px;
-  left: -80px;
-  width: 160px;
-  height: 160px;
-  border: 5px solid #fb7185;
-  border-radius: 9999px;
-  opacity: 0;
-  animation: tap-wave 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.05s;
-}
-
-@keyframes tap-wave {
-  from { opacity: 0.9; transform: scale(0.2); }
-  to { opacity: 0; transform: scale(1.25); }
-}
-
-.tap-piece {
-  position: absolute;
-  opacity: 0;
-  translate: -50% -50%;
-  animation: tap-piece 0.75s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes tap-piece {
-  from { opacity: 1; transform: translate(0, 0) scale(0.4); }
-  55% { opacity: 1; }
-  to { opacity: 0; transform: translate(var(--x), var(--y)) scale(1); }
-}
+.pop { animation: pop 0.45s cubic-bezier(0.3, 0.7, 0.4, 1); }
 
 @media (prefers-reduced-motion: reduce) {
-  .pop, .pop-ring::after, .pop-ring::before, .tap-wave, .tap-piece { animation: none; }
+  .pop { animation: none; }
 }
 
-/* Le lecteur image par image s'ouvre par-dessus le fil. */
-.study { animation: study 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+/* La carte d'un clip monte du bas, par-dessus le fil. */
+.study { animation: study 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+.study-back { animation: study-back 0.3s ease-out; }
 
 @keyframes study {
-  from { opacity: 0; transform: scale(0.97); }
+  from { transform: translateY(100%); }
+}
+
+@keyframes study-back {
+  from { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .study { animation: none; }
+  .study, .study-back { animation: none; }
 }
 
 /* Le fond coloré du fil : éteint d'un coup quand on défile, rallumé doucement à l'arrivée. */
-.feed-glow { opacity: 0.4; transition: opacity 0.6s ease-out 0.05s; }
+.feed-glow { opacity: 0.55; transition: opacity 0.6s ease-out 0.05s; }
 [data-moving] .feed-glow { visibility: hidden; opacity: 0; transition: none; }
 
 /* La place de la vidéo dans le fil : sous le menu et le choix du haut, qui ne passent jamais dessus. En largeur, le choix et les boutons sont sur les côtés. */

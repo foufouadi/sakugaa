@@ -12,7 +12,7 @@ export const KINDS = { animation: 'Animation', drawings: 'Drawings', both: 'Both
 export type Kind = keyof typeof KINDS;
 
 /** Le reste d'un clip, demandé quand on ouvre son lecteur dans le fil. */
-export type ClipFacts = Pick<ClipDetail, 'tags' | 'source' | 'fileUrl' | 'fileSize' | 'ext'> & { comparable: boolean };
+export type ClipFacts = Pick<ClipDetail, 'tags' | 'source' | 'fileUrl' | 'fileSize' | 'ext' | 'versions'>;
 
 /** Un de chaque, tour à tour, puis le reste de la plus longue. */
 export const alternate = <T>(one: T[], other: T[]): T[] =>

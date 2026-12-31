@@ -1,10 +1,11 @@
 "use client";
 
-import { Check, Play, Repeat, Share2 } from "lucide-react";
+import { Check, Info, Play, Repeat, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { ClipCardData } from "@/app/type/sakugabooru";
 import { clipLabel } from "@/components/clip-card";
+import { Ambient } from "@/components/ambient";
 import { ClipImage } from "@/components/clip-image";
 import { FeedStudy, type Moment } from "@/components/feed-study";
 import { PopIcon, usePops } from "@/components/pop-icon";
@@ -36,6 +37,9 @@ const LARGE_PIXELS = 640;
 const DOUBLE_TAP_MS = 280;
 /** Animateurs nommés sur la vidéo ; les autres sont dans le lecteur. */
 const MAX_NAMES = 3;
+/** Glisser de côté : assez loin pour ne pas être un défilement de travers. */
+const SIDE_PX = 60;
+const SIDE_WHEEL = 12;
 
 /** Un clip met ce temps à laisser la place au suivant. */
 const GLIDE_MS = 620;
@@ -116,28 +120,6 @@ function FeedVideo({ clip, active, paused, onEnd }: FeedVideoProps) {
     );
 }
 
-/** Les couleurs du clip en fond : quelques points agrandis à tout l'écran. Éteint pendant le mouvement : le dessiner rendait le défilement deux à trois fois moins fluide. */
-function Glow({ src }: { src: string }) {
-    const ref = useRef<HTMLCanvasElement>(null);
-    useEffect(() => {
-        const image = new Image();
-        image.onload = () => {
-            const canvas = ref.current;
-            const context = canvas?.getContext('2d');
-            const points = document.createElement('canvas');
-            [points.width, points.height] = [6, 4];
-            points.getContext('2d')?.drawImage(image, 0, 0, 6, 4);
-            if (!canvas || !context) return;
-            // Agrandi en deux fois : d'un seul coup, on verrait un quadrillage.
-            context.imageSmoothingQuality = 'high';
-            context.drawImage(points, 0, 0, canvas.width, canvas.height);
-        };
-        image.src = src;
-        return () => { image.onload = null; };
-    }, [src]);
-    return <canvas ref={ref} width={160} height={90} aria-hidden="true" className="feed-glow absolute inset-0 h-full w-full scale-125" />;
-}
-
 const round = "btn-smooth flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-black/65 text-white hover:bg-black/85 touch-manipulation";
 
 function Action({ label, pressed, onClick, children }: { label: string; pressed?: boolean; onClick: () => void; children: ReactNode }) {
@@ -158,7 +140,6 @@ interface FeedClipProps {
 
 function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedClipProps) {
     const sectionRef = useRef<HTMLElement>(null);
-    const likeRef = useRef<HTMLDivElement>(null);
     const active = distance === 0;
     const [paused, setPaused] = useState(false);
     const [wasActive, setWasActive] = useState(active);
@@ -186,19 +167,11 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedC
         clearTimeout(tap.current);
         tap.current = undefined;
         const box = event.currentTarget.getBoundingClientRect();
-        const button = likeRef.current?.querySelector('button')?.getBoundingClientRect() ?? box;
-        const heart: Tap = {
-            id: event.timeStamp, x: event.clientX - box.left, y: event.clientY - box.top, tilt: Math.round(Math.random() * 36 - 18),
-            to: { x: button.left + button.width / 2 - box.left, y: button.top + button.height / 2 - box.top },
-        };
+        const heart: Tap = { id: event.timeStamp, x: event.clientX - box.left, y: event.clientY - box.top, tilt: Math.round(Math.random() * 30 - 15) };
+        if (!mine) popLike();
         setHearts(list => [...list, heart]);
         setLiked(true);
     };
-    const land = (id: number) => {
-        setHearts(list => list.filter(heart => heart.id !== id));
-        popLike();
-    };
-
     /** L'image à l'écran, pour ouvrir le lecteur dessus. */
     const openStudy = useCallback(() => {
         const video = [...sectionRef.current?.querySelectorAll('video') ?? []].at(-1);
@@ -230,13 +203,36 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedC
         return () => window.removeEventListener('keydown', onKey);
     }, [active, study, openStudy]);
 
+    // Glisser de côté, au doigt ou au pavé tactile, ouvre aussi la carte.
+    useEffect(() => {
+        const section = sectionRef.current;
+        if (!section || !active || study) return;
+        let from: Touch | undefined;
+        const onStart = (event: TouchEvent) => { from = event.touches.length === 1 ? event.touches[0] : undefined; };
+        const onEnd = (event: TouchEvent) => {
+            const to = event.changedTouches[0];
+            if (!from || !to) return;
+            const [dx, dy] = [Math.abs(to.clientX - from.clientX), Math.abs(to.clientY - from.clientY)];
+            from = undefined;
+            if (dx > SIDE_PX && dx > dy * 2) openStudy();
+        };
+        const onWheel = (event: WheelEvent) => { if (Math.abs(event.deltaX) > SIDE_WHEEL && Math.abs(event.deltaX) > Math.abs(event.deltaY) * 2) openStudy(); };
+        section.addEventListener('touchstart', onStart, { passive: true });
+        section.addEventListener('touchend', onEnd);
+        section.addEventListener('wheel', onWheel, { passive: true });
+        return () => {
+            section.removeEventListener('touchstart', onStart);
+            section.removeEventListener('touchend', onEnd);
+            section.removeEventListener('wheel', onWheel);
+        };
+    }, [active, study, openStudy]);
+
     return (
         <section ref={sectionRef} aria-label={clipLabel(clip)} inert={!active} className="relative h-dvh snap-start snap-always overflow-hidden">
             {active && <RecordWatched clip={clip} />}
             {/* Bouge avec le défilement : voir « follow ». */}
             <div className="feed-scene feed-room absolute inset-0 flex items-center justify-center overflow-hidden">
-            {/* Les couleurs du clip, floues, à la place des bandes noires. */}
-            {Math.abs(distance) <= 1 && clip.poster && <Glow src={clip.poster} />}
+            {Math.abs(distance) <= 1 && clip.poster && <Ambient poster={clip.poster} live={active && !study} />}
             {(active || distance === 1)
                 ? <FeedVideo clip={clip} active={active} paused={paused || Boolean(study)} onEnd={() => { if (loop) return false; onEnd(); return true; }} />
                 : <div className="relative aspect-video w-full max-w-[calc(var(--room)*16/9)]"><ClipImage frame={clip.frame} poster={clip.poster} alt={clipLabel(clip)} /></div>}
@@ -244,23 +240,23 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedC
             <button type="button" aria-label={paused ? 'Play' : 'Pause'} onClick={onTap} className="absolute inset-0 flex touch-manipulation items-center justify-center select-none focus-visible:outline-none">
                 {paused && <span className="flex h-20 w-20 items-center justify-center rounded-full bg-black/65 text-white"><Play size={34} className="ml-1 fill-current" aria-hidden="true" /></span>}
             </button>
-            {hearts.map(heart => <TapHeart key={heart.id} tap={heart} onLand={() => land(heart.id)} />)}
+            {hearts.map(heart => <TapHeart key={heart.id} tap={heart} onDone={() => setHearts(list => list.filter(({ id }) => id !== heart.id))} />)}
             <div className="feed-info pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 bg-gradient-to-t from-black/80 to-transparent px-5 pt-12 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-10 md:pb-8">
                 <div className="pointer-events-auto min-w-0 text-white">
-                    <button type="button" onClick={openStudy} className="block text-left text-xl font-bold tracking-tight underline-offset-4 hover:underline md:text-3xl">{clip.title}</button>
-                    <p className="mt-1 line-clamp-2 text-sm text-white/80 md:text-base">
+                    <button type="button" onClick={openStudy} className="block text-left text-base font-bold tracking-tight underline-offset-4 hover:underline md:text-lg">{clip.title}</button>
+                    <p className="mt-0.5 line-clamp-2 text-sm text-white/80">
                         {named.length ? named.map((name, i) => (
                             <span key={name}>{i > 0 && ', '}<Link href={artistHref(toTag(name))} prefetch={false} className="underline decoration-white/30 underline-offset-4 hover:decoration-white">{name}</Link></span>
                         )) : 'Unknown animator'}
                         {named.length < artists.length && <> <button type="button" onClick={openStudy} aria-label={`Show all ${artists.length} animators`} className="font-semibold text-white hover:underline">+{artists.length - named.length}</button></>}
                     </p>
-                    {clip.stages && clip.stages.join() !== STEPS.finished.label && clip.stages.length > 0 && <p className="mt-1.5 text-xs font-medium text-white/60">{clip.stages.join(' → ')}</p>}
-                    <button type="button" onClick={openStudy} className="btn-smooth mt-4 inline-flex rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black">Frame by frame</button>
+                    {clip.stages && clip.stages.join() !== STEPS.finished.label && clip.stages.length > 0 && <p className="mt-1 text-xs font-medium text-white/60">{clip.stages.join(' → ')}</p>}
                 </div>
-                <div className="pointer-events-auto flex shrink-0 flex-col gap-3">
-                    <div ref={likeRef} className="flex flex-col items-center gap-1">
+                <div className="pointer-events-auto flex shrink-0 flex-col gap-3 landscape:max-lg:gap-1.5">
+                    <Action label="Frame by frame, drawings and info" onClick={openStudy}><Info size={21} aria-hidden="true" /></Action>
+                    <div className="relative">
                         <Action label={mine ? 'Remove your like' : 'Like'} pressed={mine} onClick={() => { if (!mine) popLike(); setLiked(!mine); }}><PopIcon kind="like" on={mine} pops={likePops} size={22} /></Action>
-                        {likes > 0 && <span className="text-xs font-semibold tabular-nums text-white">{likes}</span>}
+                        {likes > 0 && <span className="pointer-events-none absolute inset-x-0 top-full text-center text-[11px] leading-3 font-semibold tabular-nums text-white">{likes}</span>}
                     </div>
                     <Action label={saved ? 'Remove from favorites' : 'Add to favorites'} pressed={saved} onClick={() => { if (!saved) popSave(); void toggleFavorite(clip); }}><PopIcon kind="favorite" on={saved} pops={savePops} size={22} /></Action>
                     <Action label={copied ? 'Link copied' : 'Share'} onClick={() => void share({})}>{copied ? <Check size={20} aria-hidden="true" /> : <Share2 size={20} aria-hidden="true" />}</Action>
@@ -377,8 +373,9 @@ function FeedList({ feed }: { feed: Feed }) {
         let last = 0;
         let left = 0;
         const onWheel = (event: WheelEvent) => {
-            if (event.ctrlKey || !event.deltaY) return;
+            if (event.ctrlKey) return;
             event.preventDefault();
+            if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
             const now = event.timeStamp;
             const rested = now - last > WHEEL_REST_MS;
             last = now;
@@ -467,7 +464,7 @@ export function ClipFeed() {
                         type="button"
                         aria-pressed={kind === name}
                         onClick={() => setFeedKind(name)}
-                        className="relative px-3.5 py-2 text-[15px] landscape:text-sm lg:landscape:text-[15px] font-semibold text-white/60 transition-colors duration-200 hover:text-white aria-pressed:text-white after:absolute after:inset-x-0 after:bottom-0.5 after:mx-auto landscape:after:ml-3.5 after:h-[3px] after:w-6 after:origin-center after:scale-x-0 after:rounded-full after:bg-white after:transition-transform after:duration-300 aria-pressed:after:scale-x-100 touch-manipulation"
+                        className="relative px-3.5 py-2 text-[15px] landscape:text-sm lg:landscape:text-[15px] font-semibold text-white/70 [text-shadow:0_1px_6px_rgba(0,0,0,0.55)] transition-colors duration-200 hover:text-white aria-pressed:text-white after:absolute after:inset-x-0 after:bottom-0.5 after:mx-auto landscape:after:ml-3.5 after:h-[3px] after:w-6 after:origin-center after:scale-x-0 after:rounded-full after:bg-white after:transition-transform after:duration-300 aria-pressed:after:scale-x-100 touch-manipulation"
                     >
                         {KINDS[name]}
                     </button>
