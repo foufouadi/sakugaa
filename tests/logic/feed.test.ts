@@ -78,3 +78,20 @@ describe('For you dans les statistiques', () => {
     });
     it('sans personne, rien ne casse', () => same(feedStats([]).median, 0));
 });
+
+describe('Ouvrir For you sur un clip', () => {
+    it('le montre après celui en cours, sans jamais le doubler', async () => {
+        const feed = new Feed(site, dice());
+        const [one, other] = [clip(900001, 'A'), clip(900002, 'B')];
+        feed.open(one);
+        same([feed.clips.length, feed.at], [1, 0]);
+        await run(feed, new Map(), 4);
+        const before = feed.clips[3]!;
+        feed.open(other);
+        same([feed.at, feed.clips[1]?.id, feed.clips.length], [1, other.id, 6]);
+        feed.open(before);
+        same([feed.clips[feed.at]?.id, feed.clips.filter(({ id }) => id === before.id).length, feed.clips.length], [before.id, 1, 6]);
+        feed.open(one);
+        same([feed.clips[feed.at]?.id, feed.clips.length], [one.id, 6], 'déjà passé : il revient');
+    });
+});

@@ -82,6 +82,15 @@ export class Feed {
         this.at = index;
     }
 
+    /** Montre ce clip tout de suite, juste après celui où on en était. */
+    open(clip: ClipCardData) {
+        if (this.clips[this.at]?.id === clip.id) return;
+        const place = this.clips.length ? this.at + 1 : 0;
+        this.clips = [...this.clips.slice(0, place), clip, ...this.clips.slice(place).filter(({ id }) => id !== clip.id)]
+            .filter(({ id }, i) => id !== clip.id || i === place);
+        this.at = this.clips.indexOf(clip);
+    }
+
     private empty(source: string): boolean {
         const pool = this.pools.get(source);
         return pool?.left === 0 && !pool.clips.length;

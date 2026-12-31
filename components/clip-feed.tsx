@@ -21,6 +21,7 @@ import { artistHref } from "@/lib/featured-artists";
 import { alternate, Feed, KINDS, readTaste, type Kind } from "@/lib/feed";
 import { countAction, countShown, watchLeaving } from "@/lib/feed-count";
 import { useFacts, useTall } from "@/lib/feed-facts";
+import { takeFirst } from "@/lib/feed-start";
 import { noteSeen, readFeed, setFeedKind, useFeedKind } from "@/lib/feed-memory";
 import { useLike } from "@/lib/likes";
 import { loadLight } from "@/lib/light-video";
@@ -334,7 +335,11 @@ function FeedList({ feed }: { feed: Feed }) {
     const favorites = useFavorites();
     const watched = useWatched();
     const boxRef = useRef<HTMLDivElement>(null);
-    const [clips, setClips] = useState(feed.clips);
+    const [clips, setClips] = useState(() => {
+        const first = takeFirst();
+        if (first) feed.open(first);
+        return feed.clips;
+    });
     const [at, setAt] = useState(feed.at);
     const [panel, setPanel] = useState<Panel | null>(null);
     const [loop, setLoop] = useState(false);

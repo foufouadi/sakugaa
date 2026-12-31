@@ -3,12 +3,12 @@ import { cache } from "react";
 import { HomeShowcase } from "@/components/home-showcase";
 import { JsonLd } from "@/components/json-ld";
 import { FEATURED } from "@/lib/staged";
-import { daysAgo, getClip, getClips, getTagCount, getTrendingSeries, SAFE_TAGS } from "@/lib/sakuga";
+import { daysAgo, getClip, getClips, getTrendingSeries, SAFE_TAGS } from "@/lib/sakuga";
 
 export const dynamic = 'force-dynamic';
 
 
-/** 1 clip vedette, 2 à côté, 6 dans la grille. */
+/** 1 clip vedette, 2 à côté, 4 pour For you, et de quoi en écarter deux. */
 const CLIPS = 9;
 
 const getTrending = cache(async () => {
@@ -41,10 +41,7 @@ export async function generateMetadata(): Promise<Metadata> {
     };
 }
 
-async function getSeries() {
-    const series = await getTrendingSeries(`date:>=${daysAgo(30)} ${SAFE_TAGS}`, 3);
-    return Promise.all(series.map(async item => ({ ...item, count: await getTagCount(item.tag) })));
-}
+const getSeries = () => getTrendingSeries(`date:>=${daysAgo(30)} ${SAFE_TAGS}`, 3);
 
 export default async function Home() {
     const [trending, series, making] = await Promise.all([

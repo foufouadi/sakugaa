@@ -696,16 +696,6 @@ export async function getTopArtists(page = 1, limit = 60): Promise<ArtistTag[]> 
     return tags.filter(t => t.name !== 'artist_unknown' && t.count > 0).map(({ name, count }) => ({ name, count }));
 }
 
-/** Nombre réel de clips d'un animateur, ou null si l'API ne répond pas. */
-export const getTagCount = cache(async (tag: string): Promise<number | null> => {
-    try {
-        const tags = await api<ArtistTag[]>('tag.json', { name: tag, limit: 50 }, 86400);
-        return tags.find(t => t.name === tag)?.count ?? null;
-    } catch {
-        return null;
-    }
-});
-
 const KINDS = { artist: [1, 'artist'], anime: [3, 'copyright'] } as const;
 
 /**

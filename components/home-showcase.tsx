@@ -1,19 +1,18 @@
 import { ALL_STAGED } from "@/lib/staged";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { ArrowRight } from "lucide-react";
-import { CARD_GRID, CONTAINER } from "@/components/card-grid";
-import { ClipCard, ClipGrid, clipLabel } from "@/components/clip-card";
+import { ArrowDown, ArrowRight } from "lucide-react";
+import { CONTAINER } from "@/components/card-grid";
+import { ClipCard, clipLabel } from "@/components/clip-card";
 import { ClipImage } from "@/components/clip-image";
 import { ClipStage } from "@/components/clip-stage";
 import { ClipVersions } from "@/components/clip-versions";
+import { FeedCards } from "@/components/feed-cards";
 import { HeroVideo } from "@/components/hero-video";
 import { HomeSearch } from "@/components/home-search";
 import { LinkPending, PendingLabel } from "@/components/link-pending";
 import { ShowcaseCount } from "@/components/showcase-count";
-import { CompareBadge, MediaCard, ScoreBadge } from "@/components/media-card";
+import { CompareBadge, ScoreBadge } from "@/components/media-card";
 import { ReadyFrames } from "@/components/ready-frames";
-import { animeHref } from "@/lib/featured-artists";
 import type { ClipCardData, ClipDetail } from "@/app/type/sakugabooru";
 import { isGone, type TrendingSeries } from "@/lib/sakuga";
 import { groupSteps } from "@/lib/stage";
@@ -21,54 +20,36 @@ import { groupSteps } from "@/lib/stage";
 interface HomeShowcaseProps {
     clips: ClipCardData[];
     period: "week" | "month";
-    series: (TrendingSeries & { count: number | null })[];
+    /** Anime du moment : raccourcis sous la recherche, et couvertures du bloc des collections. */
+    series: TrendingSeries[];
     /** Plan dont on montre les étapes. */
     making: ClipDetail | null;
 }
 
-function Section({ id, title, link, children }: { id?: string; title: string; link: { label: string; href: string }; children: ReactNode }) {
-    return (
-        <section id={id} className="pb-20 lg:pb-24">
-            <div className={CONTAINER}>
-                <div className="flex items-end justify-between gap-4 mb-8">
-                    <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">{title}</h2>
-                    <Link href={link.href} prefetch={false} className="group inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-                        <PendingLabel>{link.label} <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" /></PendingLabel>
-                    </Link>
-                </div>
-                {children}
-            </div>
-        </section>
-    );
-}
-
 function FeaturedClip({ clip, period }: { clip: ClipCardData; period: string }) {
     return (
-        <Link
-            href={`/clips/${clip.id}`}
-            prefetch={false}
-            className="group relative block lg:col-span-2 lg:row-span-2 aspect-video lg:aspect-auto overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-200 hover:border-white/30"
-        >
-            <ClipImage frame={clip.frame} poster={clip.poster} alt={clipLabel(clip)} priority="first" />
-            {clip.isVideo && <HeroVideo src={clip.videoSrc} />}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
-            <div className="absolute top-4 left-4 flex items-center gap-2">
+        <div className="group relative lg:col-span-2 lg:row-span-2 aspect-video lg:aspect-auto overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-200 hover:border-white/30">
+            <Link href={`/clips/${clip.id}`} prefetch={false} aria-label={clipLabel(clip)} className="absolute inset-0">
+                <ClipImage frame={clip.frame} poster={clip.poster} alt={clipLabel(clip)} priority="first" />
+                {clip.isVideo && <HeroVideo src={clip.videoSrc} />}
+                <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
+                <LinkPending />
+            </Link>
+            <div className="pointer-events-none absolute top-4 left-4 flex items-center gap-2">
                 <span className="rounded-full bg-black/65 px-3 py-0.5 text-xs font-bold text-white">Top clip this {period}</span>
                 {clip.score > 0 && <ScoreBadge score={clip.score} />}
                 {clip.comparable && <CompareBadge />}
             </div>
-            <div className="absolute inset-x-0 bottom-0 p-4 md:p-7 flex items-end justify-between gap-4">
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 p-4 md:p-7 flex items-end justify-between gap-4">
                 <div className="min-w-0">
                     <h2 className="text-xl md:text-3xl font-bold text-white truncate">{clip.title}</h2>
                     <p className="text-sm text-white/80 mt-1 truncate">{clip.animators || "Unknown animator"}</p>
                 </div>
-                <span className="hidden sm:inline-flex shrink-0 items-center gap-2 rounded-full border border-white/20 bg-black/65 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-200 group-hover:border-white/40 group-hover:bg-black/85">
-                    Watch clip
-                    <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
-                </span>
+                <Link href="/for-you" prefetch={false} className="btn-smooth pointer-events-auto inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-white/90 md:px-6 md:py-3">
+                    <PendingLabel>Start scrolling <ArrowDown className="w-4 h-4" aria-hidden="true" /></PendingLabel>
+                </Link>
             </div>
-            <LinkPending />
-        </Link>
+        </div>
     );
 }
 
@@ -93,7 +74,7 @@ function MakingOf({ clip }: { clip: ClipDetail | null }) {
         <section aria-labelledby="making-title" className="pb-20 lg:pb-24">
             <ShowcaseCount className={`${CONTAINER} grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-10`}>
                 <div className="lg:self-center">
-                    <h2 id="making-title" className="text-2xl md:text-4xl font-bold tracking-tight text-foreground">How the Dandadan opening was drawn</h2>
+                    <h2 id="making-title" className={heading}>How the Dandadan opening was drawn</h2>
                     <p className="mt-3 text-muted-foreground leading-relaxed">
                         Same shots, from the first drawings to what aired. Click a stage or hit Play all
                     </p>
@@ -113,9 +94,60 @@ function MakingOf({ clip }: { clip: ClipDetail | null }) {
     );
 }
 
+const cta = "group btn-smooth mt-6 inline-flex items-center gap-2 px-6 py-3 rounded-full bg-foreground text-background text-sm font-semibold hover:bg-white";
+const heading = "text-2xl md:text-4xl font-bold tracking-tight text-foreground";
+const arrow = <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />;
+
+/** Le fil, avec des clips du moment pour commencer. */
+function ForYou({ clips }: { clips: ClipCardData[] }) {
+    if (!clips.length) return null;
+    return (
+        <section aria-labelledby="for-you-title" className="pb-20 lg:pb-24">
+            <div className={`${CONTAINER} grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-10`}>
+                <div className="lg:self-center">
+                    <h2 id="for-you-title" className={heading}>Don&apos;t know what to watch?</h2>
+                    <p className="mt-3 text-muted-foreground leading-relaxed">Just scroll, clips play one after another and it gets closer to what you like as you go</p>
+                    <Link href="/for-you" prefetch={false} className={cta}><PendingLabel>Open For you {arrow}</PendingLabel></Link>
+                </div>
+                <div className="min-w-0 lg:col-span-2"><FeedCards clips={clips} /></div>
+            </div>
+        </section>
+    );
+}
+
+const FAN = ['-rotate-6 -translate-x-[38%]', 'rotate-6 translate-x-[38%]', 'z-10 scale-110'];
+
+/** Garder et ranger ses clips. */
+function Collections({ clips }: { clips: ClipCardData[] }) {
+    return (
+        <section aria-labelledby="collections-title" className="pb-20 lg:pb-24">
+            <div className={CONTAINER}>
+                <div className="grid grid-cols-1 items-center gap-10 overflow-hidden rounded-3xl border border-border bg-card p-6 md:p-12 lg:grid-cols-2">
+                    <div>
+                        <h2 id="collections-title" className={heading}>Keep the good ones</h2>
+                        <p className="mt-3 max-w-md text-muted-foreground leading-relaxed">Save clips and sort them into collections, no account needed. Only you see them, until you share one</p>
+                        <Link href="/profile" prefetch={false} className={cta}><PendingLabel>Make a collection {arrow}</PendingLabel></Link>
+                    </div>
+                    {clips.length === FAN.length && (
+                        <div aria-hidden="true" className="relative mx-auto h-40 w-full max-w-md sm:h-52">
+                            {clips.map((clip, i) => (
+                                <div key={clip.id} className={`absolute inset-0 m-auto aspect-video w-1/2 overflow-hidden rounded-2xl border border-white/20 bg-card shadow-[0_16px_40px_rgba(0,0,0,0.5)] ${FAN[i]}`}>
+                                    <ClipImage frame={clip.frame} poster={clip.poster} alt="" />
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            </div>
+        </section>
+    );
+}
+
 export function HomeShowcase({ clips, period, series, making }: HomeShowcaseProps) {
     const featured = clips.find(c => c.isVideo) ?? clips[0];
     const others = clips.filter(c => c !== featured);
+    const toScroll = others.slice(2).filter(clip => clip.isVideo && !clip.explicit).slice(0, 4);
+    const covers = series.map(({ clip }) => clip).filter(clip => !clip.explicit);
     const quickTags = [
         ...series.filter(({ name }) => name.length <= 24).slice(0, 3).map(({ name, tag }) => ({ label: name, tag })),
         { label: "Yutaka Nakamura", tag: "yutaka_nakamura" },
@@ -124,7 +156,7 @@ export function HomeShowcase({ clips, period, series, making }: HomeShowcaseProp
 
     return (
         <main>
-            <ReadyFrames clips={[featured ?? null, ...others.slice(0, 2), ...series.map(({ clip }) => clip), ...others.slice(2)]} />
+            <ReadyFrames clips={[featured ?? null, ...others.slice(0, 2), ...toScroll, ...covers]} />
             <section className="pt-32 pb-9">
                 <div className={`${CONTAINER} text-center`}>
                     <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-foreground max-w-3xl mx-auto leading-[1.08]">
@@ -152,28 +184,9 @@ export function HomeShowcase({ clips, period, series, making }: HomeShowcaseProp
 
             <MakingOf clip={making} />
 
-            {series.length > 0 && (
-                <Section title="Popular anime right now" link={{ label: "More anime", href: "/anime" }}>
-                    <div className={CARD_GRID}>
-                        {series.map(({ tag, name, clip, count }) => (
-                            <MediaCard
-                                key={tag}
-                                href={animeHref(tag)}
-                                clip={clip}
-                                alt={`${name} sakuga clips`}
-                                title={name}
-                                subtitle={count === null ? 'Browse clips' : `${count.toLocaleString("en-US")} clips`}
-                            />
-                        ))}
-                    </div>
-                </Section>
-            )}
+            <ForYou clips={toScroll} />
 
-            {others.length > 2 && (
-                <Section id="trending" title={`Trending this ${period}`} link={{ label: "Full ranking", href: period === "month" ? "/trending?period=month" : "/trending" }}>
-                    <ClipGrid clips={others.slice(2)} />
-                </Section>
-            )}
+            <Collections clips={covers} />
         </main>
     );
 }
