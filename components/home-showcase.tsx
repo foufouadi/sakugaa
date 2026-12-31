@@ -1,12 +1,15 @@
 import { ALL_STAGED } from "@/lib/staged";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ArrowDown, ArrowRight } from "lucide-react";
 import { CONTAINER } from "@/components/card-grid";
 import { ClipCard, clipLabel } from "@/components/clip-card";
 import { ClipImage } from "@/components/clip-image";
 import { ClipStage } from "@/components/clip-stage";
 import { ClipVersions } from "@/components/clip-versions";
+import { CompareDemo } from "@/components/compare-demo";
 import { FeedCards } from "@/components/feed-cards";
+import { FrameDemo } from "@/components/frame-demo";
 import { HeroVideo } from "@/components/hero-video";
 import { HomeSearch } from "@/components/home-search";
 import { LinkPending, PendingLabel } from "@/components/link-pending";
@@ -15,6 +18,8 @@ import { CompareBadge, ScoreBadge } from "@/components/media-card";
 import { ReadyFrames } from "@/components/ready-frames";
 import type { ClipCardData, ClipDetail } from "@/app/type/sakugabooru";
 import { isGone, type TrendingSeries } from "@/lib/sakuga";
+import { COMPARABLE } from "@/lib/comparable";
+import { FRAME } from "@/lib/frame-rate";
 import { groupSteps } from "@/lib/stage";
 
 interface HomeShowcaseProps {
@@ -73,10 +78,10 @@ function MakingOf({ clip }: { clip: ClipDetail | null }) {
     return (
         <section aria-labelledby="making-title" className="pb-20 lg:pb-24">
             <ShowcaseCount className={`${CONTAINER} grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-10`}>
-                <div className="lg:self-center">
+                <div className="lg:order-last lg:self-center">
                     <h2 id="making-title" className={heading}>How the Dandadan opening was drawn</h2>
                     <p className="mt-3 text-muted-foreground leading-relaxed">
-                        Same shots, from the first drawings to what aired. Click a stage or hit Play all
+                        From the first drawings to what aired, click a stage or hit Play all
                     </p>
                     <Link href={ALL_STAGED} data-count="more" prefetch={false} className="group btn-smooth mt-6 inline-flex items-center gap-2 px-6 py-3 rounded-full bg-foreground text-background text-sm font-semibold hover:bg-white">
                         <PendingLabel>650 more like this <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" /></PendingLabel>
@@ -98,20 +103,56 @@ const cta = "group btn-smooth mt-6 inline-flex items-center gap-2 px-6 py-3 roun
 const heading = "text-2xl md:text-4xl font-bold tracking-tight text-foreground";
 const arrow = <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />;
 
+/** Texte d'un côté, exemple de l'autre ; « flip » met le texte à droite sur un grand écran. */
+function Feature({ id, title, text, flip = false, link, children }: { id: string; title: string; text: string; flip?: boolean; link: { label: string; href: string }; children: ReactNode }) {
+    return (
+        <section aria-labelledby={id} className="pb-20 lg:pb-24">
+            <div className={`${CONTAINER} grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-10`}>
+                <div className={`lg:self-center ${flip ? 'lg:order-last' : ''}`}>
+                    <h2 id={id} className={heading}>{title}</h2>
+                    <p className="mt-3 text-muted-foreground leading-relaxed">{text}</p>
+                    <Link href={link.href} prefetch={false} className={cta}><PendingLabel>{link.label} {arrow}</PendingLabel></Link>
+                </div>
+                <div className="min-w-0 lg:col-span-2">{children}</div>
+            </div>
+        </section>
+    );
+}
+
+const credit = "mt-3 text-sm text-muted-foreground";
+
+function Comparator() {
+    if (!hasComparison()) return null;
+    return (
+        <Feature id="compare-title" title="See how it was drawn" text="The finished shot next to its drawings, always in sync" link={{ label: 'Compare more clips', href: `/animations?search=${COMPARABLE}&sort=top` }}>
+            <CompareDemo href={COMPARISON.href} title={COMPARISON.title} left={COMPARISON.left} right={COMPARISON.right} />
+            <p className={credit}>{COMPARISON.title}, {COMPARISON.animators}</p>
+        </Feature>
+    );
+}
+
+/** Un combat choisi à la main. « at » : une image par dessin, car chacun reste deux ou trois images à l'écran. */
+const STUDY = { id: 206022, file: 'f3977f8df7516bf3787b666e0346fb6e.mp4', title: 'Naruto Shippuuden', animators: 'Yoshimichi Kameda', at: [25, 29, 32, 35, 39, 41, 43, 46] };
+/** Milieu de l'image, en secondes : au bord, on aurait parfois sa voisine. */
+const middleOf = (frame: number) => ((frame - 0.5) * FRAME).toFixed(3);
+
+function FrameByFrame() {
+    if (isGone(`${DATA}/${STUDY.file}`)) return null;
+    return (
+        <Feature id="frames-title" title="Stop on any frame" text="Go one frame at a time, and save the one you want to draw" link={{ label: 'Try it on this clip', href: `/clips/${STUDY.id}?t=${middleOf(STUDY.at[4]!)}` }}>
+            <FrameDemo title={STUDY.title} poster={`/api/proxy/preview/${STUDY.file.replace('.mp4', '.jpg')}`} frames={STUDY.at.map(number => ({ number, src: `/api/frame/${STUDY.file}?t=${middleOf(number)}` }))} />
+            <p className={credit}>{STUDY.title}, {STUDY.animators}</p>
+        </Feature>
+    );
+}
+
 /** Le fil, avec des clips du moment pour commencer. */
 function ForYou({ clips }: { clips: ClipCardData[] }) {
     if (!clips.length) return null;
     return (
-        <section aria-labelledby="for-you-title" className="pb-20 lg:pb-24">
-            <div className={`${CONTAINER} grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-10`}>
-                <div className="lg:self-center">
-                    <h2 id="for-you-title" className={heading}>Don&apos;t know what to watch?</h2>
-                    <p className="mt-3 text-muted-foreground leading-relaxed">Just scroll, clips play one after another and it gets closer to what you like as you go</p>
-                    <Link href="/for-you" prefetch={false} className={cta}><PendingLabel>Open For you {arrow}</PendingLabel></Link>
-                </div>
-                <div className="min-w-0 lg:col-span-2"><FeedCards clips={clips} /></div>
-            </div>
-        </section>
+        <Feature flip id="for-you-title" title="Don't know what to watch?" text="Just scroll, clips play one after another and it gets closer to what you like as you go" link={{ label: 'Open For you', href: '/for-you' }}>
+            <FeedCards clips={clips} />
+        </Feature>
     );
 }
 
@@ -182,9 +223,13 @@ export function HomeShowcase({ clips, period, series, making }: HomeShowcaseProp
                 </section>
             )}
 
-            <MakingOf clip={making} />
+            <Comparator />
 
             <ForYou clips={toScroll} />
+
+            <FrameByFrame />
+
+            <MakingOf clip={making} />
 
             <Collections clips={covers} />
         </main>
