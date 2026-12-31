@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
     return (
-        <LegalPage title="Privacy" updated="December 30, 2026">
+        <LegalPage title="Privacy" updated="December 31, 2026">
             <LegalSection title="When you visit the site">
                 <p>
                     I make Sakugaa on my own, and I&apos;d like to know if it works well for the people who use it. So the site
@@ -74,6 +74,7 @@ export default function PrivacyPage() {
             <LegalSection title="If you create an account">
                 <p>
                     You don&apos;t need an account to watch clips, and without one your list of favorites simply stays in your browser.
+                    The clips you watched recently are kept in a list too. It never leaves your browser, and you can clear it whenever you want.
                     If you import your favorites from Sakugabooru, the username you type is sent there to read them, and only your
                     browser remembers it.
                     If you do want one, you have to be at least 15. You sign in with Google, and the only thing

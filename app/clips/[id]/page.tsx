@@ -6,6 +6,7 @@ import { AddTags } from '@/components/add-tags';
 import { CONTAINER } from '@/components/card-grid';
 import { BackLink } from '@/components/back-link';
 import { ClipGrid, clipLabel } from '@/components/clip-card';
+import { ClipListNav } from '@/components/clip-list';
 import { ClipImageViewer } from '@/components/clip-image-viewer';
 import { ClipPlayer } from '@/components/clip-player';
 import { MoreFrom } from '@/components/more-from';
@@ -21,6 +22,7 @@ import { ShareButton } from '@/components/share-button';
 import { DownloadButton } from '@/components/download-button';
 import { PrepareFrames } from '@/components/prepare-frames';
 import { RemoveClip } from '@/components/remove-clip';
+import { RecordWatched } from '@/components/watched';
 import { mergeCredits, timedUntil } from '@/lib/credits';
 import { animeHref, artistHref } from '@/lib/featured-artists';
 import { playerLink, readPlayerStart } from '@/lib/player-link';
@@ -152,6 +154,8 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
     return (
         <main className="min-h-screen bg-background text-foreground">
             <PrepareFrames frames={laterFrames} />
+            {/* Un clip 18+ ne laisse pas de trace sur un ordinateur partagé. */}
+            {!clip.explicit && <RecordWatched clip={card} />}
             {clip.isVideo && (
                 <JsonLd
                     data={{
@@ -167,9 +171,13 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
             {shelf.length > 0 && <Trail steps={[...shelf, [clipLabel(clip)]]} />}
 
             <div className={`${CONTAINER} pt-28 pb-16`}>
-                <BackLink href="/animations">Back to collection</BackLink>
+                {/* Hauteur des boutons, gardée même sans eux : ils arrivent après la page. */}
+                <div className="flex min-h-10 items-center justify-between gap-4">
+                    <BackLink href="/animations">Back to collection</BackLink>
+                    <ClipListNav clipId={clip.id} />
+                </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-10 mt-6">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-10 mt-4">
                     <div className="lg:col-span-2 space-y-8 min-w-0">
                         <div className="space-y-4">
                             {staged ? <ClipStage key={clip.id} groups={steps} current={staged} title={clipLabel(clip)} start={start} credits={playerCredits} /> : <div className="rounded-2xl overflow-hidden bg-black border border-border">

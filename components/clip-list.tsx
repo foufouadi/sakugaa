@@ -1,0 +1,61 @@
+"use client";
+
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, type MouseEvent, type ReactNode } from "react";
+import { HoverLink } from "@/components/hover-link";
+import { PendingLabel } from "@/components/link-pending";
+import { findSpot, parseLists, rememberList, useSavedLists } from "@/lib/clip-list";
+
+const LINK = 'a[href^="/clips/"]';
+const idOf = (link: Element) => Number(link.getAttribute('href')?.match(/^\/clips\/(\d+)$/)?.[1]);
+
+/** Grille de clips : ouvrir l'un d'eux retient les autres, dans l'ordre affiché. « paged » : la liste continue sur la page suivante. */
+export function ClipListArea({ paged, className, children }: { paged: boolean; className: string; children: ReactNode }) {
+    const remember = (event: MouseEvent<HTMLDivElement>) => {
+        if (!(event.target as Element).closest(LINK)) return;
+        const clips = [...event.currentTarget.querySelectorAll(LINK)].map(link => ({ id: idOf(link), label: link.querySelector('h3')?.textContent ?? '' })).filter(({ id }) => id);
+        const more = paged ? document.querySelector('nav[aria-label="Pagination"] a[rel="next"]')?.getAttribute('href') : null;
+        rememberList({ clips, ...(more && { more }) });
+    };
+    return <div className={className} onClickCapture={remember}>{children}</div>;
+}
+
+const button = "btn-smooth inline-flex h-10 items-center justify-center rounded-full border border-border bg-surface-muted text-sm font-medium text-foreground touch-manipulation hover:border-white/35";
+const off = "inline-flex h-10 w-10 items-center justify-center rounded-full border border-border text-muted-foreground opacity-40";
+
+/** Précédent et suivant dans la liste d'où l'on vient. Ils remplacent le clip dans l'historique : « retour » ramène à la liste. */
+export function ClipListNav({ clipId }: { clipId: number }) {
+    const router = useRouter();
+    const saved = useSavedLists();
+    const spot = useMemo(() => findSpot(parseLists(saved), clipId), [saved, clipId]);
+    const previous = spot?.previous && `/clips/${spot.previous.id}`;
+    const next = spot?.next && `/clips/${spot.next.id}`;
+
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+            // En écrivant, ou devant la comparaison, ces lettres ne changent pas de clip.
+            if ((event.target as Element).matches('input:not([type=range]), textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return;
+            const to = { n: next, p: previous }[event.key.toLowerCase()];
+            if (to) router.replace(to);
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [router, previous, next]);
+
+    if (!spot) return null;
+    return (
+        <nav aria-label="Clips in this list" className="flex items-center gap-2">
+            {previous
+                ? <HoverLink href={previous} replace rel="nofollow" aria-label={`Previous clip, ${spot.previous!.label}`} title={`Previous clip, ${spot.previous!.label} (p)`} className={`${button} w-10`}><PendingLabel><ChevronLeft size={20} aria-hidden="true" /></PendingLabel></HoverLink>
+                : <span className={off} aria-hidden="true"><ChevronLeft size={20} /></span>}
+            <p className="min-w-14 text-center text-sm tabular-nums text-muted-foreground"><span className="sr-only">Clip </span><span className="text-foreground">{spot.at + 1}</span> / {spot.count}</p>
+            {next
+                ? <HoverLink href={next} replace rel="nofollow" aria-label={`Next clip, ${spot.next!.label}`} title={`Next clip, ${spot.next!.label} (n)`} className={`${button} w-10`}><PendingLabel><ChevronRight size={20} aria-hidden="true" /></PendingLabel></HoverLink>
+                : spot.more
+                    ? <HoverLink href={spot.more} rel="nofollow" className={`${button} gap-1 pl-4 pr-2.5`}><PendingLabel>Next page <ChevronRight size={18} aria-hidden="true" /></PendingLabel></HoverLink>
+                    : <span className={off} aria-hidden="true"><ChevronRight size={20} /></span>}
+        </nav>
+    );
+}

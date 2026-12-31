@@ -6,6 +6,7 @@ import { Fragment, useCallback, useEffect, useImperativeHandle, useRef, useState
 import { FilmVideo } from "@/lib/film-video";
 import type { FrameReader } from "@/lib/frame-reader";
 import { HoldButton } from "@/components/hold-button";
+import { PlayerKeys } from "@/components/player-keys";
 import { useShareLink } from "@/components/share-button";
 import { setVideoLength } from "@/lib/part-panel";
 import { pagePlayer, type PlayerStart } from "@/lib/player-link";
@@ -135,6 +136,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
     const regionRef = useRef<HTMLDivElement>(null);
     const loopStartRef = useRef<HTMLInputElement>(null);
     const loopEndRef = useRef<HTMLInputElement>(null);
+    const loopButtonRef = useRef<HTMLButtonElement>(null);
 
     const duration = useRef(start?.fps ? 1 / start.fps : FRAME);
     /** Passage répété : milieu de sa première et de sa dernière image. */
@@ -236,6 +238,8 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
         if (video.paused) video.play().catch(() => setPlaying(false));
         else video.pause();
     }, [together]);
+
+    const changeSpeed = together?.setSpeed ?? setSpeed;
 
     /** Reprend la lecture après un réglage. */
     const resumePlay = (aligned = false) => {
@@ -531,13 +535,21 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
             } else if (event.key === ' ' && !element.closest('button, a')) {
                 event.preventDefault();
                 if (!event.repeat) togglePlay();
-            } else if (event.key === 'f' && !event.repeat) {
+            } else if (event.repeat) {
+                return;
+            } else if (event.key.toLowerCase() === 'f') {
                 toggleFullscreen();
+            } else if (event.key.toLowerCase() === 'l' && !bare) {
+                loopButtonRef.current?.click();
+            } else {
+                // Par la place de la touche : sur un clavier français, « 1 » demande Maj.
+                const wanted = SPEEDS[Number(/^Digit([1-4])$/.exec(event.code)?.[1]) - 1];
+                if (wanted) changeSpeed(wanted);
             }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [guest, step, togglePlay, toggleFullscreen]);
+    }, [guest, bare, step, togglePlay, toggleFullscreen, changeSpeed]);
 
     return (
         <div ref={boxRef} onPointerDown={event => { keyboardOwner = event.currentTarget; }} className={`@container flex flex-col bg-black ${fullscreen ? 'fixed inset-0 z-[100] m-0 p-0 border-0 w-full h-dvh max-w-none max-h-none overflow-hidden text-foreground touch-pinch-zoom' : ''}`}>
@@ -647,14 +659,15 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
                     </p>
 
                     <div className="order-last @2xl:order-none w-full @2xl:w-auto @2xl:ml-auto flex items-center gap-1">
-                        <SpeedPicker speed={together?.speed ?? speed} onChange={together?.setSpeed ?? setSpeed} className="flex-1" />
+                        <SpeedPicker speed={together?.speed ?? speed} onChange={changeSpeed} className="flex-1" />
                         <button
+                            ref={loopButtonRef}
                             type="button"
                             className={`${iconButton} ${looping ? 'bg-white/15' : ''}`}
                             onClick={toggleLoop}
                             aria-pressed={looping}
                             aria-label="Loop a section"
-                            title={looping ? 'Stop looping' : 'Loop a section'}
+                            title={looping ? 'Stop looping (l)' : 'Loop a section (l)'}
                         >
                             <Repeat size={18} aria-hidden="true" />
                         </button>
@@ -664,6 +677,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
                                 {copied && 'Link copied'}
                             </span>
                         </button>}
+                        <PlayerKeys className={iconButton} inPage={primary} />
                     </div>
 
                     <button type="button" className={`${iconButton} ml-auto @2xl:ml-0`} onClick={toggleFullscreen} aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} title="Full screen (f)">

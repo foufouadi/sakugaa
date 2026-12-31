@@ -13,6 +13,7 @@ import { api, errorCode, setAccount, useAccount, type Account } from "@/lib/acco
 import { LOCAL_PATH, NAME_PATTERN } from "@/lib/account-rules";
 import { forgetBooru } from "@/lib/booru-favorites";
 import { forgetFavorites } from "@/lib/favorites";
+import { forgetWatched } from "@/lib/watched";
 
 const card = "rounded-2xl border border-border bg-card p-6 md:p-7";
 export const quietButton = "btn-smooth px-5 py-2.5 rounded-full text-sm font-medium border border-border bg-surface-muted text-foreground hover:border-white/35 hover:bg-white/[0.06] disabled:opacity-60";
@@ -68,6 +69,7 @@ function SessionCard() {
         try {
             await api(path, method);
             forgetFavorites();
+            forgetWatched();
             forgetBooru();
             setAccount(null);
         } catch (error) {

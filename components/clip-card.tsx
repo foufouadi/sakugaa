@@ -1,5 +1,6 @@
 import { UserRound } from "lucide-react";
 import { CARD_GRID, cardPriority, type Priority } from "@/components/card-grid";
+import { ClipListArea } from "@/components/clip-list";
 import { CardFavorite } from "@/components/favorite-button";
 import { MediaCard } from "@/components/media-card";
 import type { ClipCardData } from "@/app/type/sakugabooru";
@@ -57,14 +58,14 @@ export function ClipGrid({ clips, first = false }: { clips: ClipCardData[]; firs
         <>
             {/* Pour les lecteurs d'écran, qui vont de titre en titre. */}
             {first && <h2 className="sr-only">Clips</h2>}
-            <div className={CARD_GRID}>
+            <ClipListArea paged={first} className={CARD_GRID}>
                 {clips.map((clip, i) => (
                     <div key={clip.id} className="min-w-0">
                         <ClipCard clip={clip} priority={first ? cardPriority(i) : undefined} />
                         {clip.stages && clip.stages.length > 0 && <StageLine stages={clip.stages} />}
                     </div>
                 ))}
-            </div>
+            </ClipListArea>
         </>
     );
 }
