@@ -36,7 +36,7 @@ describe('Corriger soi-même : la suite d\'un choix', () => {
         const now = empty();
         [now[12], now[24]] = [2, 7];
         carryOn(scene, now, { image: 24, drawing: 7 }, [{ image: 12, drawing: 2 }, { image: 24, drawing: 7 }], never);
-        same([now[11], now[18] >= 4 && now[18] <= 5, now[25]], [-1, true, -1]);
+        same([now[11], now[18]! >= 4 && now[18]! <= 5, now[25]], [-1, true, -1]);
     });
 });
 

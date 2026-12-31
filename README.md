@@ -4,38 +4,38 @@ Watch anime animation clips frame by frame, next to their original drawings.
 
 **[sakugaa.com](https://sakugaa.com)**
 
-| Sakugabooru | Sakugaa |
-|-------------|---------|
-| ![Sakugabooru](./docs/sakugabooru.png) | ![Sakugaa](./docs/sakugaa.webp) |
+![A cut from Mob Psycho 100 by Yutaka Nakamura on the left, its layout drawing on the right, playing in sync](./docs/comparator.webp)
 
 ## What it is
 
-[Sakugabooru](https://www.sakugabooru.com) is the community archive of *sakuga* (作画), the standout cuts of anime, with each clip credited to its animators. Sakugaa shows the same clips in a player made to study them. All clips, tags and credits come from Sakugabooru's public API. Sakugaa is not affiliated with Sakugabooru.
+[Sakugabooru](https://www.sakugabooru.com) is the community archive of *sakuga* (作画), the standout cuts of anime, with each clip credited to its animators. Sakugaa shows the same clips in a player made to study them. The clips and their credits come from Sakugabooru's public API. Sakugaa is not affiliated with Sakugabooru.
 
-## Features
+## What you can do
 
-The player lets you go through a cut frame by frame, slow it down, loop it, and share a link to an exact frame. When the key animation of a cut is on Sakugabooru too, both videos play side by side, in sync, so you can see the drawings turn into the final shot.
+**Go through a cut.** Move one frame at a time, slow it down, loop a part, or share a link to an exact frame.
 
-Each anime and each animator has its own page with all their clips, and the Anime and Animators pages show what was popular this week or this month. The search tells you whether a suggestion is an anime, an animator or a tag, with its number of clips. You can exclude a tag, or keep only the drawings.
+**See the drawings turn into the final shot.** When the drawings of a cut are on Sakugabooru too, both videos play side by side. Your browser finds which drawing goes with which frame. It gets it wrong sometimes, so you can line them up yourself, and the next visitors see your fix.
 
-You can save clips to your favorites. With a Google account, they follow you on every device, and you can comment on clips.
+**Find clips.** Search by anime, animator, character or tag, even with a typo. You can also browse by studio, or keep only the cuts that have their drawings.
 
-## Stack
+**Add to it.** Anyone can suggest a tag. With a Google account, you can also comment and post clips, and your favorites follow you on every device.
 
-Next.js 16, React 19, TypeScript and Tailwind CSS, running on Cloudflare Workers through [OpenNext](https://opennext.js.org/cloudflare), with D1 for accounts, favorites and comments.
+## Run it on your computer
 
-## Tests
+You need Node 22.13 or later.
 
 ```bash
+git clone https://github.com/foufouadi/sakugaa.git
+cd sakugaa
 npm install
-npm test
+npm run dev
 ```
 
-`npm test` checks types, code style, server rules and searches, then builds the site and opens it in a real browser, at computer and phone sizes. It takes a few minutes and runs on your machine only, with made-up videos and a fake Sakugabooru. It needs Node 22.13 or later, and Chrome or Edge.
+Then open [localhost:3000](http://localhost:3000). The clips come straight from Sakugabooru, so there is nothing to set up. Without a Cloudflare account you will see an error about a remote proxy, and the pages still work. Accounts, comments and shared fixes only run on Cloudflare.
 
-- `npm run test:quick`: everything except the browser.
-- `npm run test:search`: searches only. It compares thousands of searches with the saved answers. If a change is intended, `npm run test:search -- --accept` saves the new ones.
-- `npm test -- --only=compar`: browser tests with this word in their name.
+It's built with Next.js, React, TypeScript and Tailwind CSS, and runs on Cloudflare Workers with a D1 database.
+
+Before sending a change, run `npm run test:quick`. The full `npm test` also opens the site in Chrome or Edge, and takes a few minutes.
 
 ## License
 
@@ -45,4 +45,4 @@ The code is open source under the [AGPL-3.0](./LICENSE): you can reuse it, and i
 
 The clips belong to their studios and rights holders, and their credits to the Sakugabooru community.
 
-Made by Foued. Ideas or bugs: open an issue, use the [contact page](https://sakugaa.com/contact), or find me on [TikTok](https://www.tiktok.com/@sakugaa).
+Made by Foued. If you have an idea or find a bug, open an issue, use the [contact page](https://sakugaa.com/contact), or find me on [TikTok](https://www.tiktok.com/@sakugaa).
