@@ -10,7 +10,7 @@ interface Choice {
 }
 
 /**
- * Suggestions sous un clip. Avec plusieurs animateurs, on passe de l'un à l'autre sans changer
+ * Suggestions sous un clip : ses animateurs, puis son anime. On passe de l'un à l'autre sans changer
  * de page : la vidéo continue, et ça ne compte pas comme une nouvelle visite.
  */
 export function MoreFrom({ clipId, tags, first }: { clipId: number; tags: Choice[]; first: ClipCardData[] }) {
@@ -30,12 +30,12 @@ export function MoreFrom({ clipId, tags, first }: { clipId: number; tags: Choice
     };
 
     return (
-        <section className="mt-16">
+        <section>
             <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground mb-5">
                 More from {tags.length === 1 && selected.name}
             </h2>
             {tags.length > 1 && (
-                <div role="group" aria-label="Animator" className="flex flex-wrap gap-2 mb-7">
+                <div role="group" aria-label="Animator or anime" className="flex flex-wrap gap-2 mb-5 lg:mb-7">
                     {tags.map(choice => {
                         const on = choice.tag === selected.tag;
                         return (
@@ -53,7 +53,7 @@ export function MoreFrom({ clipId, tags, first }: { clipId: number; tags: Choice
             ) : clips.length === 0 ? (
                 <p role="status" className="py-12 text-center text-muted-foreground">No other clips from {selected.name} yet.</p>
             ) : (
-                <ClipGrid key={selected.tag} clips={clips} />
+                <ClipGrid key={selected.tag} clips={clips} strip />
             )}
         </section>
     );

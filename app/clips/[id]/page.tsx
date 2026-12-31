@@ -55,6 +55,16 @@ function Detail({ icon: Icon, label, children }: { icon: LucideIcon; label: stri
     );
 }
 
+/** Les animateurs du clip, vers leur page. */
+function People({ people }: { people: { name: string; href?: string | undefined }[] }) {
+    return people.map(({ name, href }, i) => (
+        <span key={name}>
+            {i > 0 && ', '}
+            {href ? <Link href={href} prefetch={false} className="font-semibold text-foreground underline decoration-white/30 underline-offset-4 hover:text-white">{name}</Link> : name}
+        </span>
+    ));
+}
+
 const describe = (clip: ClipDetail) => `${clip.title} scene${clip.animators ? ` animated by ${clip.animators}` : ''}`;
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
@@ -126,6 +136,9 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
     const mainSeries = series.find(t => !t.name.endsWith('_series')) ?? series[0];
     // Chaque animateur crédité a ses suggestions ; sans aucun, ce sont celles de la série.
     const relatedTags = artists.length ? artists.map(a => a.name) : series.slice(0, 1).map(t => t.name);
+    // Son anime en dernier choix, avec toutes ses saisons.
+    const wholeSeries = series.find(t => t.name.endsWith('_series')) ?? mainSeries;
+    const choices = [...new Set([...relatedTags, ...(wholeSeries ? [wholeSeries.name] : [])])].map(tag => ({ tag, name: prettyTag(tag).replace(/ Series$/, '') }));
     const [related, credits, linked] = await Promise.all([
         relatedTags[0] ? getMoreFrom(clip, relatedTags[0]).catch(() => []) : [],
         clip.isVideo && !posted ? getCredits(clip.id, artists.map(a => a.name)).catch(() => []) : [],
@@ -174,10 +187,10 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                 {/* Hauteur des boutons, gardée même sans eux : ils arrivent après la page. */}
                 <div className="flex min-h-10 items-center justify-between gap-4">
                     <BackLink href="/animations"><span>Back<span className="hidden sm:inline"> to collection</span></span></BackLink>
-                    <ClipListNav clipId={clip.id} />
+                    <ClipListNav clipId={clip.id} label={clip.title} others={related.map(({ id, title }) => ({ id, label: title }))} />
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-10 mt-4">
+                <div className="grid grid-cols-1 lg:grid-cols-3 lg:grid-rows-[auto_1fr] gap-8 lg:gap-10 mt-4">
                     <div className="lg:col-span-2 space-y-8 min-w-0">
                         <div className="space-y-4">
                             {staged ? <ClipStage key={clip.id} groups={steps} current={staged} title={clipLabel(clip)} start={start} credits={playerCredits} /> : <div className="rounded-2xl overflow-hidden bg-black border border-border">
@@ -194,6 +207,8 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                         <div className="flex flex-wrap justify-between items-start gap-6">
                             <div className="min-w-0">
                                 <h1 className="text-2xl md:text-4xl font-bold tracking-tight text-foreground">{clip.title}</h1>
+                                {/* À côté sur un grand écran, bien plus bas sur un petit. */}
+                                {people.length > 0 && <p className="mt-1.5 text-base text-muted-foreground lg:hidden">by <People people={people} /></p>}
                                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 text-sm text-muted-foreground">
                                     {clip.rating === 'e' && (
                                         <span className="px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-bold">
@@ -234,22 +249,16 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                             <ClipTags tags={clip.tags} added={added} />
                             {!posted && <AddTags key={clip.id} clipId={clip.id} title={clipLabel(clip)} image={clip.frame || clip.poster} has={[...clip.tags.map(tag => tag.name), ...added.map(({ tag }) => tag)]} added={added.map(({ clip: from, tag, kind }) => ({ clip: from, tag, kind }))} series={series.map(tag => tag.name)} season={clipSeason(clip.source)} artists={[...credited, ...others]} isVideo={clip.isVideo} timed={timedUntil(timings)} />}
                         </section>
-
-                        <Comments key={clip.id} clipId={clip.id} />
                     </div>
 
-                    <aside className="bg-card border border-border rounded-2xl p-6 md:p-7 h-fit lg:sticky lg:top-24">
+                    {/* Sur un petit écran, dans l'ordre : le clip, les suggestions, les détails, les commentaires. */}
+                    <aside className="order-3 lg:order-none lg:row-span-2 bg-card border border-border rounded-2xl p-6 md:p-7 h-fit lg:sticky lg:top-24">
                         <h2 className="text-lg font-bold text-foreground pb-4 mb-6 border-b border-border">Clip details</h2>
                         <dl className="space-y-6">
                             <Detail icon={User} label={`${people.length > 1 ? 'Animators' : 'Animator'}${clip.presumed ? ' (presumed)' : ''}`}>
                                 <dd className="font-semibold text-foreground">
                                     {people.length === 0 && 'Unknown'}
-                                    {people.map(({ name, href }, i) => (
-                                        <span key={name}>
-                                            {i > 0 && ', '}
-                                            {href ? <Link href={href} prefetch={false} className="underline decoration-white/30 underline-offset-4 hover:text-white">{name}</Link> : name}
-                                        </span>
-                                    ))}
+                                    <People people={people} />
                                 </dd>
                             </Detail>
                             {(posted || series.length > 0) && (
@@ -286,18 +295,23 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                             </p>
                         )}
                     </aside>
+
+                    <div className="order-4 min-w-0 lg:order-none lg:col-span-2">
+                        <Comments key={clip.id} clipId={clip.id} />
+                    </div>
+
+                    {(linked.length > 0 || related.length > 0 || choices.length > 1) && (
+                        <div className="order-2 min-w-0 space-y-10 py-2 lg:order-none lg:col-span-3 lg:space-y-16 lg:pt-6">
+                            {linked.length > 0 && (
+                                <section>
+                                    <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground mb-5">Goes with this clip</h2>
+                                    <ClipGrid clips={linked} strip />
+                                </section>
+                            )}
+                            {(related.length > 0 || choices.length > 1) && <MoreFrom key={clip.id} clipId={clip.id} tags={choices} first={related} />}
+                        </div>
+                    )}
                 </div>
-
-                {linked.length > 0 && (
-                    <section className="mt-16">
-                        <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground mb-5">Goes with this clip</h2>
-                        <ClipGrid clips={linked} />
-                    </section>
-                )}
-
-                {(related.length > 0 || relatedTags.length > 1) && (
-                    <MoreFrom key={clip.id} clipId={clip.id} tags={relatedTags.map(name => ({ tag: name, name: prettyTag(name) }))} first={related} />
-                )}
             </div>
         </main>
     );

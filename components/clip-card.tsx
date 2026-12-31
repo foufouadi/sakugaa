@@ -52,15 +52,18 @@ function StageLine({ stages }: { stages: string[] }) {
     );
 }
 
-/** « first » : la liste commence en haut de la page. */
-export function ClipGrid({ clips, first = false }: { clips: ClipCardData[]; first?: boolean }) {
+/** Sur un petit écran, une rangée à faire défiler du doigt : la suite de la page reste proche. */
+const STRIP = '-mx-5 flex snap-x scroll-px-5 gap-4 overflow-x-auto px-5 [scrollbar-width:none] md:-mx-10 md:scroll-px-10 md:px-10 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-8 lg:overflow-visible lg:px-0 2xl:gap-12';
+
+/** « first » : la liste commence en haut de la page. « strip » : une seule rangée sur un petit écran. */
+export function ClipGrid({ clips, first = false, strip = false }: { clips: ClipCardData[]; first?: boolean; strip?: boolean }) {
     return (
         <>
             {/* Pour les lecteurs d'écran, qui vont de titre en titre. */}
             {first && <h2 className="sr-only">Clips</h2>}
-            <ClipListArea paged={first} className={CARD_GRID}>
+            <ClipListArea paged={first} className={strip ? STRIP : CARD_GRID}>
                 {clips.map((clip, i) => (
-                    <div key={clip.id} className="min-w-0">
+                    <div key={clip.id} className={strip ? 'w-[80%] shrink-0 snap-start sm:w-[46%] lg:w-auto lg:min-w-0' : 'min-w-0'}>
                         <ClipCard clip={clip} priority={first ? cardPriority(i) : undefined} />
                         {clip.stages && clip.stages.length > 0 && <StageLine stages={clip.stages} />}
                     </div>

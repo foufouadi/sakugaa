@@ -2,11 +2,11 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, type MouseEvent, type ReactNode } from "react";
 import { HoverLink } from "@/components/hover-link";
 import { PendingLabel } from "@/components/link-pending";
 import { pageKey } from "@/lib/page-key";
-import { findSpot, parseLists, rememberList, useSavedLists } from "@/lib/clip-list";
+import { findSpot, parseLists, rememberList, useSavedLists, type ClipList } from "@/lib/clip-list";
 
 const LINK = 'a[href^="/clips/"]';
 const idOf = (link: Element) => Number(link.getAttribute('href')?.match(/^\/clips\/(\d+)$/)?.[1]);
@@ -25,23 +25,35 @@ export function ClipListArea({ paged, className, children }: { paged: boolean; c
 const button = "btn-smooth inline-flex h-10 items-center justify-center rounded-full border border-border bg-surface-muted text-sm font-medium text-foreground touch-manipulation hover:border-white/35";
 const off = "inline-flex h-10 w-10 items-center justify-center rounded-full border border-border text-muted-foreground opacity-40";
 
-/** Précédent et suivant dans la liste d'où l'on vient. Ils remplacent le clip dans l'historique : « retour » ramène à la liste. */
-export function ClipListNav({ clipId }: { clipId: number }) {
+/**
+ * Précédent et suivant dans la liste d'où l'on vient. Ils remplacent le clip dans l'historique : « retour » ramène à la liste.
+ * Arrivé directement sur ce clip, de Google par exemple, il n'y a pas de liste : ce sont les suggestions (« others ») qui en font une.
+ */
+export function ClipListNav({ clipId, label, others }: { clipId: number; label: string; others: ClipList['clips'] }) {
     const router = useRouter();
     const saved = useSavedLists();
     const spot = useMemo(() => findSpot(parseLists(saved), clipId), [saved, clipId]);
     const previous = spot?.previous && `/clips/${spot.previous.id}`;
+    const first = spot ? undefined : others[0];
     const next = spot?.next && `/clips/${spot.next.id}`;
+    const start = useCallback(() => rememberList({ clips: [{ id: clipId, label }, ...others] }), [clipId, label, others]);
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
             const to = { n: next, p: previous }[pageKey(event) ?? ''];
             if (to) router.replace(to);
+            else if (first && pageKey(event) === 'n') {
+                start();
+                router.push(`/clips/${first.id}`);
+            }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [router, previous, next]);
+    }, [router, previous, next, first, start]);
 
+    if (first) {
+        return <HoverLink href={`/clips/${first.id}`} onClick={start} title={`Next clip, ${first.label} (n)`} className={`${button} gap-1 pl-4 pr-2.5 whitespace-nowrap`}><PendingLabel>Next clip <ChevronRight size={18} aria-hidden="true" /></PendingLabel></HoverLink>;
+    }
     if (!spot) return null;
     return (
         <nav aria-label="Clips in this list" className="flex items-center gap-2">
