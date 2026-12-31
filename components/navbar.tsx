@@ -39,6 +39,8 @@ export function Navbar({ posting }: { posting: boolean }) {
     const activePillRef = useRef<HTMLSpanElement>(null)
     const hoverPillRef = useRef<HTMLSpanElement>(null)
     const initializedRef = useRef(false)
+    /** La page ouverte et la place de la pastille, telles qu'elles sont à l'écran. */
+    const shownRef = useRef({ index: -1, place: '' })
     const menuTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
     const activeIndex = navLinks.findIndex((link) =>
@@ -57,13 +59,19 @@ export function Navbar({ posting }: { posting: boolean }) {
     }, [])
 
     const syncActivePill = useCallback((animate: boolean) => {
+        const shown = shownRef.current
         const pill = activePillRef.current
         if (!pill) return
-        const target = activeIndex >= 0 ? itemRefs.current[activeIndex] : null
+        const target = shown.index >= 0 ? itemRefs.current[shown.index] : null
         if (!target) {
+            shown.place = ''
             pill.style.opacity = '0'
             return
         }
+        const place = `${target.offsetLeft} ${target.offsetWidth}`
+        // Déjà en route vers cette place : la reposer couperait son glissement.
+        if (place === shown.place) return
+        shown.place = place
         if (!animate) pill.style.transition = 'none'
         pill.style.opacity = '1'
         pill.style.width = `${target.offsetWidth}px`
@@ -73,14 +81,16 @@ export function Navbar({ posting }: { posting: boolean }) {
                 if (activePillRef.current) activePillRef.current.style.transition = ''
             })
         }
-    }, [activeIndex])
+    }, [])
 
     useLayoutEffect(() => {
+        shownRef.current.index = activeIndex
         syncActivePill(initializedRef.current)
         initializedRef.current = true
-    }, [syncActivePill])
+    }, [syncActivePill, activeIndex])
 
-    // La place des noms change avec la fenêtre, mais aussi quand la police arrive après la page.
+    // La place des noms change avec la fenêtre, quand la police arrive après la page, et à chaque clic (le nom allumé
+    // est en gras). Dans ce dernier cas, ceci passe avant les effets de la nouvelle page : l'index est donc lu dans shownRef.
     useEffect(() => {
         const row = activePillRef.current?.parentElement
         if (!row) return

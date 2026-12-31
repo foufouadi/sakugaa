@@ -1,7 +1,7 @@
 import { ALL_STAGED } from "@/lib/staged";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowDown, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { CONTAINER } from "@/components/card-grid";
 import { ClipCard, clipLabel } from "@/components/clip-card";
 import { ClipImage } from "@/components/clip-image";
@@ -9,7 +9,6 @@ import { ClipStage } from "@/components/clip-stage";
 import { ClipVersions } from "@/components/clip-versions";
 import { CompareDemo } from "@/components/compare-demo";
 import { FeedCards } from "@/components/feed-cards";
-import { FrameDemo } from "@/components/frame-demo";
 import { HeroVideo } from "@/components/hero-video";
 import { HomeSearch } from "@/components/home-search";
 import { LinkPending, PendingLabel } from "@/components/link-pending";
@@ -19,7 +18,6 @@ import { ReadyFrames } from "@/components/ready-frames";
 import type { ClipCardData, ClipDetail } from "@/app/type/sakugabooru";
 import { isGone, type TrendingSeries } from "@/lib/sakuga";
 import { COMPARABLE } from "@/lib/comparable";
-import { FRAME } from "@/lib/frame-rate";
 import { groupSteps } from "@/lib/stage";
 
 interface HomeShowcaseProps {
@@ -41,17 +39,16 @@ function FeaturedClip({ clip, period }: { clip: ClipCardData; period: string }) 
                 <LinkPending />
             </Link>
             <div className="pointer-events-none absolute top-4 left-4 flex items-center gap-2">
-                <span className="rounded-full bg-black/65 px-3 py-0.5 text-xs font-bold text-white">Top clip this {period}</span>
                 {clip.score > 0 && <ScoreBadge score={clip.score} />}
                 {clip.comparable && <CompareBadge />}
             </div>
             <div className="pointer-events-none absolute inset-x-0 bottom-0 p-4 md:p-7 flex items-end justify-between gap-4">
                 <div className="min-w-0">
-                    <h2 className="text-xl md:text-3xl font-bold text-white truncate">{clip.title}</h2>
+                    <h3 className="text-xl md:text-3xl font-bold text-white truncate">{clip.title}</h3>
                     <p className="text-sm text-white/80 mt-1 truncate">{clip.animators || "Unknown animator"}</p>
                 </div>
-                <Link href="/for-you" prefetch={false} className="btn-smooth pointer-events-auto inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-white/90 md:px-6 md:py-3">
-                    <PendingLabel>Start scrolling <ArrowDown className="w-4 h-4" aria-hidden="true" /></PendingLabel>
+                <Link href={period === 'month' ? '/trending?period=month' : '/trending'} prefetch={false} className="btn-smooth pointer-events-auto inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-white/90 md:px-6 md:py-3">
+                    <PendingLabel>Go to trending {arrow}</PendingLabel>
                 </Link>
             </div>
         </div>
@@ -78,7 +75,7 @@ function MakingOf({ clip }: { clip: ClipDetail | null }) {
     return (
         <section aria-labelledby="making-title" className="pb-20 lg:pb-24">
             <ShowcaseCount className={`${CONTAINER} grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-10`}>
-                <div className="lg:order-last lg:self-center">
+                <div className="lg:self-center">
                     <h2 id="making-title" className={heading}>How the Dandadan opening was drawn</h2>
                     <p className="mt-3 text-muted-foreground leading-relaxed">
                         From the first drawings to what aired, click a stage or hit Play all
@@ -127,21 +124,6 @@ function Comparator() {
         <Feature id="compare-title" title="See how it was drawn" text="The finished shot next to its drawings, always in sync" link={{ label: 'Compare more clips', href: `/animations?search=${COMPARABLE}&sort=top` }}>
             <CompareDemo href={COMPARISON.href} title={COMPARISON.title} left={COMPARISON.left} right={COMPARISON.right} />
             <p className={credit}>{COMPARISON.title}, {COMPARISON.animators}</p>
-        </Feature>
-    );
-}
-
-/** Un combat choisi à la main. « at » : une image par dessin, car chacun reste deux ou trois images à l'écran. */
-const STUDY = { id: 206022, file: 'f3977f8df7516bf3787b666e0346fb6e.mp4', title: 'Naruto Shippuuden', animators: 'Yoshimichi Kameda', at: [25, 29, 32, 35, 39, 41, 43, 46] };
-/** Milieu de l'image, en secondes : au bord, on aurait parfois sa voisine. */
-const middleOf = (frame: number) => ((frame - 0.5) * FRAME).toFixed(3);
-
-function FrameByFrame() {
-    if (isGone(`${DATA}/${STUDY.file}`)) return null;
-    return (
-        <Feature id="frames-title" title="Stop on any frame" text="Go one frame at a time, and save the one you want to draw" link={{ label: 'Try it on this clip', href: `/clips/${STUDY.id}?t=${middleOf(STUDY.at[4]!)}` }}>
-            <FrameDemo title={STUDY.title} poster={`/api/proxy/preview/${STUDY.file.replace('.mp4', '.jpg')}`} frames={STUDY.at.map(number => ({ number, src: `/api/frame/${STUDY.file}?t=${middleOf(number)}` }))} />
-            <p className={credit}>{STUDY.title}, {STUDY.animators}</p>
         </Feature>
     );
 }
@@ -213,7 +195,8 @@ export function HomeShowcase({ clips, period, series, making }: HomeShowcaseProp
             </section>
 
             {featured && (
-                <section className="pb-20 lg:pb-24">
+                <section aria-labelledby="top-title" className="pb-20 lg:pb-24">
+                    <h2 id="top-title" className={`${CONTAINER} mb-4 text-xl font-bold tracking-tight text-foreground sm:text-2xl`}>Top clips this {period}</h2>
                     <div className={`${CONTAINER} grid grid-cols-1 lg:grid-cols-3 lg:grid-rows-2 gap-6 lg:gap-8 2xl:gap-12 lg:h-[clamp(440px,70vh,860px)]`}>
                         <FeaturedClip clip={featured} period={period} />
                         {others.slice(0, 2).map(clip => (
@@ -226,8 +209,6 @@ export function HomeShowcase({ clips, period, series, making }: HomeShowcaseProp
             <Comparator />
 
             <ForYou clips={toScroll} />
-
-            <FrameByFrame />
 
             <MakingOf clip={making} />
 
