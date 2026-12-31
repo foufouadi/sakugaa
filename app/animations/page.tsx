@@ -103,14 +103,14 @@ async function Results({ tags, page, anime, top }: { tags: string[]; page: numbe
         const popular = page === 1 && wanted.length <= 1 && !season ? await getRelated('', false).catch(() => []) : [];
         return (
             <div className="text-center py-24">
-                {page === 1 && (anime.length > 1 ? <TrackEmpty query={tags.join(' ')} /> : <EmptySearch query={tags.join(' ')} />)}
+                {page === 1 && anime.length > 1 && <TrackEmpty query={tags.join(' ')} />}
                 <h2 className="text-2xl font-bold text-foreground mb-2">No clips found</h2>
                 <p className="text-muted-foreground mb-8">
                     {page > 1 ? 'You have reached the end of this list.'
                         : season && anime.length === 1 ? `Sakugabooru doesn't say which clips are from season ${seasonOf(season)}. You can see them all together:`
                         : anime.length > 1 ? 'A clip belongs to one anime only. Pick one:'
                             : wanted.length > 1 ? 'No clip has all of these at once. Try one:'
-                                : `Clips are sorted by anime, animator and what moves on screen. Try another word${popular.length ? ', or something popular this week:' : '.'}`}
+                                : 'Clips are sorted by anime, animator and what moves on screen. Try another word.'}
                 </p>
                 {page === 1 && (wanted.length > 1 || season) && (
                     <div className="mb-8 flex flex-wrap justify-center gap-2.5">
@@ -121,15 +121,7 @@ async function Results({ tags, page, anime, top }: { tags: string[]; page: numbe
                         ))}
                     </div>
                 )}
-                {popular.length > 0 && (
-                    <div className="mb-8 flex flex-wrap justify-center gap-2.5">
-                        {popular.map(tag => (
-                            <Link key={tag} href={listHref([tag])} prefetch={false} className="btn-smooth text-sm px-4 py-2 rounded-full font-medium border bg-card text-foreground border-border hover:border-white/30">
-                                <PendingLabel>{prettyTag(tag)}</PendingLabel>
-                            </Link>
-                        ))}
-                    </div>
-                )}
+                {page === 1 && anime.length <= 1 && <EmptySearch query={tags.join(' ')} popular={popular} />}
                 <Link href={page > 1 ? listHref(tags) : '/animations'} className="btn-smooth inline-flex px-7 py-3.5 rounded-full border border-white/15 bg-[#23232C] text-foreground text-sm font-semibold hover:bg-[#2E2E3A] hover:border-white/30">
                     {page > 1 ? 'Back to first page' : 'Browse all clips'}
                 </Link>

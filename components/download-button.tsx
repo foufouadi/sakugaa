@@ -2,17 +2,13 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useShownVersion } from "@/lib/shown-version";
+import { downloadHref, recordDownload, saveAs, saveBlob, secondsToWait } from "@/lib/downloads";
 import { track } from "@/lib/track";
 import { createPortal } from "react-dom";
 import { Clock, Download, X } from "lucide-react";
 
 const emptySubscribe = () => () => {};
 
-const STORAGE_KEY = "sakugaa-dl-log";
-/** Même limite que le serveur (DOWNLOAD_LIMIT dans wrangler.jsonc). */
-const LIMIT_PER_MIN = 10;
-/** Une minute, et une seconde de marge pour le trajet jusqu'au serveur. */
-const WINDOW_MS = 61_000;
 const STREAM_THRESHOLD_BYTES = 40 * 1024 * 1024;
 
 interface DownloadButtonProps {
@@ -20,38 +16,6 @@ interface DownloadButtonProps {
     clipId: number;
     fileSize: number;
     ext: string;
-}
-
-/** Heures des téléchargements de la dernière minute, tous onglets confondus. */
-function recentDownloads(): number[] {
-    try {
-        const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
-        const now = Date.now();
-        return Array.isArray(saved) ? saved.filter((at): at is number => typeof at === 'number' && at <= now && now - at < WINDOW_MS) : [];
-    } catch {
-        return [];
-    }
-}
-
-function recordDownload() {
-    try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify([...recentDownloads(), Date.now()]));
-    } catch { /* stockage refusé : le serveur, lui, compte toujours */ }
-}
-
-/** Secondes avant de pouvoir recommencer : le temps que le plus ancien ait une minute. */
-function secondsToWait(): number {
-    const oldest = recentDownloads().at(-LIMIT_PER_MIN);
-    return oldest === undefined ? 0 : Math.ceil((oldest + WINDOW_MS - Date.now()) / 1000);
-}
-
-function saveAs(href: string, name: string) {
-    const anchor = document.createElement("a");
-    anchor.href = href;
-    anchor.download = name;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
 }
 
 export function DownloadButton(props: DownloadButtonProps) {
@@ -99,7 +63,7 @@ export function DownloadButton(props: DownloadButtonProps) {
         if (wait > 0) return pause(wait);
 
         track('download');
-        const href = `/api/download?${new URLSearchParams({ url: fileUrl, id: String(clipId) })}`;
+        const href = downloadHref(fileUrl, clipId);
 
         if (fileSize > STREAM_THRESHOLD_BYTES) {
             recordDownload();
@@ -114,9 +78,7 @@ export function DownloadButton(props: DownloadButtonProps) {
             if (!res.ok) throw new Error(String(res.status));
 
             recordDownload();
-            const objectUrl = URL.createObjectURL(await res.blob());
-            saveAs(objectUrl, name);
-            setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+            saveBlob(await res.blob(), name);
         } catch {
             setDismissed(false);
             setErrorMsg("Download temporarily unavailable. Please try again shortly.");

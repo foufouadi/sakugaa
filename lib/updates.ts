@@ -14,6 +14,16 @@ export const UPDATES: { date: string; items: Update[] }[] = [
         date: '2026-12-31',
         items: [
             {
+                title: 'Go from clip to clip',
+                text: 'Open a clip from any list and hit the arrows up top, no more going back every time. And if you lose one you liked, everything you watched is now next to your favorites',
+                link: { href: '/animations', label: 'Try it' },
+            },
+            {
+                title: 'Save the frame you\'re on',
+                text: 'There\'s a little camera under the video, hit it and you get that exact frame as a picture. Pretty handy if you want to draw it',
+                link: { href: '/trending', label: 'Find a good frame' },
+            },
+            {
                 title: 'More than 80 studios are in',
                 text: 'Yesterday it was just Ghibli, now you\'ve got MAPPA, Bones, ufotable, Kyoto Animation and a lot more. Hit Studios in Clips and pick yours. Some anime were made by a few studios, so I left those out for now. If you know who did what, hit Add a tag and tell me',
                 link: { href: '/studios', label: 'Find your studio' },

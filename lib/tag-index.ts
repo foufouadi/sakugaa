@@ -9,6 +9,7 @@ import { STUDIO_NAMES, TAG_GROUPS, type AddedList } from '@/lib/clip-tags';
 import SHORT from '@/data/short-titles.json';
 import { COMPARABLE } from '@/lib/comparable';
 import { nameKey } from '@/lib/name-key';
+import { ANIMATORS, MOVES } from '@/lib/native-names';
 import { shortTitle, toTag } from '@/lib/pretty-tag';
 import { askedSeason, isSeasonTag, seasonNames, seasonTag, type Season } from '@/lib/season';
 import { STAGED } from '@/lib/staged';
@@ -99,11 +100,10 @@ const WORDS: Record<string, string> = {
     fuego: 'fire', agua: 'liquid', viento: 'wind', hielo: 'ice', rayos: 'lightning', humo: 'smoke', pelea: 'fighting', peleas: 'fighting', correr: 'running',
     bailar: 'dancing', baile: 'dancing', llorar: 'crying', volar: 'flying', animales: 'animals', comida: 'food', explosiones: 'explosions',
     'hand to hand': 'fighting', 'hand to hand combat': 'fighting', 'martial arts': 'fighting', 'martial art': 'fighting', concert: 'performance', plane: 'vehicle', planes: 'vehicle', airplane: 'vehicle',
-    走路: 'walk_cycle', 歩く: 'walk_cycle', 振り向き: 'rotation', 战斗动作: 'fighting', 跑步: 'running', 战斗: 'fighting', 打斗: 'fighting',
+    ...MOVES,
     // Sans ceci, « sketches » passait pour le personnage Sketchit, de Pokémon.
     sketch: 'production_materials', sketches: 'production_materials', drawings: 'production_materials',
-    // Animateurs cherchés en japonais ou en chinois.
-    井上俊之: 'toshiyuki_inoue', 中村豊: 'yutaka_nakamura', 中村丰: 'yutaka_nakamura',
+    ...ANIMATORS,
 };
 
 /**
@@ -257,6 +257,21 @@ export function suggest(index: TagIndex, text: string, allowed: (name: string, k
         const group = index.groups.get(entry[0]);
         return { name: entry[0], kind: entry[1], count: entry[2], ...(group && { group }), ...(other && !nameKey(entry[0]).startsWith(query) ? { via: other } : {}) };
     });
+}
+
+/** Trop vagues pour désigner un titre. */
+const VAGUE = new Set(['anime', 'movie', 'film', 'series', 'the']);
+/** En dessous, la page serait presque vide à son tour. */
+const NEAR_CLIPS = 15;
+
+/** Après une recherche d'un seul mot sans résultat : les noms qui contiennent ce mot, « sword » → Sword Art Online. */
+export function nearNames(index: TagIndex, query: string, limit = 5): string[] {
+    const word = nameKey(query);
+    if (query.includes(' ') || query.startsWith('-') || word.length < 3 || VAGUE.has(word)) return [];
+    const found = index.tags.filter(({ entry, key }) => entry[2] >= NEAR_CLIPS && ` ${key} `.includes(` ${word} `)).map(({ entry }) => entry);
+    // Toute la série plutôt que chacune de ses saisons.
+    const whole = found.filter(entry => !found.some(other => other !== entry && other[0].endsWith('_series') && entry[0].startsWith(other[0].slice(0, -7))));
+    return whole.slice(0, limit).map(([name]) => name);
 }
 
 /** Saisons proposées sous un anime dont le nom vient d'être tapé. */

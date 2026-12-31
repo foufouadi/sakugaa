@@ -54,7 +54,7 @@ export function ClipListNav({ clipId }: { clipId: number }) {
             {next
                 ? <HoverLink href={next} replace rel="nofollow" aria-label={`Next clip, ${spot.next!.label}`} title={`Next clip, ${spot.next!.label} (n)`} className={`${button} w-10`}><PendingLabel><ChevronRight size={20} aria-hidden="true" /></PendingLabel></HoverLink>
                 : spot.more
-                    ? <HoverLink href={spot.more} rel="nofollow" className={`${button} gap-1 pl-4 pr-2.5`}><PendingLabel>Next page <ChevronRight size={18} aria-hidden="true" /></PendingLabel></HoverLink>
+                    ? <HoverLink href={spot.more} rel="nofollow" className={`${button} gap-1 pl-4 pr-2.5 whitespace-nowrap`}><PendingLabel>Next page <ChevronRight size={18} aria-hidden="true" /></PendingLabel></HoverLink>
                     : <span className={off} aria-hidden="true"><ChevronRight size={20} /></span>}
         </nav>
     );

@@ -7,6 +7,7 @@ import { FilmVideo } from "@/lib/film-video";
 import type { FrameReader } from "@/lib/frame-reader";
 import { HoldButton } from "@/components/hold-button";
 import { PlayerKeys } from "@/components/player-keys";
+import { SaveFrame } from "@/components/save-frame";
 import { useShareLink } from "@/components/share-button";
 import { setVideoLength } from "@/lib/part-panel";
 import { pagePlayer, type PlayerStart } from "@/lib/player-link";
@@ -137,6 +138,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
     const loopStartRef = useRef<HTMLInputElement>(null);
     const loopEndRef = useRef<HTMLInputElement>(null);
     const loopButtonRef = useRef<HTMLButtonElement>(null);
+    const saveButtonRef = useRef<HTMLButtonElement>(null);
 
     const duration = useRef(start?.fps ? 1 / start.fps : FRAME);
     /** Passage répété : milieu de sa première et de sa dernière image. */
@@ -500,6 +502,13 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
         seek(value);
     };
 
+    /** Arrête la lecture sur l'image à l'écran, pour l'enregistrer. */
+    const hold = () => {
+        videoRef.current?.pause();
+        const time = currentTime();
+        return { time, frame: Math.floor(time / duration.current) + 1 };
+    };
+
     /** Ce qui est à l'écran, pour le lien de partage. */
     const readMoment = useCallback((): PlayerStart => ({
         ...((videoRef.current?.paused || !loop.current) && { time: currentTime() }),
@@ -541,6 +550,8 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
                 toggleFullscreen();
             } else if (event.key.toLowerCase() === 'l' && !bare) {
                 loopButtonRef.current?.click();
+            } else if (event.key.toLowerCase() === 's') {
+                saveButtonRef.current?.click();
             } else {
                 // Par la place de la touche : sur un clavier français, « 1 » demande Maj.
                 const wanted = SPEEDS[Number(/^Digit([1-4])$/.exec(event.code)?.[1]) - 1];
@@ -677,6 +688,7 @@ export function ClipPlayer({ ref, clipId, src, film, poster, width, height, titl
                                 {copied && 'Link copied'}
                             </span>
                         </button>}
+                        {primary && <SaveFrame ref={saveButtonRef} className={iconButton} clipId={clipId} src={src} hold={hold} />}
                         <PlayerKeys className={iconButton} inPage={primary} />
                     </div>
 

@@ -173,7 +173,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
             <div className={`${CONTAINER} pt-28 pb-16`}>
                 {/* Hauteur des boutons, gardée même sans eux : ils arrivent après la page. */}
                 <div className="flex min-h-10 items-center justify-between gap-4">
-                    <BackLink href="/animations">Back to collection</BackLink>
+                    <BackLink href="/animations"><span>Back<span className="hidden sm:inline"> to collection</span></span></BackLink>
                     <ClipListNav clipId={clip.id} />
                 </div>
 
