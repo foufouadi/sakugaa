@@ -1,4 +1,5 @@
 import { EXCERPT_SECONDS, excerptUrl, type ExcerptWidth } from '@/lib/excerpt';
+import { coverControls } from '@/lib/iphone-controls';
 
 interface LightVideo {
     /** Adresse du clip d'origine. */
@@ -34,6 +35,9 @@ export function loadLight(video: HTMLVideoElement, { src, width, whole = false, 
     const ending = new AbortController();
     /** Le clip d'origine, déjà placé là où l'extrait s'arrête. */
     let rest: HTMLVideoElement | null = null;
+    /** Elle aussi doit cacher les commandes de l'iPhone. */
+    const cover = document.createElement('canvas');
+    let uncover = () => {};
 
     const prepareRest = () => {
         if (rest || video.duration - video.currentTime > AHEAD_SECONDS) return;
@@ -59,7 +63,10 @@ export function loadLight(video: HTMLVideoElement, { src, width, whole = false, 
         // Posée par-dessus : la dernière image de l'extrait reste dessous le temps qu'elle démarre.
         video.addEventListener('ended', () => {
             if (!rest) return;
-            video.parentElement?.append(rest);
+            cover.className = video.className;
+            cover.ariaHidden = 'true';
+            uncover = coverControls(rest, cover);
+            video.parentElement?.append(rest, cover);
             rest.play().catch(() => {});
         }, { signal });
     }, { signal });
@@ -70,5 +77,7 @@ export function loadLight(video: HTMLVideoElement, { src, width, whole = false, 
         unload(video);
         if (rest) unload(rest);
         rest?.remove();
+        uncover();
+        cover.remove();
     };
 }

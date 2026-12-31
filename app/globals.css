@@ -263,13 +263,22 @@ html:has(dialog[open]) {
 .feed-glow { opacity: 0.55; transition: opacity 0.6s ease-out 0.05s; }
 [data-moving] .feed-glow { visibility: hidden; opacity: 0; transition: none; }
 
-/* La place de la vidéo dans le fil : sous le menu et le choix du haut, qui ne passent jamais dessus. En largeur, le choix et les boutons sont sur les côtés. */
+/* La place de la vidéo dans le fil : rien ne passe dessus. En hauteur, le choix est au-dessus, et le titre, les boutons et les autres étapes dessous ; en largeur, le choix et les boutons sont sur les côtés. */
+.feed-scene, .feed-info { --under: 17rem; }
+
 .feed-room {
-  --room: calc(100dvh - 7.5rem);
-  padding-top: 7.5rem;
+  --room: calc(100dvh - 7.5rem - var(--under));
+  padding: 7.5rem 0 var(--under);
+}
+
+@media (orientation: portrait) and (max-height: 38rem) {
+  .feed-scene, .feed-info { --under: 11.5rem; }
+  .feed-more { display: none; }
 }
 
 @media (orientation: landscape) {
+  .feed-more { display: none; }
+
   .feed-room {
     --room: calc(100dvh - 4.75rem);
     padding: 4.75rem 7rem 0;

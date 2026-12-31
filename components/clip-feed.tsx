@@ -3,11 +3,12 @@
 import { Check, Info, Play, Repeat, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import type { ClipCardData } from "@/app/type/sakugabooru";
+import type { ClipCardData, ClipVersion } from "@/app/type/sakugabooru";
 import { clipLabel } from "@/components/clip-card";
 import { Ambient } from "@/components/ambient";
 import { ClipImage } from "@/components/clip-image";
-import { FeedStudy, type Moment } from "@/components/feed-study";
+import { Thumbnail, thumbnailClass } from "@/components/clip-thumbnail";
+import { FeedStudy, tagHref, type Moment } from "@/components/feed-study";
 import { PopIcon, usePops } from "@/components/pop-icon";
 import { useShareLink } from "@/components/share-button";
 import { SilentVideo } from "@/components/silent-video";
@@ -16,11 +17,12 @@ import { RecordWatched } from "@/components/watched";
 import { toggleFavorite, useFavorites, useIsFavorite } from "@/lib/favorites";
 import { artistHref } from "@/lib/featured-artists";
 import { alternate, Feed, KINDS, readTaste, type Kind } from "@/lib/feed";
+import { useFacts, useTall } from "@/lib/feed-facts";
 import { noteSeen, readFeed, setFeedKind, useFeedKind } from "@/lib/feed-memory";
 import { useLike } from "@/lib/likes";
 import { loadLight } from "@/lib/light-video";
 import { pageKey } from "@/lib/page-key";
-import { toTag } from "@/lib/pretty-tag";
+import { prettyTag, toTag } from "@/lib/pretty-tag";
 import { savesData } from "@/lib/save-data";
 import { STEPS } from "@/lib/stage";
 import { useWatched } from "@/lib/watched";
@@ -37,6 +39,9 @@ const LARGE_PIXELS = 640;
 const DOUBLE_TAP_MS = 280;
 /** Animateurs nommés sur la vidéo ; les autres sont dans le lecteur. */
 const MAX_NAMES = 3;
+/** Le dessous de la vidéo ne se remplit pas pour un clip à peine entrevu. */
+const FACTS_MS = 400;
+const MAX_TAGS = 8;
 /** Glisser de côté : assez loin pour ne pas être un défilement de travers. */
 const SIDE_PX = 60;
 const SIDE_WHEEL = 12;
@@ -173,7 +178,7 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedC
         setLiked(true);
     };
     /** L'image à l'écran, pour ouvrir le lecteur dessus. */
-    const openStudy = useCallback(() => {
+    const openStudy = useCallback((stage: ClipVersion | null = null) => {
         const video = [...sectionRef.current?.querySelectorAll('video') ?? []].at(-1);
         if (!video) return;
         const still = document.createElement('canvas');
@@ -183,9 +188,13 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedC
         if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) still.getContext('2d')?.drawImage(video, 0, 0, width, height);
         // Il repart quand le lecteur se ferme.
         setPaused(false);
-        onStudy({ time: video.currentTime, width, height, still });
+        onStudy({ time: video.currentTime, width, height, still, stage });
     }, [onStudy]);
     const { copied, share } = useShareLink(clip.id, clip.title);
+    // Sur un écran en hauteur : les autres étapes du plan, sinon ses tags, sous la vidéo.
+    const facts = useFacts(clip.id, useTall() && active, FACTS_MS);
+    const stages = facts?.versions.filter(({ id }) => id !== clip.id) ?? [];
+    const tags = facts?.tags.filter(({ type, name }) => type !== 'artist' && type !== 'copyright' && name !== 'animated').slice(0, MAX_TAGS) ?? [];
     const artists = clip.animators.split(', ').filter(Boolean);
     // Un nom de plus tient dans la place de « +1 ».
     const named = artists.length > MAX_NAMES + 1 ? artists.slice(0, MAX_NAMES) : artists;
@@ -208,7 +217,11 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedC
         const section = sectionRef.current;
         if (!section || !active || study) return;
         let from: Touch | undefined;
-        const onStart = (event: TouchEvent) => { from = event.touches.length === 1 ? event.touches[0] : undefined; };
+        const onStart = (event: TouchEvent) => { 
+            // La rangée des étapes glisse elle-même de côté.
+            const row = (event.target as Element).closest('.feed-more');
+            from = event.touches.length === 1 && !row ? event.touches[0] : undefined;
+        };
         const onEnd = (event: TouchEvent) => {
             const to = event.changedTouches[0];
             if (!from || !to) return;
@@ -241,19 +254,19 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedC
                 {paused && <span className="flex h-20 w-20 items-center justify-center rounded-full bg-black/65 text-white"><Play size={34} className="ml-1 fill-current" aria-hidden="true" /></span>}
             </button>
             {hearts.map(heart => <TapHeart key={heart.id} tap={heart} onDone={() => setHearts(list => list.filter(({ id }) => id !== heart.id))} />)}
-            <div className="feed-info pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 bg-gradient-to-t from-black/80 to-transparent px-5 pt-12 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-10 md:pb-8">
-                <div className="pointer-events-auto min-w-0 text-white">
-                    <button type="button" onClick={openStudy} className="block text-left text-base font-bold tracking-tight underline-offset-4 hover:underline md:text-lg">{clip.title}</button>
-                    <p className="mt-0.5 line-clamp-2 text-sm text-white/80">
+            <div className="feed-info pointer-events-none absolute inset-x-0 bottom-0 flex flex-col bg-gradient-to-t from-black/80 to-transparent px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] portrait:h-(--under) md:px-10 landscape:flex-row landscape:items-end landscape:justify-between landscape:gap-4 landscape:pt-12 landscape:pb-6 lg:landscape:pb-8">
+                <div className="pointer-events-auto min-w-0 text-white portrait:mb-auto">
+                    <button type="button" onClick={() => openStudy()} className="block text-left text-base font-bold tracking-tight underline-offset-4 hover:underline md:text-lg">{clip.title}</button>
+                    <p className="mt-0.5 max-h-[2.6rem] overflow-hidden text-sm text-white/80">
                         {named.length ? named.map((name, i) => (
                             <span key={name}>{i > 0 && ', '}<Link href={artistHref(toTag(name))} prefetch={false} className="underline decoration-white/30 underline-offset-4 hover:decoration-white">{name}</Link></span>
                         )) : 'Unknown animator'}
-                        {named.length < artists.length && <> <button type="button" onClick={openStudy} aria-label={`Show all ${artists.length} animators`} className="font-semibold text-white hover:underline">+{artists.length - named.length}</button></>}
+                        {named.length < artists.length && <> <button type="button" onClick={() => openStudy()} aria-label={`Show all ${artists.length} animators`} className="font-semibold text-white hover:underline">+{artists.length - named.length}</button></>}
                     </p>
                     {clip.stages && clip.stages.join() !== STEPS.finished.label && clip.stages.length > 0 && <p className="mt-1 text-xs font-medium text-white/60">{clip.stages.join(' → ')}</p>}
                 </div>
-                <div className="pointer-events-auto flex shrink-0 flex-col gap-3 landscape:max-lg:gap-1.5">
-                    <Action label="Frame by frame, drawings and info" onClick={openStudy}><Info size={21} aria-hidden="true" /></Action>
+                <div className="pointer-events-auto flex shrink-0 justify-between gap-3 portrait:max-w-md landscape:flex-col landscape:max-lg:gap-1.5">
+                    <Action label="Frame by frame, drawings and info" onClick={() => openStudy()}><Info size={21} aria-hidden="true" /></Action>
                     <div className="relative">
                         <Action label={mine ? 'Remove your like' : 'Like'} pressed={mine} onClick={() => { if (!mine) popLike(); setLiked(!mine); }}><PopIcon kind="like" on={mine} pops={likePops} size={22} /></Action>
                         {likes > 0 && <span className="pointer-events-none absolute inset-x-0 top-full text-center text-[11px] leading-3 font-semibold tabular-nums text-white">{likes}</span>}
@@ -261,6 +274,18 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedC
                     <Action label={saved ? 'Remove from favorites' : 'Add to favorites'} pressed={saved} onClick={() => { if (!saved) popSave(); void toggleFavorite(clip); }}><PopIcon kind="favorite" on={saved} pops={savePops} size={22} /></Action>
                     <Action label={copied ? 'Link copied' : 'Share'} onClick={() => void share({})}>{copied ? <Check size={20} aria-hidden="true" /> : <Share2 size={20} aria-hidden="true" />}</Action>
                     <Action label="Stay on this clip" pressed={loop} onClick={onLoop}><Repeat size={20} className={loop ? '' : 'opacity-60'} aria-hidden="true" /></Action>
+                </div>
+                {/* La place est gardée : rien ne bouge quand il arrive. */}
+                <div className="feed-more pointer-events-auto -mx-5 mt-4 h-18 shrink-0 md:-mx-10">
+                    {stages.length > 0 ? (
+                        <div className="flex gap-2.5 overflow-x-auto px-5 [scrollbar-width:none] md:px-10">
+                            {stages.map(version => <button key={version.id} type="button" onClick={() => openStudy(version)} className={`${thumbnailClass(false)} h-18`}><Thumbnail version={version} current={false} /></button>)}
+                        </div>
+                    ) : (
+                        <div className="flex h-full flex-wrap content-start gap-2 overflow-hidden px-5 md:px-10">
+                            {tags.map(tag => <Link key={tag.name} href={tagHref(tag)} prefetch={false} className="rounded-full border border-white/15 bg-black/40 px-3 py-1 text-[13px] leading-5 text-white/85 hover:border-white/35">{prettyTag(tag.name).toLowerCase()}</Link>)}
+                        </div>
+                    )}
                 </div>
             </div>
             {study && active && <FeedStudy clip={clip} moment={study} onClose={() => onStudy(null)} />}

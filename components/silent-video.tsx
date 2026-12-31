@@ -1,18 +1,10 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
-
-/** Même sur un écran à 120 Hz, inutile de redessiner plus souvent. */
-const MIN_GAP_MS = 12;
-
-/** Le Safari de l'iPhone et de l'iPad est le seul à connaître ce réglage. */
-const isIPhone = () => CSS.supports('-webkit-touch-callout', 'none');
+import { coverControls } from "@/lib/iphone-controls";
 
 /**
- * Vidéo d'ambiance, sans commandes. L'iPhone peut poser les siennes (pause, ±10 s…) sur n'importe quelle vidéo
- * visible : un canevas posé dessus recopie donc ses images, et cache ces boutons. La vidéo reste visible dessous :
- * l'iPhone peut ne pas fournir les images d'une vidéo transparente, et elle prend le relais si la copie échoue.
- * Ailleurs, cette copie ferait travailler l'appareil pour rien : la vidéo se montre seule.
+ * Vidéo d'ambiance, sans commandes, même celles de l'iPhone : voir « coverControls ».
  * La place de la vidéo et son lancement reviennent au composant qui l'utilise.
  */
 export function SilentVideo({ ref }: { ref: RefObject<HTMLVideoElement | null> }) {
@@ -20,39 +12,7 @@ export function SilentVideo({ ref }: { ref: RefObject<HTMLVideoElement | null> }
 
     useEffect(() => {
         const [video, canvas] = [ref.current, canvasRef.current];
-        if (!video || !canvas) return;
-        const context = isIPhone() ? canvas.getContext('2d') : null;
-        let request = 0;
-        let drawnAt = 0;
-        let time = -1;
-        const draw = (now: number) => {
-            if (video.paused || !context) return;
-            request = requestAnimationFrame(draw);
-            if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || video.seeking || video.currentTime === time || now - drawnAt < MIN_GAP_MS) return;
-            drawnAt = now;
-            time = video.currentTime;
-            // Pas plus de points que l'écran n'en montre.
-            const width = Math.min(video.videoWidth, Math.round(canvas.clientWidth * window.devicePixelRatio));
-            const height = Math.round(width * video.videoHeight / video.videoWidth);
-            if (!width || !height) return;
-            if (canvas.width !== width || canvas.height !== height) {
-                canvas.width = width;
-                canvas.height = height;
-            }
-            context.drawImage(video, 0, 0, width, height);
-            canvas.style.opacity = '1';
-        };
-        const start = () => {
-            video.style.opacity = '1';
-            cancelAnimationFrame(request);
-            request = requestAnimationFrame(draw);
-        };
-        video.addEventListener('playing', start);
-        if (!video.paused) start();
-        return () => {
-            video.removeEventListener('playing', start);
-            cancelAnimationFrame(request);
-        };
+        return video && canvas ? coverControls(video, canvas) : undefined;
     }, [ref]);
 
     const place = "absolute inset-0 w-full h-full object-cover pointer-events-none opacity-0";

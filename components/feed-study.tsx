@@ -15,12 +15,15 @@ import { LikeButton } from "@/components/like-button";
 import { ShareButton } from "@/components/share-button";
 import { animeHref, artistHref } from "@/lib/featured-artists";
 import type { ClipFacts } from "@/lib/feed";
+import { useFacts } from "@/lib/feed-facts";
 import { prettyTag, toTag } from "@/lib/pretty-tag";
 import { bothStages, STEPS } from "@/lib/stage";
 
 /** L'image arrêtée dans le fil : le lecteur s'ouvre dessus. */
-export interface Moment { time: number; width: number; height: number; still: HTMLCanvasElement }
+export interface Moment { time: number; width: number; height: number; still: HTMLCanvasElement; /** Étape du plan à montrer, à la place du clip. */ stage: ClipVersion | null }
 
+/** Où mène un tag. */
+export const tagHref = ({ name, type }: ClipFacts['tags'][number]) => TAG_HREF[type]?.(name) ?? `/animations?search=${encodeURIComponent(name)}`;
 const TAG_HREF: Partial<Record<ClipFacts['tags'][number]['type'], (tag: string) => string>> = { artist: artistHref, copyright: animeHref };
 const MAX_TAGS = 8;
 const chip = "btn-smooth inline-flex rounded-full border border-border bg-surface-muted px-3.5 py-1.5 text-sm text-foreground hover:border-white/35";
@@ -47,20 +50,14 @@ function nameStages(versions: ClipVersion[]) {
 export function FeedStudy({ clip, moment, onClose }: { clip: ClipCardData; moment: Moment; onClose: () => void }) {
     const card = useRef<HTMLDivElement>(null);
     const player = useRef<ClipPlayerHandle>(null);
-    const [facts, setFacts] = useState<ClipFacts | null>(null);
+    const facts = useFacts(clip.id);
     const [all, setAll] = useState(false);
     /** Une autre étape du plan, à la place du clip. */
-    const [stage, setStage] = useState<ClipVersion | null>(null);
+    const [stage, setStage] = useState(moment.stage);
     const versions = facts?.versions ?? [];
     const tags = facts?.tags.filter(({ type, name }) => type !== 'artist' && name !== 'animated') ?? [];
     const shown = all || tags.length <= MAX_TAGS + 1 ? tags : tags.slice(0, MAX_TAGS);
     const artists = clip.animators.split(', ').filter(Boolean);
-
-    useEffect(() => {
-        const stop = new AbortController();
-        fetch(`/api/feed/${clip.id}`, { signal: stop.signal }).then(response => (response.ok ? response.json() as Promise<ClipFacts> : null)).then(setFacts, () => {});
-        return () => stop.abort();
-    }, [clip.id]);
 
     // L'image du fil reste dessus le temps que le clip entier arrive à la même : rien ne clignote.
     useEffect(() => {
@@ -192,8 +189,8 @@ export function FeedStudy({ clip, moment, onClose }: { clip: ClipCardData; momen
                         </div>
                         {/* La place est gardée : le reste ne bouge pas quand elles arrivent. */}
                         <div className="flex min-h-20 flex-wrap content-start gap-2">
-                            {shown.map(({ name, type }) => (
-                                <Link key={name} prefetch={false} href={TAG_HREF[type]?.(name) ?? (`/animations?search=${encodeURIComponent(name)}`)} className={chip}>{prettyTag(name).toLowerCase()}</Link>
+                            {shown.map(tag => (
+                                <Link key={tag.name} prefetch={false} href={tagHref(tag)} className={chip}>{prettyTag(tag.name).toLowerCase()}</Link>
                             ))}
                             {shown.length < tags.length && <button type="button" onClick={() => setAll(true)} aria-label={`Show all ${tags.length} tags`} className={chip}>+{tags.length - shown.length}</button>}
                         </div>
