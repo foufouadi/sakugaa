@@ -2,10 +2,21 @@
  * Le fil « For you » : quel clip vient après. Le choix se fait dans le navigateur, d'après les favoris, les likes, les clips regardés et ceux passés
  * tout de suite. Le site ne reçoit que des demandes comme « des clips de cet animateur », jamais la liste des goûts.
  */
-import type { ClipCardData } from '@/app/type/sakugabooru';
+import type { ClipCardData, ClipDetail } from '@/app/type/sakugabooru';
 import { toTag } from '@/lib/pretty-tag';
 
 export type Named = Pick<ClipCardData, 'title' | 'animators'>;
+
+/** Ce qu'on veut voir passer : des animations finies, les dessins qui ont servi à les faire, ou les deux. */
+export const KINDS = { animation: 'Animation', drawings: 'Drawings', both: 'Both' } as const;
+export type Kind = keyof typeof KINDS;
+
+/** Le reste d'un clip, demandé quand on ouvre son lecteur dans le fil. */
+export type ClipFacts = Pick<ClipDetail, 'tags' | 'source' | 'fileUrl' | 'fileSize' | 'ext'> & { comparable: boolean };
+
+/** Un de chaque, tour à tour, puis le reste de la plus longue. */
+export const alternate = <T>(one: T[], other: T[]): T[] =>
+    Array.from({ length: Math.max(one.length, other.length) }, (_, i) => [...one.slice(i, i + 1), ...other.slice(i, i + 1)]).flat();
 
 /** Les mieux notés de tout le site, et ceux du moment. Les autres sources sont un animateur ou un anime. */
 export const BEST = 'best';
@@ -65,6 +76,11 @@ export class Feed {
     private turn = 0;
 
     constructor(private load: (source: string, page: number) => Promise<ClipCardData[]>, private random: () => number = Math.random) {}
+
+    /** Un autre clip est à l'écran. */
+    show(index: number) {
+        this.at = index;
+    }
 
     private empty(source: string): boolean {
         const pool = this.pools.get(source);

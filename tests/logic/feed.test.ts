@@ -1,7 +1,7 @@
 /** Le fil « For you » : ce qui plaît revient, sans enfermer ni répéter. */
 import { describe, it } from 'node:test';
 import type { ClipCardData } from '../../app/type/sakugabooru';
-import { Feed, readTaste, type Taste } from '../../lib/feed';
+import { alternate, Feed, readTaste, type Taste } from '../../lib/feed';
 import { same } from './tools';
 
 const clip = (id: number, title: string, animators = '') => ({ id, title, animators }) as ClipCardData;
@@ -28,6 +28,10 @@ describe('Goûts', () => {
 });
 
 describe('Suite du fil', () => {
+    it('« Both » alterne animations et dessins, sans rien perdre', () => {
+        same(alternate(['a', 'b', 'c'], ['1']), ['a', '1', 'b', 'c']);
+        same(alternate([], ['1', '2']), ['1', '2']);
+    });
     it('sans goûts connus, propose quand même des clips, jamais deux fois le même', async () => {
         const clips = await run(new Feed(site, dice()), new Map(), 60);
         same([clips.length, new Set(clips.map(({ id }) => id)).size], [60, 60]);

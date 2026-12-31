@@ -15,7 +15,7 @@ export const UPDATES: { date: string; items: Update[] }[] = [
         items: [
             {
                 title: 'Just scroll',
-                text: 'There\'s a For you page now, clips play one after another and you just swipe. The more you watch, like and favorite, the closer it gets to what you like. Also nice to leave running on a second screen',
+                text: 'There\'s a For you page now, clips play one after another and you just swipe. Pick animation, drawings or both, and go frame by frame without leaving. The more you watch, like and favorite, the closer it gets to what you like',
                 link: { href: '/for-you', label: 'Start scrolling' },
             },
             {

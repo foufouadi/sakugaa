@@ -1,24 +1,27 @@
 "use client";
 
-import { Check, ChevronDown, ChevronUp, Heart, Play, Repeat, Share2 } from "lucide-react";
+import { Check, Play, Repeat, Share2 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { ClipCardData } from "@/app/type/sakugabooru";
 import { clipLabel } from "@/components/clip-card";
 import { ClipImage } from "@/components/clip-image";
+import { FeedStudy, type Moment } from "@/components/feed-study";
 import { PopIcon, usePops } from "@/components/pop-icon";
 import { useShareLink } from "@/components/share-button";
 import { SilentVideo } from "@/components/silent-video";
+import { TapHeart, type Tap } from "@/components/tap-heart";
 import { RecordWatched } from "@/components/watched";
 import { toggleFavorite, useFavorites, useIsFavorite } from "@/lib/favorites";
 import { artistHref } from "@/lib/featured-artists";
-import { Feed, readTaste } from "@/lib/feed";
-import { noteSeen, readFeed } from "@/lib/feed-memory";
+import { alternate, Feed, KINDS, readTaste, type Kind } from "@/lib/feed";
+import { noteSeen, readFeed, setFeedKind, useFeedKind } from "@/lib/feed-memory";
 import { useLike } from "@/lib/likes";
 import { loadLight } from "@/lib/light-video";
 import { pageKey } from "@/lib/page-key";
 import { toTag } from "@/lib/pretty-tag";
 import { savesData } from "@/lib/save-data";
+import { STEPS } from "@/lib/stage";
 import { useWatched } from "@/lib/watched";
 
 /** Clips prêts après celui à l'écran. */
@@ -32,14 +35,29 @@ const LARGE_PIXELS = 640;
 /** Deux touchers plus rapprochés que ça : c'est un like, pas une pause. */
 const DOUBLE_TAP_MS = 280;
 
-/** Gardé tant que l'onglet est ouvert : après avoir ouvert un clip, « retour » ramène au même endroit. */
-const feed = new Feed(async (source, page) => {
-    const response = await fetch(`/api/feed?from=${encodeURIComponent(source)}&page=${page}`);
+/** Un clip met ce temps à laisser la place au suivant. */
+const GLIDE_MS = 620;
+/** Un pavé tactile continue d'envoyer des mouvements bien après le geste : ils ne comptent pas pour un autre clip. */
+const WHEEL_REST_MS = 140;
+/** De quoi départager un cran de molette et l'élan d'un pavé tactile. */
+const NOTCH = 90;
+
+async function load(source: string, page: number, drawings: boolean): Promise<ClipCardData[]> {
+    const response = await fetch(`/api/feed?from=${encodeURIComponent(source)}&page=${page}${drawings ? '&drawings' : ''}`);
     // Un nom que Sakugabooru ne connaît pas : rien à montrer, mais rien de cassé.
     if (response.status === 404) return [];
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.json() as Promise<ClipCardData[]>;
-});
+}
+
+/** Un fil par choix, gardé tant que l'onglet est ouvert : après avoir ouvert un clip, « retour » ramène au même endroit. */
+const feeds: Record<Kind, Feed> = {
+    animation: new Feed((source, page) => load(source, page, false)),
+    drawings: new Feed((source, page) => load(source, page, true)),
+    both: new Feed(async (source, page) => alternate(...await Promise.all([load(source, page, false), load(source, page, true)]))),
+};
+
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 interface FeedVideoProps {
     clip: ClipCardData;
@@ -96,6 +114,23 @@ function FeedVideo({ clip, active, paused, onEnd }: FeedVideoProps) {
     );
 }
 
+/** Les couleurs du clip en fond : quelques points agrandis à tout l'écran. Éteint pendant le mouvement : le dessiner rendait le défilement deux à trois fois moins fluide. */
+function Glow({ src }: { src: string }) {
+    const ref = useRef<HTMLCanvasElement>(null);
+    useEffect(() => {
+        const image = new Image();
+        image.onload = () => {
+            const context = ref.current?.getContext('2d');
+            if (!context) return;
+            context.imageSmoothingQuality = 'high';
+            context.drawImage(image, 0, 0, 8, 5);
+        };
+        image.src = src;
+        return () => { image.onload = null; };
+    }, [src]);
+    return <canvas ref={ref} width={8} height={5} aria-hidden="true" className="feed-glow absolute inset-0 h-full w-full scale-125" />;
+}
+
 const round = "btn-smooth flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-black/65 text-white hover:bg-black/85 touch-manipulation";
 
 function Action({ label, pressed, onClick, children }: { label: string; pressed?: boolean; onClick: () => void; children: ReactNode }) {
@@ -109,9 +144,14 @@ interface FeedClipProps {
     loop: boolean;
     onLoop: () => void;
     onEnd: () => void;
+    /** Le lecteur image par image est ouvert sur ce clip. */
+    study: Moment | null;
+    onStudy: (moment: Moment | null) => void;
 }
 
-function FeedClip({ clip, distance, loop, onLoop, onEnd }: FeedClipProps) {
+function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedClipProps) {
+    const sectionRef = useRef<HTMLElement>(null);
+    const likeRef = useRef<HTMLDivElement>(null);
     const active = distance === 0;
     const [paused, setPaused] = useState(false);
     const [wasActive, setWasActive] = useState(active);
@@ -123,7 +163,7 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd }: FeedClipProps) {
     const { likes, mine, setLiked } = useLike(clip, active);
     const [likePops, popLike] = usePops();
     const [savePops, popSave] = usePops();
-    const [hearts, setHearts] = useState<{ id: number; x: number; y: number; tilt: number }[]>([]);
+    const [hearts, setHearts] = useState<Tap[]>([]);
     const tap = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     useEffect(() => () => clearTimeout(tap.current), []);
 
@@ -139,52 +179,76 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd }: FeedClipProps) {
         clearTimeout(tap.current);
         tap.current = undefined;
         const box = event.currentTarget.getBoundingClientRect();
-        const heart = { id: event.timeStamp, x: event.clientX - box.left, y: event.clientY - box.top, tilt: Math.round(Math.random() * 40 - 20) };
+        const button = likeRef.current?.querySelector('button')?.getBoundingClientRect() ?? box;
+        const heart: Tap = {
+            id: event.timeStamp, x: event.clientX - box.left, y: event.clientY - box.top, tilt: Math.round(Math.random() * 36 - 18),
+            to: { x: button.left + button.width / 2 - box.left, y: button.top + button.height / 2 - box.top },
+        };
         setHearts(list => [...list, heart]);
-        if (!mine) popLike();
         setLiked(true);
     };
+    const land = (id: number) => {
+        setHearts(list => list.filter(heart => heart.id !== id));
+        popLike();
+    };
+
+    /** L'image à l'écran, pour ouvrir le lecteur dessus. */
+    const openStudy = useCallback(() => {
+        const video = [...sectionRef.current?.querySelectorAll('video') ?? []].at(-1);
+        if (!video) return;
+        const still = document.createElement('canvas');
+        still.className = 'pointer-events-none absolute inset-0 h-full w-full object-contain';
+        const [width, height] = [video.videoWidth || 1280, video.videoHeight || 720];
+        [still.width, still.height] = [width, height];
+        if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) still.getContext('2d')?.drawImage(video, 0, 0, width, height);
+        // Il repart quand le lecteur se ferme.
+        setPaused(false);
+        onStudy({ time: video.currentTime, width, height, still });
+    }, [onStudy]);
     const { copied, share } = useShareLink(clip.id, clip.title);
     const artists = clip.animators.split(', ').filter(Boolean);
 
     useEffect(() => {
-        if (!active) return;
+        if (!active || study) return;
         const onKey = (event: KeyboardEvent) => {
-            if (event.target instanceof Element && event.target.closest('a, button')) return;
-            if (pageKey(event) !== ' ') return;
+            const key = pageKey(event);
+            if (key === ' ' && !(event.target instanceof Element && event.target.closest('a, button'))) setPaused(value => !value);
+            else if (key === 'arrowleft' || key === 'arrowright') openStudy();
+            else return;
             event.preventDefault();
-            setPaused(value => !value);
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [active]);
+    }, [active, study, openStudy]);
 
     return (
-        <section aria-label={clipLabel(clip)} inert={!active} className="relative flex h-dvh snap-start snap-always items-center justify-center overflow-hidden">
+        <section ref={sectionRef} aria-label={clipLabel(clip)} inert={!active} className="relative h-dvh snap-start snap-always overflow-hidden">
             {active && <RecordWatched clip={clip} />}
+            {/* Bouge avec le défilement : voir « follow ». */}
+            <div className="feed-scene absolute inset-0 flex items-center justify-center overflow-hidden">
+            {/* Les couleurs du clip, floues, à la place des bandes noires. */}
+            {Math.abs(distance) <= 1 && clip.poster && <Glow src={clip.poster} />}
             {(active || distance === 1)
-                ? <FeedVideo clip={clip} active={active} paused={paused} onEnd={() => { if (loop) return false; onEnd(); return true; }} />
+                ? <FeedVideo clip={clip} active={active} paused={paused || Boolean(study)} onEnd={() => { if (loop) return false; onEnd(); return true; }} />
                 : <div className="relative aspect-video w-full max-w-[calc(100dvh*16/9)]"><ClipImage frame={clip.frame} poster={clip.poster} alt={clipLabel(clip)} /></div>}
+            </div>
             <button type="button" aria-label={paused ? 'Play' : 'Pause'} onClick={onTap} className="absolute inset-0 flex touch-manipulation items-center justify-center select-none focus-visible:outline-none">
                 {paused && <span className="flex h-20 w-20 items-center justify-center rounded-full bg-black/65 text-white"><Play size={34} className="ml-1 fill-current" aria-hidden="true" /></span>}
             </button>
-            {hearts.map(({ id, x, y, tilt }) => (
-                <span key={id} aria-hidden="true" onAnimationEnd={() => setHearts(list => list.filter(heart => heart.id !== id))} style={{ left: x, top: y, '--tilt': `${tilt}deg` } as CSSProperties} className="big-heart pointer-events-none absolute z-10">
-                    <Heart size={110} className="fill-rose-500 text-rose-500 drop-shadow-[0_6px_24px_rgba(0,0,0,0.5)]" />
-                </span>
-            ))}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 bg-gradient-to-t from-black/85 to-transparent px-5 pt-24 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-10 md:pb-8">
+            {hearts.map(heart => <TapHeart key={heart.id} tap={heart} onLand={() => land(heart.id)} />)}
+            <div className="feed-info pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 bg-gradient-to-t from-black/85 to-transparent px-5 pt-24 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-10 md:pb-8">
                 <div className="pointer-events-auto min-w-0 text-white">
-                    <Link href={`/clips/${clip.id}`} className="block text-xl font-bold tracking-tight underline-offset-4 hover:underline md:text-3xl">{clip.title}</Link>
+                    <button type="button" onClick={openStudy} className="block text-left text-xl font-bold tracking-tight underline-offset-4 hover:underline md:text-3xl">{clip.title}</button>
                     <p className="mt-1 line-clamp-2 text-sm text-white/80 md:text-base">
                         {artists.length ? artists.map((name, i) => (
                             <span key={name}>{i > 0 && ', '}<Link href={artistHref(toTag(name))} prefetch={false} className="underline decoration-white/30 underline-offset-4 hover:decoration-white">{name}</Link></span>
                         )) : 'Unknown animator'}
                     </p>
-                    <Link href={`/clips/${clip.id}`} className="btn-smooth mt-4 inline-flex rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black">Frame by frame</Link>
+                    {clip.stages && clip.stages.join() !== STEPS.finished.label && clip.stages.length > 0 && <p className="mt-1.5 text-xs font-medium text-white/60">{clip.stages.join(' → ')}</p>}
+                    <button type="button" onClick={openStudy} className="btn-smooth mt-4 inline-flex rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black">Frame by frame</button>
                 </div>
                 <div className="pointer-events-auto flex shrink-0 flex-col gap-3">
-                    <div className="flex flex-col items-center gap-1">
+                    <div ref={likeRef} className="flex flex-col items-center gap-1">
                         <Action label={mine ? 'Remove your like' : 'Like'} pressed={mine} onClick={() => { if (!mine) popLike(); setLiked(!mine); }}><PopIcon kind="like" on={mine} pops={likePops} size={22} /></Action>
                         {likes > 0 && <span className="text-xs font-semibold tabular-nums text-white">{likes}</span>}
                     </div>
@@ -193,16 +257,18 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd }: FeedClipProps) {
                     <Action label="Stay on this clip" pressed={loop} onClick={onLoop}><Repeat size={20} className={loop ? '' : 'opacity-60'} aria-hidden="true" /></Action>
                 </div>
             </div>
+            {study && active && <FeedStudy clip={clip} moment={study} onClose={() => onStudy(null)} />}
         </section>
     );
 }
 
-export function ClipFeed() {
+function FeedList({ feed }: { feed: Feed }) {
     const favorites = useFavorites();
     const watched = useWatched();
     const boxRef = useRef<HTMLDivElement>(null);
     const [clips, setClips] = useState(feed.clips);
     const [at, setAt] = useState(feed.at);
+    const [study, setStudy] = useState<Moment | null>(null);
     const [loop, setLoop] = useState(false);
     const [problem, setProblem] = useState(false);
     const filling = useRef(false);
@@ -225,31 +291,113 @@ export function ClipFeed() {
             filling.current = false;
             setProblem(!feed.clips.length);
         });
-    }, []);
+    }, [feed]);
 
     const ready = favorites !== null;
     useEffect(() => { if (ready) fill(); }, [ready, at, fill]);
 
+    /** Chaque clip s'éloigne un peu en partant, et s'approche en arrivant. */
+    const follow = useCallback(() => {
+        const box = boxRef.current;
+        if (!box || calm()) return;
+        const place = box.scrollTop / box.clientHeight;
+        box.toggleAttribute('data-moving', Math.abs(place - Math.round(place)) > 0.002);
+        for (let i = Math.max(0, Math.floor(place) - 1); i <= Math.ceil(place) + 1; i++) {
+            const [scene, info] = ['.feed-scene', '.feed-info'].map(name => box.children[i]?.querySelector<HTMLElement>(name));
+            if (!scene || !info) continue;
+            const away = Math.min(1, Math.abs(i - place));
+            scene.style.transform = away ? `scale(${1 - away * 0.1})` : '';
+            scene.style.opacity = away ? String(1 - away * 0.55) : '';
+            // Le titre s'efface avant de passer sous le menu.
+            info.style.opacity = away ? String(Math.max(0, 1 - away * 2.5)) : '';
+            scene.style.borderRadius = away ? `${Math.min(1, away * 5) * 28}px` : '';
+        }
+    }, []);
+
+    const gliding = useRef(0);
     const goTo = useCallback((index: number) => {
         const box = boxRef.current;
-        if (index < 0 || index >= feed.clips.length) return;
-        box?.scrollTo({ top: index * box.clientHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-    }, []);
+        if (!box || index < 0 || index >= feed.clips.length) return;
+        cancelAnimationFrame(gliding.current);
+        const [from, to] = [box.scrollTop, index * box.clientHeight];
+        if (calm()) return box.scrollTo({ top: to, behavior: 'instant' });
+        // Le navigateur cale chaque clip de lui-même : pendant le trajet, il gênerait.
+        box.style.scrollSnapType = 'none';
+        let start = 0;
+        const move = (now: number) => {
+            start ||= now;
+            const part = Math.min(1, (now - start) / GLIDE_MS);
+            // Part vite, arrive doucement.
+            box.scrollTo({ top: from + (to - from) * (1 - (1 - part) ** 4), behavior: 'instant' });
+            if (part < 1) gliding.current = requestAnimationFrame(move);
+            else {
+                gliding.current = 0;
+                box.style.scrollSnapType = '';
+            }
+        };
+        gliding.current = requestAnimationFrame(move);
+    }, [feed]);
 
     // Au retour d'un clip : la même place, sans défiler.
     useLayoutEffect(() => {
         const box = boxRef.current;
         box?.scrollTo({ top: feed.at * box.clientHeight, behavior: 'instant' });
         document.body.style.overflow = 'hidden';
-        return () => { document.body.style.overflow = ''; };
-    }, []);
+        return () => {
+            cancelAnimationFrame(gliding.current);
+            document.body.style.overflow = '';
+        };
+    }, [feed]);
 
     const onScroll = () => {
         const box = boxRef.current;
         if (!box) return;
+        follow();
         const index = Math.round(box.scrollTop / box.clientHeight);
-        if (index !== feed.at && feed.clips[index]) setAt(feed.at = index);
+        if (index === feed.at || !feed.clips[index]) return;
+        feed.show(index);
+        setAt(index);
     };
+
+    // À la souris ou au pavé tactile, un geste vaut un clip. Au doigt, le défilement du téléphone est déjà le bon.
+    const studying = Boolean(study);
+    useEffect(() => {
+        const box = boxRef.current;
+        if (!box || studying) return;
+        let last = 0;
+        let left = 0;
+        const onWheel = (event: WheelEvent) => {
+            if (event.ctrlKey || !event.deltaY) return;
+            event.preventDefault();
+            const now = event.timeStamp;
+            const rested = now - last > WHEEL_REST_MS;
+            last = now;
+            const notch = event.deltaMode !== 0 || Math.abs(event.deltaY) >= NOTCH;
+            if (now - left < GLIDE_MS * 0.8 || !(rested || notch)) return;
+            left = now;
+            goTo(feed.at + Math.sign(event.deltaY));
+        };
+        box.addEventListener('wheel', onWheel, { passive: false });
+        return () => box.removeEventListener('wheel', onWheel);
+    }, [feed, goTo, studying]);
+
+    // Le bouton « retour » du téléphone ferme le lecteur, au lieu de quitter le fil.
+    const openStudy = useCallback((moment: Moment | null) => {
+        if (!moment) return window.history.back();
+        window.history.pushState(null, '');
+        setStudy(moment);
+    }, []);
+    useEffect(() => {
+        if (!studying) return;
+        const close = () => setStudy(null);
+        const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !document.fullscreenElement && !document.querySelector('dialog[open]')) window.history.back(); };
+        window.addEventListener('popstate', close);
+        window.addEventListener('keydown', onKey);
+        return () => {
+            window.removeEventListener('popstate', close);
+            window.removeEventListener('keydown', onKey);
+        };
+    }, [studying]);
 
     // Un clip quitté : passé tout de suite, ou regardé.
     const id = clips[at]?.id;
@@ -263,23 +411,26 @@ export function ClipFeed() {
             // Revenir en arrière ou quitter la page n'est pas un avis.
             noteSeen(clip, quick && feed.at > index);
         };
-    }, [id]);
+    }, [id, feed]);
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
-            const step = { arrowdown: 1, j: 1, arrowup: -1, k: -1 }[pageKey(event) ?? ''];
+            const key = pageKey(event) ?? '';
+            // Dans le lecteur, ce sont les touches de la page d'un clip.
+            const step = (studying ? { n: 1, p: -1 } : { arrowdown: 1, j: 1, n: 1, pagedown: 1, arrowup: -1, k: -1, p: -1, pageup: -1 } as Record<string, number>)[key as 'n'];
             if (!step) return;
             event.preventDefault();
+            if (studying) window.history.back();
             goTo(feed.at + step);
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [goTo]);
+    }, [feed, goTo, studying]);
 
     return (
-        <div className="fixed inset-0 z-30 bg-black">
-            <div ref={boxRef} onScroll={onScroll} className="h-dvh snap-y snap-mandatory overflow-y-auto overscroll-contain [scrollbar-width:none]">
-                {clips.map((clip, i) => <FeedClip key={clip.id} clip={clip} distance={i - at} loop={loop} onLoop={() => setLoop(value => !value)} onEnd={() => goTo(i + 1)} />)}
+        <>
+            <div ref={boxRef} onScroll={onScroll} className={`h-dvh snap-y snap-mandatory overscroll-contain [scrollbar-width:none] ${studying ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+                {clips.map((clip, i) => <FeedClip key={clip.id} clip={clip} distance={i - at} loop={loop} onLoop={() => setLoop(value => !value)} onEnd={() => goTo(i + 1)} study={i === at ? study : null} onStudy={openStudy} />)}
             </div>
             {!clips.length && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 px-5 text-center" role="status">
@@ -287,9 +438,30 @@ export function ClipFeed() {
                     {problem && <button type="button" onClick={() => { setProblem(false); fill(); }} className="btn-smooth rounded-full bg-white px-6 py-3 text-sm font-semibold text-black">Try again</button>}
                 </div>
             )}
-            <div className="absolute top-1/2 right-10 hidden -translate-y-1/2 flex-col gap-3 lg:flex">
-                <button type="button" aria-label="Previous clip" title="Previous clip (↑)" disabled={at === 0} onClick={() => goTo(at - 1)} className={`${round} disabled:opacity-35`}><ChevronUp size={22} aria-hidden="true" /></button>
-                <button type="button" aria-label="Next clip" title="Next clip (↓)" disabled={at >= clips.length - 1} onClick={() => goTo(at + 1)} className={`${round} disabled:opacity-35`}><ChevronDown size={22} aria-hidden="true" /></button>
+        </>
+    );
+}
+
+const kinds = Object.keys(KINDS) as Kind[];
+
+export function ClipFeed() {
+    const kind = useFeedKind();
+    return (
+        <div className="group/feed fixed inset-0 z-30 bg-black">
+            {kind && <FeedList key={kind} feed={feeds[kind]} />}
+            {/* Caché quand le lecteur image par image prend toute la place. */}
+            <div role="group" aria-label="What to show" className="absolute inset-x-0 top-[4.75rem] z-10 mx-auto flex w-fit gap-1 group-has-[.study]/feed:hidden [text-shadow:0_1px_8px_rgba(0,0,0,0.8)]">
+                {kinds.map(name => (
+                    <button
+                        key={name}
+                        type="button"
+                        aria-pressed={kind === name}
+                        onClick={() => setFeedKind(name)}
+                        className="relative px-3.5 py-2 text-[15px] font-semibold text-white/60 transition-colors duration-200 hover:text-white aria-pressed:text-white after:absolute after:inset-x-0 after:bottom-0.5 after:mx-auto after:h-[3px] after:w-6 after:origin-center after:scale-x-0 after:rounded-full after:bg-white after:transition-transform after:duration-300 aria-pressed:after:scale-x-100 touch-manipulation"
+                    >
+                        {KINDS[name]}
+                    </button>
+                ))}
             </div>
         </div>
     );
