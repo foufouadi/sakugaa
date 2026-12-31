@@ -6,8 +6,8 @@ import type { ClipCardData } from "@/app/type/sakugabooru";
 import { api } from "@/lib/account";
 import { noteLiked } from "@/lib/feed-memory";
 
-interface Likes { likes: number; mine: boolean; failed?: boolean }
-const NONE: Likes = { likes: 0, mine: false };
+interface Likes { likes: number; mine: boolean; /** Nombre de commentaires, donné par la même réponse. */ comments: number; failed?: boolean }
+const NONE: Likes = { likes: 0, mine: false, comments: 0 };
 
 /** Déjà demandés : revenir sur un clip ne redemande rien. */
 const known = new Map<number, Likes>();
@@ -30,14 +30,21 @@ async function change(clip: ClipCardData, mine: boolean) {
     if (busy.has(id) || before.mine === mine) return;
     busy.add(id);
     // Le bouton répond tout de suite ; le vrai nombre arrive juste après.
-    set(id, { likes: Math.max(0, before.likes + (mine ? 1 : -1)), mine });
+    set(id, { likes: Math.max(0, before.likes + (mine ? 1 : -1)), mine, comments: before.comments });
     try {
-        set(id, await api<Likes>(`likes/${id}`, mine ? 'POST' : 'DELETE'));
+        const answer = await api<Omit<Likes, 'comments'>>(`likes/${id}`, mine ? 'POST' : 'DELETE');
+        set(id, { ...answer, comments: known.get(id)?.comments ?? 0 });
         noteLiked(clip, mine);
     } catch {
         set(id, { ...before, failed: true });
     }
     busy.delete(id);
+}
+
+/** Un commentaire de plus, ou de moins, sans rien redemander. */
+export function countComment(id: number, by: 1 | -1) {
+    const before = known.get(id);
+    if (before) set(id, { ...before, comments: Math.max(0, before.comments + by) });
 }
 
 /** « wanted » : faux tant que le clip n'est pas à l'écran, pour ne rien demander pour rien. */

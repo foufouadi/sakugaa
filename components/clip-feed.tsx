@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Info, Play, Repeat, Share2 } from "lucide-react";
+import { Check, Info, MessageCircle, Pause, Play, Repeat, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { ClipCardData, ClipVersion } from "@/app/type/sakugabooru";
@@ -8,9 +8,11 @@ import { clipLabel } from "@/components/clip-card";
 import { Ambient } from "@/components/ambient";
 import { ClipImage } from "@/components/clip-image";
 import { Thumbnail, thumbnailClass } from "@/components/clip-thumbnail";
+import { Comments } from "@/components/comments";
 import { FeedStudy, tagHref, type Moment } from "@/components/feed-study";
 import { PopIcon, usePops } from "@/components/pop-icon";
 import { useShareLink } from "@/components/share-button";
+import { Sheet } from "@/components/sheet";
 import { SilentVideo } from "@/components/silent-video";
 import { TapHeart, type Tap } from "@/components/tap-heart";
 import { RecordWatched } from "@/components/watched";
@@ -125,11 +127,20 @@ function FeedVideo({ clip, active, paused, onEnd }: FeedVideoProps) {
     );
 }
 
-const round = "btn-smooth flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-black/65 text-white hover:bg-black/85 touch-manipulation";
+const round = "feed-action flex h-12 w-12 landscape:max-lg:h-10 landscape:max-lg:w-10 items-center justify-center rounded-full border border-white/15 bg-black/65 text-white hover:bg-black/85 touch-manipulation";
 
 function Action({ label, pressed, onClick, children }: { label: string; pressed?: boolean; onClick: () => void; children: ReactNode }) {
     return <button type="button" aria-label={label} title={label} aria-pressed={pressed} onClick={onClick} className={round}>{children}</button>;
 }
+
+/** Un nombre sous un bouton : le nouveau monte à la place de l'ancien. */
+function Count({ value }: { value: number }) {
+    return value > 0 && <span key={value} className="feed-count pointer-events-none absolute inset-x-0 top-full landscape:max-lg:hidden text-center text-[11px] leading-3 font-semibold tabular-nums text-white">{compact.format(value)}</span>;
+}
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact' });
+
+/** Ce qui est ouvert par-dessus le clip : le lecteur image par image, ou les commentaires. */
+type Panel = Moment | 'comments';
 
 interface FeedClipProps {
     clip: ClipCardData;
@@ -138,22 +149,30 @@ interface FeedClipProps {
     loop: boolean;
     onLoop: () => void;
     onEnd: () => void;
-    /** Le lecteur image par image est ouvert sur ce clip. */
-    study: Moment | null;
-    onStudy: (moment: Moment | null) => void;
+    panel: Panel | null;
+    onPanel: (panel: Panel | null) => void;
 }
 
-function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedClipProps) {
+function FeedClip({ clip, distance, loop, onLoop, onEnd, panel, onPanel }: FeedClipProps) {
+    const study = panel === 'comments' ? null : panel;
+    const talking = panel === 'comments';
     const sectionRef = useRef<HTMLElement>(null);
     const active = distance === 0;
     const [paused, setPaused] = useState(false);
+    /** Lancé ou arrêté à la main : le signe ne se montre pas en arrivant sur un clip. */
+    const [toggles, setToggles] = useState(0);
     const [wasActive, setWasActive] = useState(active);
     if (wasActive !== active) {
         setWasActive(active);
         setPaused(false);
+        setToggles(0);
     }
+    const toggle = useCallback(() => {
+        setPaused(value => !value);
+        setToggles(count => count + 1);
+    }, []);
     const saved = useIsFavorite(clip.id);
-    const { likes, mine, setLiked } = useLike(clip, active);
+    const { likes, mine, comments, setLiked } = useLike(clip, active);
     const [likePops, popLike] = usePops();
     const [savePops, popSave] = usePops();
     const [hearts, setHearts] = useState<Tap[]>([]);
@@ -162,11 +181,10 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedC
 
     /** Un toucher met en pause, deux de suite aiment le clip. Toucher encore refait un cœur, sans jamais retirer le like. */
     const onTap = (event: MouseEvent<HTMLButtonElement>) => {
-        const toggle = () => { tap.current = undefined; setPaused(value => !value); };
         // Au clavier, il n'y a rien à attendre.
         if (!event.detail) return toggle();
         if (!tap.current && !hearts.length) {
-            tap.current = setTimeout(toggle, DOUBLE_TAP_MS);
+            tap.current = setTimeout(() => { tap.current = undefined; toggle(); }, DOUBLE_TAP_MS);
             return;
         }
         clearTimeout(tap.current);
@@ -188,8 +206,8 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedC
         if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) still.getContext('2d')?.drawImage(video, 0, 0, width, height);
         // Il repart quand le lecteur se ferme.
         setPaused(false);
-        onStudy({ time: video.currentTime, width, height, still, stage });
-    }, [onStudy]);
+        onPanel({ time: video.currentTime, width, height, still, stage });
+    }, [onPanel]);
     const { copied, share } = useShareLink(clip.id, clip.title);
     // Sur un écran en hauteur : les autres étapes du plan, sinon ses tags, sous la vidéo.
     const facts = useFacts(clip.id, useTall() && active, FACTS_MS);
@@ -200,24 +218,25 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedC
     const named = artists.length > MAX_NAMES + 1 ? artists.slice(0, MAX_NAMES) : artists;
 
     useEffect(() => {
-        if (!active || study) return;
+        if (!active || panel) return;
         const onKey = (event: KeyboardEvent) => {
             const key = pageKey(event);
-            if (key === ' ' && !(event.target instanceof Element && event.target.closest('a, button'))) setPaused(value => !value);
+            if (key === ' ' && !(event.target instanceof Element && event.target.closest('a, button'))) toggle();
+            else if (key === 'c') onPanel('comments');
             else if (key === 'arrowleft' || key === 'arrowright') openStudy();
             else return;
             event.preventDefault();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [active, study, openStudy]);
+    }, [active, panel, onPanel, openStudy, toggle]);
 
     // Glisser de côté, au doigt ou au pavé tactile, ouvre aussi la carte.
     useEffect(() => {
         const section = sectionRef.current;
-        if (!section || !active || study) return;
+        if (!section || !active || panel) return;
         let from: Touch | undefined;
-        const onStart = (event: TouchEvent) => { 
+        const onStart = (event: TouchEvent) => {
             // La rangée des étapes glisse elle-même de côté.
             const row = (event.target as Element).closest('.feed-more');
             from = event.touches.length === 1 && !row ? event.touches[0] : undefined;
@@ -238,24 +257,28 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedC
             section.removeEventListener('touchend', onEnd);
             section.removeEventListener('wheel', onWheel);
         };
-    }, [active, study, openStudy]);
+    }, [active, panel, openStudy]);
 
     return (
-        <section ref={sectionRef} aria-label={clipLabel(clip)} inert={!active} className="relative h-dvh snap-start snap-always overflow-hidden">
+        <section ref={sectionRef} aria-label={clipLabel(clip)} inert={!active} data-comments={talking || undefined} className="feed-clip relative h-dvh snap-start snap-always overflow-hidden">
             {active && <RecordWatched clip={clip} />}
             {/* Bouge avec le défilement : voir « follow ». */}
             <div className="feed-scene feed-room absolute inset-0 flex items-center justify-center overflow-hidden">
             {Math.abs(distance) <= 1 && clip.poster && <Ambient poster={clip.poster} live={active && !study} />}
             {(active || distance === 1)
-                ? <FeedVideo clip={clip} active={active} paused={paused || Boolean(study)} onEnd={() => { if (loop) return false; onEnd(); return true; }} />
+                ? <FeedVideo clip={clip} active={active} paused={paused || Boolean(study)} onEnd={() => { if (loop || panel) return false; onEnd(); return true; }} />
                 : <div className="relative aspect-video w-full max-w-[calc(var(--room)*16/9)]"><ClipImage frame={clip.frame} poster={clip.poster} alt={clipLabel(clip)} /></div>}
             </div>
-            <button type="button" aria-label={paused ? 'Play' : 'Pause'} onClick={onTap} className="absolute inset-0 flex touch-manipulation items-center justify-center select-none focus-visible:outline-none">
-                {paused && <span className="flex h-20 w-20 items-center justify-center rounded-full bg-black/65 text-white"><Play size={34} className="ml-1 fill-current" aria-hidden="true" /></span>}
+            <button type="button" aria-label={paused ? 'Play' : 'Pause'} onClick={onTap} className="feed-room absolute inset-0 flex touch-manipulation items-center justify-center select-none focus-visible:outline-none">
+                {toggles > 0 && (
+                    <span key={toggles} aria-hidden="true" className={`${paused ? 'feed-stop' : 'feed-go'} flex h-20 w-20 items-center justify-center rounded-full bg-black/55 text-white`}>
+                        {paused ? <Play size={34} className="ml-1 fill-current" /> : <Pause size={32} className="fill-current" />}
+                    </span>
+                )}
             </button>
             {hearts.map(heart => <TapHeart key={heart.id} tap={heart} onDone={() => setHearts(list => list.filter(({ id }) => id !== heart.id))} />)}
-            <div className="feed-info pointer-events-none absolute inset-x-0 bottom-0 flex flex-col bg-gradient-to-t from-black/80 to-transparent px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] portrait:h-(--under) md:px-10 landscape:flex-row landscape:items-end landscape:justify-between landscape:gap-4 landscape:pt-12 landscape:pb-6 lg:landscape:pb-8">
-                <div className="pointer-events-auto min-w-0 text-white portrait:mb-auto">
+            <div data-on={active || undefined} className="feed-info pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto absolute inset-x-0 bottom-0 flex flex-col bg-gradient-to-t from-black/80 to-transparent px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] portrait:h-(--under) md:px-10 landscape:flex-row landscape:items-end landscape:justify-between landscape:gap-4 landscape:pt-12 landscape:pb-6 lg:landscape:pb-8">
+                <div className="min-w-0 text-white portrait:mb-auto">
                     <button type="button" onClick={() => openStudy()} className="block text-left text-base font-bold tracking-tight underline-offset-4 hover:underline md:text-lg">{clip.title}</button>
                     <p className="mt-0.5 max-h-[2.6rem] overflow-hidden text-sm text-white/80">
                         {named.length ? named.map((name, i) => (
@@ -265,18 +288,22 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedC
                     </p>
                     {clip.stages && clip.stages.join() !== STEPS.finished.label && clip.stages.length > 0 && <p className="mt-1 text-xs font-medium text-white/60">{clip.stages.join(' → ')}</p>}
                 </div>
-                <div className="pointer-events-auto flex shrink-0 justify-between gap-3 portrait:max-w-md landscape:flex-col landscape:max-lg:gap-1.5">
+                <div className="flex shrink-0 justify-between gap-1 landscape:gap-3 portrait:max-w-md landscape:flex-col landscape:max-lg:gap-1.5">
                     <Action label="Frame by frame, drawings and info" onClick={() => openStudy()}><Info size={21} aria-hidden="true" /></Action>
                     <div className="relative">
                         <Action label={mine ? 'Remove your like' : 'Like'} pressed={mine} onClick={() => { if (!mine) popLike(); setLiked(!mine); }}><PopIcon kind="like" on={mine} pops={likePops} size={22} /></Action>
-                        {likes > 0 && <span className="pointer-events-none absolute inset-x-0 top-full text-center text-[11px] leading-3 font-semibold tabular-nums text-white">{likes}</span>}
+                        <Count value={likes} />
+                    </div>
+                    <div className="relative">
+                        <Action label="Comments" onClick={() => onPanel('comments')}><MessageCircle size={22} aria-hidden="true" /></Action>
+                        <Count value={comments} />
                     </div>
                     <Action label={saved ? 'Remove from favorites' : 'Add to favorites'} pressed={saved} onClick={() => { if (!saved) popSave(); void toggleFavorite(clip); }}><PopIcon kind="favorite" on={saved} pops={savePops} size={22} /></Action>
-                    <Action label={copied ? 'Link copied' : 'Share'} onClick={() => void share({})}>{copied ? <Check size={20} aria-hidden="true" /> : <Share2 size={20} aria-hidden="true" />}</Action>
-                    <Action label="Stay on this clip" pressed={loop} onClick={onLoop}><Repeat size={20} className={loop ? '' : 'opacity-60'} aria-hidden="true" /></Action>
+                    <Action label={copied ? 'Link copied' : 'Share'} onClick={() => void share({})}>{copied ? <Check size={20} className="pop" aria-hidden="true" /> : <Share2 size={20} aria-hidden="true" />}</Action>
+                    <Action label="Stay on this clip" pressed={loop} onClick={onLoop}><Repeat size={20} className={`transition-[rotate,opacity] duration-500 ${loop ? 'rotate-180' : 'opacity-60'}`} aria-hidden="true" /></Action>
                 </div>
                 {/* La place est gardée : rien ne bouge quand il arrive. */}
-                <div className="feed-more pointer-events-auto -mx-5 mt-4 h-18 shrink-0 md:-mx-10">
+                <div className="feed-more -mx-5 mt-4 h-18 shrink-0 md:-mx-10">
                     {stages.length > 0 ? (
                         <div className="flex gap-2.5 overflow-x-auto px-5 [scrollbar-width:none] md:px-10">
                             {stages.map(version => <button key={version.id} type="button" onClick={() => openStudy(version)} className={`${thumbnailClass(false)} h-18`}><Thumbnail version={version} current={false} /></button>)}
@@ -288,7 +315,13 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedC
                     )}
                 </div>
             </div>
-            {study && active && <FeedStudy clip={clip} moment={study} onClose={() => onStudy(null)} />}
+            {study && active && <FeedStudy clip={clip} moment={study} onClose={() => onPanel(null)} />}
+            {talking && active && (
+                // La vidéo continue : au-dessus sur un téléphone, à côté sur un grand écran.
+                <Sheet label="Comments" onClose={() => onPanel(null)} className="feed-talk inset-x-0 landscape:left-auto landscape:w-(--side) landscape:border-l">
+                    <div className="px-5 pb-[max(2rem,env(safe-area-inset-bottom))]"><Comments clipId={clip.id} /></div>
+                </Sheet>
+            )}
         </section>
     );
 }
@@ -299,7 +332,7 @@ function FeedList({ feed }: { feed: Feed }) {
     const boxRef = useRef<HTMLDivElement>(null);
     const [clips, setClips] = useState(feed.clips);
     const [at, setAt] = useState(feed.at);
-    const [study, setStudy] = useState<Moment | null>(null);
+    const [panel, setPanel] = useState<Panel | null>(null);
     const [loop, setLoop] = useState(false);
     const [problem, setProblem] = useState(false);
     const filling = useRef(false);
@@ -391,10 +424,10 @@ function FeedList({ feed }: { feed: Feed }) {
     };
 
     // À la souris ou au pavé tactile, un geste vaut un clip. Au doigt, le défilement du téléphone est déjà le bon.
-    const studying = Boolean(study);
+    const open = Boolean(panel);
     useEffect(() => {
         const box = boxRef.current;
-        if (!box || studying) return;
+        if (!box || open) return;
         let last = 0;
         let left = 0;
         const onWheel = (event: WheelEvent) => {
@@ -411,17 +444,17 @@ function FeedList({ feed }: { feed: Feed }) {
         };
         box.addEventListener('wheel', onWheel, { passive: false });
         return () => box.removeEventListener('wheel', onWheel);
-    }, [feed, goTo, studying]);
+    }, [feed, goTo, open]);
 
     // Le bouton « retour » du téléphone ferme le lecteur, au lieu de quitter le fil.
-    const openStudy = useCallback((moment: Moment | null) => {
-        if (!moment) return window.history.back();
+    const show = useCallback((next: Panel | null) => {
+        if (!next) return window.history.back();
         window.history.pushState(null, '');
-        setStudy(moment);
+        setPanel(next);
     }, []);
     useEffect(() => {
-        if (!studying) return;
-        const close = () => setStudy(null);
+        if (!open) return;
+        const close = () => setPanel(null);
         const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !document.fullscreenElement && !document.querySelector('dialog[open]')) window.history.back(); };
         window.addEventListener('popstate', close);
         window.addEventListener('keydown', onKey);
@@ -429,7 +462,7 @@ function FeedList({ feed }: { feed: Feed }) {
             window.removeEventListener('popstate', close);
             window.removeEventListener('keydown', onKey);
         };
-    }, [studying]);
+    }, [open]);
 
     // Un clip quitté : passé tout de suite, ou regardé.
     const id = clips[at]?.id;
@@ -449,20 +482,20 @@ function FeedList({ feed }: { feed: Feed }) {
         const onKey = (event: KeyboardEvent) => {
             const key = pageKey(event) ?? '';
             // Dans le lecteur, ce sont les touches de la page d'un clip.
-            const step = (studying ? { n: 1, p: -1 } : { arrowdown: 1, j: 1, n: 1, pagedown: 1, arrowup: -1, k: -1, p: -1, pageup: -1 } as Record<string, number>)[key as 'n'];
+            const step = (open ? { n: 1, p: -1 } : { arrowdown: 1, j: 1, n: 1, pagedown: 1, arrowup: -1, k: -1, p: -1, pageup: -1 } as Record<string, number>)[key as 'n'];
             if (!step) return;
             event.preventDefault();
-            if (studying) window.history.back();
+            if (open) window.history.back();
             goTo(feed.at + step);
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [feed, goTo, studying]);
+    }, [feed, goTo, open]);
 
     return (
         <>
-            <div ref={boxRef} onScroll={onScroll} className={`h-dvh snap-y snap-mandatory overscroll-contain [scrollbar-width:none] ${studying ? 'overflow-hidden' : 'overflow-y-auto'}`}>
-                {clips.map((clip, i) => <FeedClip key={clip.id} clip={clip} distance={i - at} loop={loop} onLoop={() => setLoop(value => !value)} onEnd={() => goTo(i + 1)} study={i === at ? study : null} onStudy={openStudy} />)}
+            <div ref={boxRef} onScroll={onScroll} className={`h-dvh snap-y snap-mandatory overscroll-contain [scrollbar-width:none] ${open ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+                {clips.map((clip, i) => <FeedClip key={clip.id} clip={clip} distance={i - at} loop={loop} onLoop={() => setLoop(value => !value)} onEnd={() => goTo(i + 1)} panel={i === at ? panel : null} onPanel={show} />)}
             </div>
             {!clips.length && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 px-5 text-center" role="status">

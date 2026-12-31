@@ -6,6 +6,7 @@ import { Avatar } from "@/components/avatar";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { GoogleButton } from "@/components/google-button";
 import { api, errorCode, useAccount } from "@/lib/account";
+import { countComment } from "@/lib/likes";
 import { COMMENT_MAX, MENTION, REPORT_REASONS, type ReportReason } from "@/lib/account-rules";
 
 interface Comment { id: number; body: string; createdAt: number; name: string; avatar: string | null; mine: boolean }
@@ -77,6 +78,7 @@ function CommentForm({ clipId, replyTo, onPosted, onCancel }: CommentFormProps) 
             });
             form.reset();
             setSending(false);
+            countComment(clipId, 1);
             onPosted(comment);
         } catch (error) {
             setProblem(errorCode(error));
@@ -177,6 +179,7 @@ export function Comments({ clipId }: { clipId: number }) {
         setProblem('');
         try {
             await api(`comments/${id}`, 'DELETE');
+            countComment(clipId, -1);
             // Les réponses des autres restent, comme sur le serveur.
             setThreads(list => list?.flatMap(thread => thread.id === id
                 ? thread.replies.map(reply => ({ ...reply, replies: [] }))

@@ -56,6 +56,9 @@ export async function likesResponse(request: Request, url: URL, env: AccountEnv 
     if (method === 'POST') await env.DB.prepare('INSERT OR IGNORE INTO clip_likes (clip_id, who, user_id, at) VALUES (?, ?, ?, ?)').bind(id, who, user?.id ?? null, now()).run();
     // Mis avant de se connecter, il part aussi.
     if (method === 'DELETE') await env.DB.prepare('DELETE FROM clip_likes WHERE clip_id = ? AND who IN (?, ?)').bind(id, who, connection).run();
+    // Le fil montre aussi combien de commentaires attendent ; sans la table des comptes, aucun.
+    const comments = method !== 'GET' ? null : env.DB.prepare('SELECT COUNT(*) AS n FROM comments c JOIN users u ON u.id = c.user_id WHERE c.clip_id = ? AND u.banned = 0')
+        .bind(id).first<{ n: number }>().catch(() => null);
     const row = await env.DB.prepare('SELECT COUNT(*) AS likes, COALESCE(SUM(who = ?2), 0) AS mine FROM clip_likes WHERE clip_id = ?1').bind(id, who).first<{ likes: number; mine: number }>();
-    return json({ likes: row?.likes ?? 0, mine: Boolean(row?.mine) });
+    return json({ likes: row?.likes ?? 0, mine: Boolean(row?.mine), ...(comments && { comments: (await comments)?.n ?? 0 }) });
 }

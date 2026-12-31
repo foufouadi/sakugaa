@@ -243,20 +243,54 @@ html:has(dialog[open]) {
   .pop { animation: none; }
 }
 
-/* La carte d'un clip monte du bas, par-dessus le fil. */
-.study { animation: study 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
-.study-back { animation: study-back 0.3s ease-out; }
+/* Une carte monte du bas, par-dessus le fil. */
+.sheet { animation: sheet 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+.sheet-back { animation: appear 0.3s ease-out; }
 
-@keyframes study {
+@keyframes sheet {
   from { transform: translateY(100%); }
 }
 
-@keyframes study-back {
+@keyframes appear {
   from { opacity: 0; }
 }
 
+/* En arrivant sur un clip, le titre, les boutons puis les étapes montent l'un après l'autre. */
+.feed-info[data-on] > * { animation: rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.feed-info[data-on] > :nth-child(1) { animation-delay: 0.12s; }
+.feed-info[data-on] > :nth-child(2) { animation-delay: 0.2s; }
+.feed-info[data-on] > :nth-child(3) { animation-delay: 0.28s; }
+
+@keyframes rise {
+  from { transform: translateY(1.5rem); opacity: 0; }
+}
+
+/* Un bouton s'enfonce sous le doigt, puis rebondit. */
+.feed-action { transition: transform 0.38s cubic-bezier(0.34, 1.8, 0.5, 1), background-color 0.2s ease-out; }
+.feed-action:active { transform: scale(0.84); transition-duration: 0.09s, 0.2s; }
+
+.feed-count { animation: count 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+
+@keyframes count {
+  from { transform: translateY(0.6rem); opacity: 0; }
+}
+
+/* Arrêté, le signe reste ; relancé, il passe et s'en va. */
+.feed-stop { animation: stop 0.32s cubic-bezier(0.34, 1.6, 0.5, 1); }
+.feed-go { opacity: 0; animation: go 0.5s ease-out; }
+
+@keyframes stop {
+  from { transform: scale(1.5); opacity: 0; }
+}
+
+@keyframes go {
+  from { transform: scale(0.9); opacity: 1; }
+  to { transform: scale(1.45); opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .study, .study-back { animation: none; }
+  .sheet, .sheet-back, .feed-info[data-on] > *, .feed-count, .feed-stop, .feed-go { animation: none; }
+  .feed-action, .feed-action:active { transform: none; transition: none; }
 }
 
 /* Le fond coloré du fil : éteint d'un coup quand on défile, rallumé doucement à l'arrivée. */
@@ -264,7 +298,7 @@ html:has(dialog[open]) {
 [data-moving] .feed-glow { visibility: hidden; opacity: 0; transition: none; }
 
 /* La place de la vidéo dans le fil : rien ne passe dessus. En hauteur, le choix est au-dessus, et le titre, les boutons et les autres étapes dessous ; en largeur, le choix et les boutons sont sur les côtés. */
-.feed-scene, .feed-info { --under: 17rem; }
+.feed-clip { --under: 17rem; }
 
 .feed-room {
   --room: calc(100dvh - 7.5rem - var(--under));
@@ -272,7 +306,7 @@ html:has(dialog[open]) {
 }
 
 @media (orientation: portrait) and (max-height: 38rem) {
-  .feed-scene, .feed-info { --under: 11.5rem; }
+  .feed-clip { --under: 11.5rem; }
   .feed-more { display: none; }
 }
 
@@ -287,4 +321,26 @@ html:has(dialog[open]) {
 
 @media (orientation: landscape) and (min-width: 64rem) {
   .feed-room { padding-inline: 9.5rem; }
+}
+
+/* Les commentaires laissent la vidéo entière : elle se range au-dessus sur un téléphone, à gauche sur un grand écran. */
+.feed-room { transition: padding 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+
+.feed-clip {
+  --talk: max(50dvh, 100dvh - 7.5rem - 56.25vw - 1rem);
+  --side: min(24rem, 45vw);
+}
+.feed-talk { height: var(--talk); }
+
+@media (orientation: portrait) {
+  [data-comments] .feed-room { --under: var(--talk); }
+}
+
+@media (orientation: landscape) {
+  .feed-talk { height: calc(100dvh - 4.75rem); }
+  [data-comments] .feed-room { padding-right: calc(var(--side) + 1.5rem); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feed-room { transition: none; }
 }
