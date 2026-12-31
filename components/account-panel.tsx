@@ -7,19 +7,17 @@ import { AvatarPicker } from "@/components/avatar";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { GoogleButton } from "@/components/google-button";
 import { Moderation } from "@/components/moderation";
-import { MyPosts } from "@/components/my-posts";
-import { Notifications } from "@/components/notifications";
+import { BackLink } from "@/components/back-link";
 import { api, errorCode, setAccount, useAccount, type Account } from "@/lib/account";
 import { LOCAL_PATH, NAME_PATTERN } from "@/lib/account-rules";
 import { forgetBooru } from "@/lib/booru-favorites";
 import { forgetCollections } from "@/lib/collections";
-import { profileHref } from "@/lib/collection-rules";
 import { forgetFavorites } from "@/lib/favorites";
 import { forgetLiked } from "@/lib/liked";
 import { forgetWatched } from "@/lib/watched";
 
 const card = "rounded-2xl border border-border bg-card p-6 md:p-7";
-export const quietButton = "btn-smooth px-5 py-2.5 rounded-full text-sm font-medium border border-border bg-surface-muted text-foreground hover:border-white/35 hover:bg-white/[0.06] disabled:opacity-60";
+const quietButton = "btn-smooth px-5 py-2.5 rounded-full text-sm font-medium border border-border bg-surface-muted text-foreground hover:border-white/35 hover:bg-white/[0.06] disabled:opacity-60";
 
 const MESSAGES: Record<string, string> = {
     signin: 'Sign-in did not complete. Please try again.',
@@ -106,6 +104,9 @@ function SessionCard() {
     );
 }
 
+const Title = ({ children }: { children: string }) => <h1 className="mt-5 mb-10 text-4xl md:text-6xl font-bold tracking-tight leading-[1.02]">{children}</h1>;
+
+/** Les réglages du compte, ou la connexion. */
 export function AccountPanel() {
     const account = useAccount();
     const params = useSearchParams();
@@ -114,33 +115,29 @@ export function AccountPanel() {
     if (account === undefined) return null;
     if (!account) {
         return (
+            <>
+            <BackLink href="/profile">Profile</BackLink>
+            <Title>Sign in</Title>
             <div className={card}>
                 {error && <p role="alert" className="mb-5 text-sm text-rose-400">{explain(error)}</p>}
                 <p className="text-foreground">Keep your favorites on all your devices and comment on clips.</p>
                 <p className="mt-2 mb-6 text-sm text-muted-foreground">
                     You choose your own name and picture. Google only confirms that it is you: we never receive your email, real name or Google photo, and there is no password on this site.
                 </p>
-                <GoogleButton next={localPath(params.get('next')) ?? '/account'} />
+                <GoogleButton next={localPath(params.get('next')) ?? '/profile'} />
                 <p className="mt-6 text-xs text-muted-foreground">
                     You must be at least 15. By continuing, you accept the <Link href="/legal#comments" className="underline underline-offset-4 hover:text-foreground">comment rules</Link> and the <Link href="/privacy" className="underline underline-offset-4 hover:text-foreground">privacy policy</Link>.
                 </p>
             </div>
+            </>
         );
     }
     return (
+        <>
+        <BackLink href="/profile">Profile</BackLink>
+        <Title>Settings</Title>
         <div className="space-y-6">
-            {account.name && <Notifications />}
-            {account.name && <MyPosts posting={account.posting} />}
             <NameForm account={account} next={localPath(params.get('next'))} />
-            {account.name && (
-                <Link href={profileHref(account.name)} prefetch={false} className="btn-smooth flex items-center justify-between rounded-2xl border border-border bg-card p-6 md:p-7 hover:border-white/30">
-                    <span>
-                        <span className="block text-lg font-bold text-foreground">Your public page</span>
-                        <span className="mt-1 block text-sm text-muted-foreground">Only shows what you made public in your <span className="text-foreground">favorites</span></span>
-                    </span>
-                    <span aria-hidden="true" className="text-lg font-bold">→</span>
-                </Link>
-            )}
             <SessionCard />
             {account.admin && (
                 <Link href="/admin" className="btn-smooth flex items-center justify-between rounded-2xl border border-border bg-card p-6 md:p-7 text-lg font-bold text-foreground hover:border-white/30">
@@ -149,5 +146,6 @@ export function AccountPanel() {
             )}
             {account.admin && <Moderation />}
         </div>
+        </>
     );
 }

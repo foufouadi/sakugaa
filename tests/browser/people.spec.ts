@@ -18,7 +18,7 @@ test('favoris sans compte : gardés dans le navigateur, retirés partout', async
     await page.reload();
     await expect.poll(() => pressed(page), 'après rechargement').toEqual(names);
     const other = await context.newPage();
-    await other.goto('/favorites');
+    await other.goto('/profile');
     await expect(hearts(other)).toHaveCount(3);
     for (let left = 3; left > 0; left--) {
         await hearts(other).first().click();

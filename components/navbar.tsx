@@ -1,6 +1,6 @@
 "use client"
 
-import { Bookmark, Menu, Plus, UserRound, X } from "lucide-react"
+import { Menu, Plus, UserRound, X } from "lucide-react"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -200,24 +200,13 @@ export function Navbar({ posting }: { posting: boolean }) {
                             </Link>
                         )}
                         <Link
-                            href="/favorites"
+                            href="/profile"
                             prefetch={false}
                             onClick={close}
-                            aria-label="Favorites"
-                            title="Favorites"
-                            aria-current={pathname === '/favorites' ? 'page' : undefined}
-                            className="btn-smooth w-10 h-10 flex items-center justify-center rounded-full bg-surface-muted border border-border text-foreground hover:border-white/35"
-                        >
-                            <Bookmark size={18} className={pathname === '/favorites' ? 'fill-current' : ''} aria-hidden="true" />
-                        </Link>
-                        <Link
-                            href="/account"
-                            prefetch={false}
-                            onClick={close}
-                            aria-label={account ? (account.unread ? `Account, ${account.unread} new` : 'Account') : 'Sign in'}
-                            title={account ? 'Account' : 'Sign in'}
-                            aria-current={pathname === '/account' ? 'page' : undefined}
-                            className="btn-smooth w-10 h-10 flex items-center justify-center rounded-full bg-surface-muted border border-border relative text-foreground hover:border-white/35"
+                            aria-label={account?.unread ? `Profile, ${account.unread} new` : 'Profile'}
+                            title="Profile"
+                            aria-current={pathname === '/profile' ? 'page' : undefined}
+                            className="btn-smooth w-10 h-10 flex items-center justify-center rounded-full bg-surface-muted border border-border relative text-foreground hover:border-white/35 aria-[current]:border-white/50"
                         >
                             {Boolean(account?.unread) && <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-background bg-rose-500" />}
                             {account ? <Avatar avatar={account.avatar} name={account.name} className="w-full h-full text-sm" /> : <UserRound size={18} aria-hidden="true" />}

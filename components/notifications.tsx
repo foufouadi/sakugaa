@@ -28,10 +28,9 @@ export function Notifications() {
 
     if (!items) return null;
     return (
-        <section className="rounded-2xl border border-border bg-card p-6 md:p-7">
-            <h2 className="text-lg font-bold text-foreground">Notifications</h2>
-            {items.length === 0 && <p className="mt-3 text-sm text-muted-foreground">Nothing yet. You will see it here when someone replies to you or writes @ followed by your name.</p>}
-            <ul className="-mx-3 mt-3">
+        <>
+            {items.length === 0 && <p className="text-sm text-muted-foreground">Nothing yet. You will see it here when someone replies to you or writes @ followed by your name.</p>}
+            <ul className="-mx-3 max-h-[60dvh] overflow-y-auto overscroll-contain empty:hidden">
                 {items.map(item => (
                     <li key={'pair' in item ? item.pair : item.id}>
                         <Link href={hrefOf(item)} prefetch={false} className="flex items-start gap-3 rounded-xl p-3 transition-colors hover:bg-white/[0.05]">
@@ -49,6 +48,6 @@ export function Notifications() {
                     </li>
                 ))}
             </ul>
-        </section>
+        </>
     );
 }

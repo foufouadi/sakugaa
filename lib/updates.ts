@@ -21,16 +21,16 @@ export const UPDATES: { date: string; items: Update[] }[] = [
             {
                 title: 'Likes are hearts now',
                 text: 'The heart means you like a clip, and favorites got their own bookmark. In For you, tap twice to like. Everything you saved is still in your favorites',
-                link: { href: '/favorites', label: 'See your favorites' },
+                link: { href: '/profile', label: 'See your favorites' },
             },
             {
-                title: 'Collections',
-                text: 'You can sort your favorites into collections now, and your likes have their own list next to them. It\'s all private unless you make it public, then you get a link to send around',
-                link: { href: '/favorites', label: 'Make one' },
+                title: 'One profile for everything',
+                text: 'Your favorites, your likes, what you watched and what you posted are all behind the little icon up top now, and it works without an account. You can sort favorites into collections too. It\'s all private unless you make it public, then you get a link to send around',
+                link: { href: '/profile', label: 'Open your profile' },
             },
             {
                 title: 'Go from clip to clip',
-                text: 'Open a clip from any list and hit the arrows up top, no more going back every time. And if you lose one you liked, everything you watched is now next to your favorites',
+                text: 'Open a clip from any list and hit the arrows up top, no more going back every time. And if you lose one you liked, everything you watched is in your profile',
                 link: { href: '/animations', label: 'Try it' },
             },
             {
@@ -116,7 +116,7 @@ export const UPDATES: { date: string; items: Update[] }[] = [
             {
                 title: 'Bring your Sakugabooru favorites',
                 text: 'Type your Sakugabooru username on the Favorites page and your favorites from there show up here, up to the latest 5000. No password needed. After that, the new ones you like over there come along too.',
-                link: { href: '/favorites', label: 'Import them' },
+                link: { href: '/profile', label: 'Import them' },
             },
             {
                 title: 'Who animated what',
@@ -213,7 +213,7 @@ export const UPDATES: { date: string; items: Update[] }[] = [
             {
                 title: 'Favorites, accounts and comments',
                 text: 'Save clips, no account needed. With an account, your favorites follow you on every device and you can comment and reply.',
-                link: { href: '/favorites', label: 'Open favorites' },
+                link: { href: '/profile', label: 'Open favorites' },
             },
             {
                 title: 'New design',

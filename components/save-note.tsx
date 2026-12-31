@@ -32,7 +32,7 @@ export function SaveNote() {
     return (
         <div key={clip.id} role="status" className="rise fixed inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-[70] mx-auto flex w-[calc(100%-2.5rem)] max-w-sm items-center gap-3 rounded-full border border-white/15 bg-[#1b1b22] py-2 pr-2 pl-5 text-sm text-foreground shadow-[0_12px_40px_rgba(0,0,0,0.6)]">
             <Bookmark size={18} className="shrink-0 fill-amber-400 text-amber-400" aria-hidden="true" />
-            <span className="flex-1 font-medium">Saved</span>
+            <span className="flex-1 whitespace-nowrap font-medium">Saved to profile</span>
             <button type="button" onPointerEnter={() => void loadPicker().catch(() => {})} onClick={() => { setOpen(true); loadPicker().then(picker => setPicker(() => picker), () => setClip(null)); }} className="btn-smooth rounded-full bg-white px-4 py-2 font-semibold text-black">Add to collection</button>
         </div>
     );

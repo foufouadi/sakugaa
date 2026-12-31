@@ -94,7 +94,7 @@ export function BooruImport() {
             setMessage(remove ? `Stopped. ${clipsOf(removed)} removed.` : 'Stopped. The clips already here stay.');
         });
         return (
-            <div className="mt-6 max-w-xl p-5 rounded-3xl border border-border bg-card space-y-4">
+            <div className="max-w-xl p-5 rounded-3xl border border-border bg-card space-y-4">
                 <p className="text-sm text-foreground">
                     New favorites from <span className="font-semibold">{active.name}</span> won&apos;t show up here anymore.
                     {ids.length > 0 && ' What about the clips already imported?'}
@@ -115,7 +115,7 @@ export function BooruImport() {
     }
     if (active) {
         return (
-            <div className="mt-6 space-y-2">
+            <div className="space-y-2">
                 <p className="text-sm text-muted-foreground">
                     New favorites from <span className="font-semibold text-foreground">{active.name}</span> on Sakugabooru show up here too.{' '}
                     <button type="button" onClick={() => { setStopping(true); setMessage(''); }} className="underline underline-offset-4 hover:text-foreground touch-manipulation">Stop</button>
@@ -126,14 +126,14 @@ export function BooruImport() {
     }
     if (!open) {
         return (
-            <div className="mt-6 space-y-3">
+            <div className="space-y-3">
                 <button type="button" onClick={() => { setOpen(true); setMessage(''); }} className={plain}>Import from Sakugabooru</button>
                 {status}
             </div>
         );
     }
     return (
-        <div className="mt-6 max-w-xl p-5 rounded-3xl border border-border bg-card space-y-4">
+        <div className="max-w-xl p-5 rounded-3xl border border-border bg-card space-y-4">
             {found ? (
                 <>
                     <p className="text-sm text-foreground">

@@ -58,7 +58,7 @@ const tooFastPage = () => smallPage('Slow down a little', 'You opened a lot of p
  */
 const NEW_PAGES = { visitors: { id: 1, limit: 40 }, robots: { id: 2, limit: 20 } } as const;
 /** Pages qui ne demandent rien à Sakugabooru : elles s'ouvrent toujours, et ne sont pas comptées. */
-const OWN_PAGES = /^\/(?:about|updates|contact|privacy|legal|account|favorites|for-you|admin|u\/[A-Za-z0-9_]{3,20}(?:\/[a-f0-9]{16})?)\/?$/;
+const OWN_PAGES = /^\/(?:about|updates|contact|privacy|legal|account|profile|favorites|for-you|admin|u\/[A-Za-z0-9_]{3,20}(?:\/[a-f0-9]{16})?)\/?$/;
 /** Base lente ou en panne : la page n'attend pas plus longtemps, et passe. */
 const PATIENCE_MS = 1_000;
 const WAIT_SECONDS = 5;

@@ -30,6 +30,8 @@ const nextConfig = {
     async redirects() {
         // Adresse de l'ancien site, encore connue de Google.
         return [{ source: '/login', destination: '/account', permanent: true },
+            // Réunie avec le reste dans le profil. Pas « permanent » : personne ne la trouve sur Google.
+            { source: '/favorites', destination: '/profile', permanent: false },
             // Page « bientôt » retirée : les commentaires sont sous chaque clip.
             { source: '/community', destination: '/', permanent: true },
             // Page remplacée par le filtre « All stages » de Clips.

@@ -95,7 +95,7 @@ test('chaque page répond, a un titre, et rien ne dépasse de l\'écran', async 
     await page.goto('/');
     const links = await page.locator('footer a[href^="/"]').evaluateAll(all => all.map(one => one.getAttribute('href')!));
     expect(links.length).toBeGreaterThan(3);
-    const paths = new Set(['/', ...links, '/animations', '/trending', '/anime', '/artists', '/favorites', '/account', '/about', '/sakuga', '/updates', '/contact', '/privacy', '/legal', '/posts', '/posts/new', '/clips/400001', `/clips/${site.shot('steps')}`]);
+    const paths = new Set(['/', ...links, '/animations', '/trending', '/anime', '/artists', '/profile', '/account', '/about', '/sakuga', '/updates', '/contact', '/privacy', '/legal', '/posts', '/posts/new', '/clips/400001', `/clips/${site.shot('steps')}`]);
     const titles = new Map<string, string>();
     for (const path of paths) {
         await site.moveAway();

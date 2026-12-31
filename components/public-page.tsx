@@ -54,7 +54,7 @@ export function PublicProfile({ name }: { name: string }) {
                 <Avatar avatar={data.avatar} name={data.name} className="h-20 w-20 text-3xl md:h-28 md:w-28 md:text-4xl" />
                 <div className="min-w-0">
                     <h1 className="truncate text-3xl md:text-5xl font-bold tracking-tight">{data.name}</h1>
-                    {own ? <Link href="/favorites" prefetch={false} className="mt-2 inline-block text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">Choose what people see here</Link> : <Link href="/contact" prefetch={false} className={`mt-2 inline-block ${report}`}>Report</Link>}
+                    {own ? <Link href="/profile" prefetch={false} className="mt-2 inline-block text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">Choose what people see here</Link> : <Link href="/contact" prefetch={false} className={`mt-2 inline-block ${report}`}>Report</Link>}
                 </div>
             </div>
             {!tab && <p className="py-20 text-center text-muted-foreground">Nothing public here yet</p>}

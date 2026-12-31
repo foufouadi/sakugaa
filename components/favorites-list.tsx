@@ -6,29 +6,19 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import type { ClipCardData } from "@/app/type/sakugabooru";
 import { BackLink } from "@/components/back-link";
+import { BooruImport } from "@/components/booru-import";
 import { ClipShelf, LongGrid } from "@/components/clip-shelf";
 import { COLLECTION_GRID, CollectionCard } from "@/components/collection-card";
 import { CreateDialog, RenameDialog } from "@/components/collection-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { quietIcon, Visibility } from "@/components/visibility";
-import { useAccount } from "@/lib/account";
 import { profileHref } from "@/lib/collection-rules";
 import { openCollection, removeCollection, setShows, takeFromCollection, useCollections, useShows } from "@/lib/collections";
 import { removeFavorites, useFavorites } from "@/lib/favorites";
 import { useLiked } from "@/lib/liked";
 
-const LIKES = '/favorites?view=likes';
-const collectionHref = (id: string) => `/favorites?collection=${id}`;
-
-/** Dit où les listes sont gardées, selon que l'on est connecté ou non. */
-export function FavoritesNote() {
-    const account = useAccount();
-    const className = "text-base md:text-lg text-muted-foreground mt-4";
-    // Place gardée pendant le chargement : la page ne saute pas.
-    if (account === undefined) return <p key="loading" aria-hidden="true" className={className}>&nbsp;</p>;
-    if (account) return <p key="account" className={className}>Saved to your account, on all your devices.</p>;
-    return <p key="browser" className={className}>Saved in this browser. <Link href="/account" prefetch={false} className="text-foreground underline underline-offset-4">Sign in</Link> to find them on all your devices.</p>;
-}
+const LIKES = '/profile?view=likes';
+const collectionHref = (id: string) => `/profile?collection=${id}`;
 
 function Empty({ children, href = '/trending', label = 'See trending clips' }: { children: ReactNode; href?: string; label?: string }) {
     return (
@@ -55,7 +45,7 @@ export function FavoritesList() {
     const shows = useShows();
     const [creating, setCreating] = useState(false);
     if (!clips || !collections) return null;
-    if (!clips.length && !collections.length) return <Empty>No favorites yet. Tap the bookmark on a clip to keep it here.</Empty>;
+    if (!clips.length && !collections.length) return <><Empty>No favorites yet. Tap the bookmark on a clip to keep it here.</Empty><div className="flex justify-center"><BooruImport /></div></>;
     return (
         <>
             <section className="mb-14">
@@ -70,10 +60,11 @@ export function FavoritesList() {
                     })}
                 </div>
             </section>
+            <div className="mb-14"><BooruImport /></div>
             <ClipShelf
                 clips={clips}
                 heading={<Heading count={clips.length}>All favorites</Heading>}
-                tools={<Visibility what="all your favorites" open={shows.favorites} onChange={favorites => setShows({ favorites })} link={profileHref} here="/favorites" />}
+                tools={<Visibility what="all your favorites" open={shows.favorites} onChange={favorites => setShows({ favorites })} link={profileHref} here="/profile" />}
                 onRemove={removeFavorites}
             />
             {creating && <CreateDialog onClose={() => setCreating(false)} onCreated={({ id }) => router.push(collectionHref(id))} />}
@@ -90,11 +81,11 @@ export function MyCollection({ id }: { id: string }) {
     const [deleting, setDeleting] = useState(false);
     if (!favorites || !collections) return null;
     const collection = collections.find(one => one.id === id);
-    if (!collection) return <Empty href="/favorites" label="Back to your favorites">This collection isn&apos;t here anymore</Empty>;
+    if (!collection) return <Empty href="/profile" label="Back to your favorites">This collection isn&apos;t here anymore</Empty>;
     const clips = clipsIn(favorites, collection.clips);
     return (
         <>
-            <BackLink href="/favorites">Favorites</BackLink>
+            <BackLink href="/profile">Favorites</BackLink>
             <h1 className="mt-5 mb-8 text-4xl md:text-6xl font-bold tracking-tight leading-[1.05] break-words">{collection.name}</h1>
             <ClipShelf
                 first
@@ -107,9 +98,9 @@ export function MyCollection({ id }: { id: string }) {
                 </>}
                 onRemove={ids => takeFromCollection(id, ids)}
             />
-            {!clips.length && <Empty href="/favorites" label="Pick from your favorites">Nothing in here yet. Hit Select in your favorites and add as many as you want.</Empty>}
+            {!clips.length && <Empty href="/profile" label="Pick from your favorites">Nothing in here yet. Hit Select in your favorites and add as many as you want.</Empty>}
             {renaming && <RenameDialog collection={collection} onClose={() => setRenaming(false)} />}
-            {deleting && <ConfirmDialog title="Delete this collection?" text="The clips stay in your favorites." action="Delete" onConfirm={() => { removeCollection(id).then(() => router.push('/favorites'), () => undefined); }} onClose={() => setDeleting(false)} />}
+            {deleting && <ConfirmDialog title="Delete this collection?" text="The clips stay in your favorites." action="Delete" onConfirm={() => { removeCollection(id).then(() => router.push('/profile'), () => undefined); }} onClose={() => setDeleting(false)} />}
         </>
     );
 }

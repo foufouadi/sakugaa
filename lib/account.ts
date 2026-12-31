@@ -11,6 +11,8 @@ export interface Account {
     admin: boolean;
     /** Réponses, mentions et décisions sur ses clips pas encore lues. */
     unread: number;
+    /** Parmi elles, les décisions sur ses clips. */
+    answers: number;
     /** Peut proposer un clip en ce moment. */
     posting: boolean;
 }
@@ -58,10 +60,10 @@ export function loadAccount(): Promise<Account | null> {
     });
 }
 
-/** Réponses et mentions, ou décisions sur ses clips : la page du compte montre les deux. */
+/** Réponses et mentions, ou décisions sur ses clips : chacune a son point rouge. */
 export async function markSeen(what: 'notifications' | 'posts') {
     await api(`${what}/seen`, 'POST').catch(() => undefined);
-    if (account) setAccount({ ...account, unread: 0 });
+    if (account) setAccount(what === 'posts' ? { ...account, unread: account.unread - account.answers, answers: 0 } : { ...account, unread: account.answers });
 }
 
 function subscribe(listener: () => void) {

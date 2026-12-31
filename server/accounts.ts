@@ -322,7 +322,7 @@ async function me(request: Request, action: string | undefined, env: ReadyEnv, u
             unseenAnswers(env.DB, user.id),
             fixedReports(env.DB, user.id),
         ]);
-        return json({ user: { id: user.id, name: user.name, avatar: user.avatar, admin: user.admin, unread: (row?.unread ?? 0) + answers + fixed.filter(({ seen }) => !seen).length, posting: user.admin || postingOf(ctx).open } });
+        return json({ user: { id: user.id, name: user.name, avatar: user.avatar, admin: user.admin, unread: (row?.unread ?? 0) + answers + fixed.filter(({ seen }) => !seen).length, answers, posting: user.admin || postingOf(ctx).open } });
     }
     if (!user) return fail(401, 'signin');
     if (request.method === 'PUT' && action === 'name') return rename(request, env, user);

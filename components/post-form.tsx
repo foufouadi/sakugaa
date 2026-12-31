@@ -221,7 +221,7 @@ export function PostForm({ open }: { open: boolean }) {
         return (
             <div role="status" className={card}>
                 <p className="text-lg font-bold">Thank you! I got your clip.</p>
-                <p className="mt-2 text-muted-foreground">I&apos;ll check it before it goes on the site. The answer will be on your <Link href="/account" className={link}>account page</Link>.</p>
+                <p className="mt-2 text-muted-foreground">I&apos;ll check it before it goes on the site. The answer will be on your <Link href="/profile?view=posts" className={link}>profile page</Link>.</p>
                 <button type="button" onClick={() => setSent(false)} className={`${mainButton} mt-6`}>Post another clip</button>
             </div>
         );

@@ -9,8 +9,8 @@ import { expect, test } from './site';
 const PAGES: Record<string, { who?: 'visitor' | 'admin'; paths: string[] }> = {
     'listes et accueil': { paths: ['/', '/animations', '/animations?search=naruto', '/trending', '/anime', '/artists', '/anime/my-hero-academia', '/artists/yutaka-nakamura', '/studios', '/studios/mappa'] },
     'pages de clips': { paths: ['/clips/400001', '/clips/{steps}', '/clips/{color}', `/clips/${STILL}`, `/clips/${MOVING}`] },
-    'autres pages': { paths: ['/favorites', '/account', '/about', '/sakuga', '/updates', '/contact', '/privacy', '/legal', '/posts', '/posts/new', '/nowhere'] },
-    'avec un compte': { who: 'visitor', paths: ['/account', '/favorites', '/posts/new', '/clips/400003'] },
+    'autres pages': { paths: ['/profile', '/account', '/about', '/sakuga', '/updates', '/contact', '/privacy', '/legal', '/posts', '/posts/new', '/nowhere'] },
+    'avec un compte': { who: 'visitor', paths: ['/account', '/profile', '/posts/new', '/clips/400003'] },
     'page du propriétaire': { who: 'admin', paths: ['/admin#apercu', '/admin#jours', '/admin#visiteurs', '/admin#contenu', '/admin#clips', '/admin#recherche', '/admin#technique', '/clips/400005'] },
 };
 /** Ceux-là quittent le site ou ferment le compte dont se servent les autres essais. */
