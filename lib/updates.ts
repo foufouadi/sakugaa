@@ -14,6 +14,11 @@ export const UPDATES: { date: string; items: Update[] }[] = [
         date: '2026-12-31',
         items: [
             {
+                title: 'Just scroll',
+                text: 'There\'s a For you page now, clips play one after another and you just swipe. The more you watch and favorite, the closer it gets to what you like. Also nice to leave running on a second screen',
+                link: { href: '/for-you', label: 'Start scrolling' },
+            },
+            {
                 title: 'Go from clip to clip',
                 text: 'Open a clip from any list and hit the arrows up top, no more going back every time. And if you lose one you liked, everything you watched is now next to your favorites',
                 link: { href: '/animations', label: 'Try it' },

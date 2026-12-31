@@ -6,6 +6,8 @@ interface LightVideo {
     width: ExcerptWidth;
     /** Une fois l'extrait fini, continuer le clip au lieu de recommencer l'extrait. */
     whole?: boolean;
+    /** Prévenu à la fin du clip, avec la vidéo qui jouait, au lieu de recommencer seul. */
+    ended?: ((video: HTMLVideoElement) => void) | undefined;
     /** Lance la lecture, si elle est encore voulue. */
     play: () => void;
 }
@@ -24,23 +26,29 @@ function unload(video: HTMLVideoElement) {
  * Charge une vidéo d'ambiance par son extrait léger. S'il n'existe pas encore, ou ne se lit pas,
  * c'est le clip d'origine qui joue. Renvoie de quoi tout arrêter.
  */
-export function loadLight(video: HTMLVideoElement, { src, width, whole = false, play }: LightVideo): () => void {
+export function loadLight(video: HTMLVideoElement, { src, width, whole = false, ended, play }: LightVideo): () => void {
     const light = excerptUrl(src, width);
     const events = new AbortController();
     const { signal } = events;
+    /** À part : sans extrait, c'est le clip d'origine qui dira la fin. */
+    const ending = new AbortController();
     /** Le clip d'origine, déjà placé là où l'extrait s'arrête. */
     let rest: HTMLVideoElement | null = null;
 
     const prepareRest = () => {
         if (rest || video.duration - video.currentTime > AHEAD_SECONDS) return;
         rest = document.createElement('video');
-        Object.assign(rest, { muted: true, loop: true, playsInline: true, preload: 'auto', tabIndex: -1, ariaHidden: 'true', className: video.className });
+        Object.assign(rest, { muted: true, loop: !ended, playsInline: true, preload: 'auto', tabIndex: -1, ariaHidden: 'true', className: video.className });
         rest.style.opacity = '1';
+        const next = rest;
+        if (ended) rest.addEventListener('ended', () => ended(next), { signal });
         rest.src = src;
         rest.currentTime = video.duration;
     };
 
-    video.loop = true;
+    video.loop = !ended;
+    // Avec une suite, c'est elle qui dira la fin.
+    if (ended) video.addEventListener('ended', () => { if (!rest) ended(video); }, { signal: ending.signal });
     video.src = light || src;
     if (light) video.addEventListener('error', () => { events.abort(); video.src = src; play(); }, { signal });
     if (light && whole) video.addEventListener('loadedmetadata', () => {
@@ -58,6 +66,7 @@ export function loadLight(video: HTMLVideoElement, { src, width, whole = false, 
 
     return () => {
         events.abort();
+        ending.abort();
         unload(video);
         if (rest) unload(rest);
         rest?.remove();

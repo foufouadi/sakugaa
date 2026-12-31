@@ -3,6 +3,7 @@
 /** Clips regardés récemment. Ils ne quittent jamais ce navigateur, même avec un compte. */
 import { useSyncExternalStore } from "react";
 import type { ClipCardData } from "@/app/type/sakugabooru";
+import { forgetFeed } from "@/lib/feed-memory";
 
 const STORAGE_KEY = 'sakugaa-watched';
 export const MAX_WATCHED = 120;
@@ -37,7 +38,9 @@ export function recordWatched(clip: ClipCardData) {
     notify();
 }
 
+/** Et avec eux, ce que le fil « For you » en avait appris. */
 export function forgetWatched() {
+    forgetFeed();
     try {
         localStorage.removeItem(STORAGE_KEY);
     } catch { /* stockage refusé : il n'y a rien à effacer */ }

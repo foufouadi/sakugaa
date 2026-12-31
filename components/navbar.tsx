@@ -14,6 +14,7 @@ import { recordVisit } from "@/lib/nav-history"
 
 const navLinks = [
     { name: "Home", href: "/" },
+    { name: "For you", href: "/for-you" },
     { name: "Clips", href: "/animations" },
     { name: "Trending", href: "/trending" },
     { name: "Anime", href: "/anime" },
@@ -23,7 +24,7 @@ const navLinks = [
 ]
 
 /** Dans le menu du téléphone : les pages de clips l'une sous l'autre, les autres sur une seule ligne en bas. */
-const CLIP_PAGES = 5
+const CLIP_PAGES = 6
 const other = "flex h-12 items-center text-base font-medium text-muted-foreground active:text-foreground aria-[current]:text-foreground"
 
 /** « posting » : tout le monde peut poster un clip en ce moment. */
@@ -172,7 +173,7 @@ export function Navbar({ posting }: { posting: boolean }) {
                                     href={link.href}
                                     aria-current={active ? 'page' : undefined}
                                     onPointerEnter={() => moveHoverPill(i)}
-                                    className={`relative z-10 px-3 xl:px-4 py-1.5 rounded-full text-sm font-medium active:scale-95 transition-[transform,color] duration-200 ${
+                                    className={`relative z-10 px-2 xl:px-4 py-1.5 rounded-full text-sm font-medium active:scale-95 transition-[transform,color] duration-200 ${
                                         active
                                             ? 'text-foreground font-semibold'
                                             : 'text-foreground/75 hover:text-foreground'

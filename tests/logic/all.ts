@@ -7,3 +7,4 @@ import './studios.test';
 import './search.test';
 import './same-edit.test';
 import './browsing.test';
+import './feed.test';
