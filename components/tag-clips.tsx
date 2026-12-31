@@ -61,7 +61,7 @@ const CHIP = 'btn-smooth inline-flex items-center gap-1.5 text-xs px-3.5 py-1.5 
 const CHIP_ON = `${CHIP} bg-white text-black border-white`;
 const CHIP_OFF = `${CHIP} bg-card text-muted-foreground border-border hover:border-white/30 hover:text-foreground`;
 
-export async function TagClips({ tag, title, subtitle, basePath, state, withAnime = false }: {
+export async function TagClips({ tag, title, subtitle, basePath, state, withAnime = false, top }: {
     tag: string;
     title: React.ReactNode;
     subtitle?: React.ReactNode;
@@ -69,6 +69,8 @@ export async function TagClips({ tag, title, subtitle, basePath, state, withAnim
     state: ListState;
     /** La recherche propose aussi les anime (page d'un animateur). */
     withAnime?: boolean;
+    /** Au-dessus du tri. */
+    top?: React.ReactNode;
 }) {
     const narrowed = [tag, ...state.tags];
     const drawings = state.tags.includes(DRAWINGS);
@@ -107,6 +109,7 @@ export async function TagClips({ tag, title, subtitle, basePath, state, withAnim
             </div>
 
             <div className="mb-10 space-y-4">
+                {top}
                 {!withAnime && <SeasonBar tag={tag} tags={state.tags} href={part => partHref(part, query({ sort: state.sort, tags: state.tags.filter(t => !isSeasonTag(t)) }))} />}
                 <div className="sm:flex items-center gap-4">
                     <p className="w-16 shrink-0 mb-2 sm:mb-0 text-sm text-muted-foreground">Sort</p>

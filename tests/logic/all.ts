@@ -3,3 +3,4 @@ import './compare.test';
 import './realign.test';
 import './protections.test';
 import './visitors.test';
+import './studios.test';

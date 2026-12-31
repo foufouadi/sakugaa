@@ -113,29 +113,33 @@ export interface AddedTags {
     parts: ReadonlyMap<number, readonly AddedPart[]>;
     /** Anime et saisons de chaque studio, et le clip où il a été ajouté. */
     studios: ReadonlyMap<string, readonly (StudioWork & { clip: number })[]>;
+    /** Change dès qu'un studio est ajouté ou retiré. */
+    studioVersion: string;
 }
 
 const versionOf = (rows: readonly { at: number }[]) => `${rows.length}.${Math.max(...rows.map(row => row.at))}`;
 
 export function toAddedTags(lines: AddedLine[]): AddedTags {
     const rows = lines.filter(line => line.start === null);
+    const studios = rows.filter(row => row.kind === 'studio');
     const parts = lines.flatMap(({ clip, tag, at, start, stop }) => (start === null || stop === null ? [] : [{ clip, artist: tag, from: start, to: stop, at }]));
     return {
         byTag: new Map([...Map.groupBy(rows, row => row.tag)].map(([tag, list]) => [tag, { kind: list[0]!.kind, clips: new Set(list.map(row => row.clip)), series: new Set(list.flatMap(row => row.series.split(' ').filter(name => name && !isSeasonTag(name)))), version: versionOf(list) }])),
         byClip: Map.groupBy(rows, row => row.clip),
         parts: Map.groupBy(parts, part => part.clip),
-        studios: new Map([...Map.groupBy(rows.filter(row => row.kind === 'studio'), row => row.tag)].map(([tag, list]) => [tag, [...new Map(list.map(row => [row.series, row.clip]))].flatMap(([series, clip]) => { const work = parseWork(series); return work ? [{ ...work, clip }] : []; })])),
+        studios: new Map([...Map.groupBy(studios, row => row.tag)].map(([tag, list]) => [tag, [...new Map(list.map(row => [row.series, row.clip]))].flatMap(([series, clip]) => { const work = parseWork(series); return work ? [{ ...work, clip }] : []; })])),
+        studioVersion: studios.length ? versionOf(studios) : '',
     };
 }
 
 /** Change avec les étiquettes que cette page montre : elle seule est refaite, pas tout le site. */
-export function addedVersion({ byTag, byClip, parts: timed }: AddedTags, url: URL): string {
+export function addedVersion({ byTag, byClip, parts: timed, studioVersion }: AddedTags, url: URL): string {
     if (!byTag.size && !timed.size) return '';
     const clip = Number(/^\/clips\/(\d+)$/.exec(url.pathname)?.[1]);
     const rows = byClip.get(clip);
     const passages = timed.get(clip);
     const asked = `${url.searchParams.get('search') ?? ''} ${url.searchParams.get('tags') ?? ''}`.split(/[\s,]+/);
-    const parts = [rows && versionOf(rows), passages && `p${versionOf(passages)}`, ...asked.map(tag => byTag.get(tag.replace(/^-/, ''))?.version)].filter(Boolean);
+    const parts = [rows && versionOf(rows), passages && `p${versionOf(passages)}`, /^\/studios(\/|$)/.test(url.pathname) && `s${studioVersion}`, ...asked.map(tag => byTag.get(tag.replace(/^-/, ''))?.version)].filter(Boolean);
     return parts.length ? `-t${parts.join('-')}` : '';
 }
 

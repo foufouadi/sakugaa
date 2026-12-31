@@ -23,6 +23,11 @@ export function artistHref(tag: string): string {
     return `/artists/${tagSlug(tag)}`;
 }
 
+/** wit_studio → /studios/wit-studio */
+export function studioHref(tag: string): string {
+    return `/studios/${tagSlug(tag)}`;
+}
+
 /** black_clover → /anime/black-clover */
 export function animeHref(tag: string): string {
     return `/anime/${tagSlug(tag)}`;

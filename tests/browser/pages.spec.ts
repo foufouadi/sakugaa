@@ -139,3 +139,17 @@ test('étapes d\'un plan : chaque étape montre son fichier', async ({ page, sit
         }), `${names[i]} : quelque chose à voir`).toBe(true);
     }
 });
+
+test('images nettes : celles du bas attendent qu\'on s\'en approche', async ({ page }) => {
+    const asked = new Set<string>();
+    page.on('request', request => { const { pathname } = new URL(request.url()); if (pathname.startsWith('/api/frame/')) asked.add(pathname); });
+    await page.goto('/animations', { waitUntil: 'networkidle' });
+    const last = main(page).locator('img[alt]:not([alt=""])').last();
+    await expect(last).not.toHaveAttribute('src');
+    const before = asked.size;
+    expect(before, 'celles du haut sont là').toBeGreaterThan(0);
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toHaveAttribute('src', /^\/api\/frame\//);
+    await expect.poll(() => last.evaluate((image: HTMLImageElement) => image.naturalWidth), 'elle s\'affiche').toBeGreaterThan(0);
+    expect(asked.size).toBeGreaterThan(before);
+});

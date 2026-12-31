@@ -5,7 +5,7 @@ import { appendFileSync, readFileSync, readdirSync, writeFileSync } from 'node:f
 import { createServer } from 'node:http';
 import { createServer as createSocket, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { booru, fixture, searches } from './booru';
+import { animeClip, booru, fixture, LAST_SEASON, SEASONS, seasonClip, searches } from './booru';
 
 export const ROOT = join(__dirname, '..', '..');
 /** Dossier de travail, jamais envoyé sur GitHub. */
@@ -16,6 +16,12 @@ export const SESSIONS = { visitor: 'visitor-token', admin: 'admin-token' } as co
 
 // miniflare est livré avec wrangler.
 const { Miniflare, kCurrentWorker, convertV4MiniflareOptions } = createRequire(require.resolve('wrangler/package.json'))('miniflare');
+
+/** Studios déjà acceptés au départ. Le dernier n'a aucun clip visible. */
+const STUDIOS: [clip: number, studio: string, work: string][] = [
+    [seasonClip(1), 'wit_studio', `${SEASONS} season:1`], [seasonClip(2), 'wit_studio', `${SEASONS} season:2`], [seasonClip(3), 'wit_studio', `${SEASONS} season:3`],
+    [seasonClip(4), 'mappa', LAST_SEASON], [400_007, 'mappa', 'chainsaw_man'], [animeClip('cowboy_bebop'), 'sunrise', 'cowboy_bebop'], [499_999, 'nowhere_studio', 'nothing_at_all'],
+];
 
 const freePort = () => new Promise<number>((done, failed) => {
     const socket = createSocket();
@@ -78,6 +84,14 @@ export async function startSite(): Promise<{ port: number; tools: number; stop: 
         await db.prepare('INSERT INTO users (id, google_key, name, created_at) VALUES (?, ?, ?, ?)').bind(id, `google-${id}`, `${id}_test`, now).run();
         await db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').bind(createHash('sha256').update(token).digest('base64url'), id, now, now + 864_000).run();
     }
+
+    // Le site crée sa table au premier appel, puis relit la liste quand le propriétaire en accepte un.
+    const address = `http://127.0.0.1:${port}`;
+    await fetch(`${address}/api/tags?clip=1`);
+    for (const [i, [clip, studio, work]] of STUDIOS.entries()) await db.prepare("INSERT INTO clip_tags (clip, tag, kind, status, series, title, image, created_at, decided_at) VALUES (?, ?, 'studio', ?, ?, '', '', ?, ?)").bind(clip, studio, i ? 'accepted' : 'waiting', work, now, i ? now : null).run();
+    const [clip, tag, work] = STUDIOS[0]!;
+    const accepted = await fetch(`${address}/api/admin/tags/accept`, { method: 'POST', headers: { cookie: `__Host-session=${SESSIONS.admin}`, origin: `http://localhost:${port}`, 'content-type': 'application/json' }, body: JSON.stringify({ clip, tags: [{ tag, name: tag, kind: 'studio', work }] }) });
+    if (!accepted.ok) throw new Error(`Studios des essais : ${accepted.status} ${await accepted.text()}`);
 
     // Pour les essais seulement : lire la base, les e-mails envoyés, et ce que le site a demandé à Sakugabooru.
     const tools = createServer(async (request, response) => {

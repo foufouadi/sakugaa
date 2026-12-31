@@ -50,9 +50,9 @@ export function cityList(rows: CityRow[], limit: number): { city: string; countr
     return others ? [...shown, { city: 'Autres villes', country: '', count: others }] : shown;
 }
 
-/** Anime, animateur ou technique d'une page : la recherche, ou la page elle-même (« /anime/black-clover »). */
+/** Anime, animateur, studio ou technique d'une page : la recherche, ou la page elle-même (« /anime/black-clover »). */
 function subject({ path, query }: ViewRow): string {
-    const page = /^\/(?:anime|artists)\/([^/]+)$/.exec(path)?.[1];
+    const page = /^\/(?:anime|artists|studios)\/([^/]+)$/.exec(path)?.[1];
     if (!page) return query.replace(/_series$/, '');
     let name = page;
     try { name = decodeURIComponent(page); } catch { /* gardé tel quel */ }

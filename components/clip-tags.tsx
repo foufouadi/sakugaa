@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ClipDetail } from "@/app/type/sakugabooru";
 import type { AddedRow } from "@/lib/clip-tags";
-import { animeHref, artistHref } from "@/lib/featured-artists";
+import { animeHref, artistHref, studioHref } from "@/lib/featured-artists";
 
 type Tags = ClipDetail['tags'];
 
@@ -33,7 +33,7 @@ export function ClipTags({ tags, added }: { tags: Tags; added: readonly AddedRow
                         {list.map(({ name, type }) => (
                             <Link
                                 key={name}
-                                href={type === 'copyright' ? animeHref(name) : type === 'artist' ? artistHref(name) : `/animations?${new URLSearchParams({ search: name })}`}
+                                href={type === 'copyright' ? animeHref(name) : type === 'artist' ? artistHref(name) : label === 'Studio' ? studioHref(name) : `/animations?${new URLSearchParams({ search: name })}`}
                                 prefetch={false}
                                 className="btn-smooth px-3.5 py-1.5 border border-border rounded-full bg-card text-sm font-medium text-foreground hover:border-white/35"
                             >
