@@ -184,6 +184,8 @@ function VersionList({ versions, selected, onSelect, className = 'flex' }: Versi
 }
 
 interface ClipCompareProps {
+    /** Nom du clip. */
+    title: string;
     /** En haut de la fenêtre, où placer le choix de la vue. */
     bar: HTMLElement | null;
     left: { title: string; versions: ClipVersion[]; initial: ClipVersion };
@@ -197,7 +199,7 @@ interface Search { pair: string; found: StoredMatch | null; sources: [string, st
  * Deux versions côte à côte. Chaque lecteur garde ses commandes, pour caler les deux
  * côtés sur la même image ; la barre commune les pilote ensuite en gardant ce calage.
  */
-export function ClipCompare({ bar, left, right }: ClipCompareProps) {
+export function ClipCompare({ title, bar, left, right }: ClipCompareProps) {
     const leftRef = useRef<ClipPlayerHandle>(null);
     const rightRef = useRef<ClipPlayerHandle>(null);
     const [leftClip, setLeftClip] = useState(left.initial);
@@ -253,6 +255,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
     const { pieces, liveRef, still, status, state, fixing, toolRef, said, ...match } = useMatchFix({
         pair: key,
         clips: [first.id, second.id],
+        title,
         found,
         fps,
         read: async (signal, onRead) => (filmA && filmB ? openScene([filmA, filmB], [leftSrc, rightSrc], signal, onRead) : null),
@@ -684,6 +687,14 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
         return film ?? (player && player.video.duration > 0 ? evenFrames(player.video.duration, fps?.[side] ?? 1 / FRAME) : null);
     };
 
+    /** Dit si le calage est bon ; sinon, avec l'image où il s'est arrêté : pour savoir où regarder, et lui en reparler une fois corrigée. */
+    const rate = (good: boolean) => {
+        const [a, b, images, drawings] = [leftRef.current, rightRef.current, framesOf(0), framesOf(1)];
+        // En pleine lecture, ou sans avoir bougé, l'image affichée ne dit rien.
+        if (good || playing || !a || !b || !images || !drawings || images.at(a.time()) === images.at(openA)) return match.rate(good);
+        const image = images.at(a.time());
+        match.rate(false, { time: images.middle(image), frame: image + 1, drawing: drawings.at(b.time()) + 1 });
+    };
     const openTool = () => {
         const [a, b] = [leftRef.current, rightRef.current];
         pause();
@@ -1201,7 +1212,7 @@ export function ClipCompare({ bar, left, right }: ClipCompareProps) {
                         <button type="button" onClick={match.cancel} className={small}>Cancel</button>
                     </div>
                 ) : searching ? null : status ? (
-                    <MatchQuestion status={status} said={said} still={withStill} onRate={match.rate} onFix={openTool} onRemove={match.remove} />
+                    <MatchQuestion status={status} said={said} still={withStill} onRate={rate} onFix={openTool} onRemove={match.remove} />
                 ) : linked && !pieces && !match.reviewing && <p role="status" className={line}>No sure match. Line up both sides by hand.</p>}
             </div>
         </div>

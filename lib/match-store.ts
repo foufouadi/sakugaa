@@ -1,5 +1,5 @@
 import { knownPieces } from '@/lib/known-matches';
-import { parseFixes, parseRecord, type Correction, type MatchRecord } from '@/lib/match-record';
+import { parseFixes, parseRecord, type Correction, type MatchRecord, type WrongFrame } from '@/lib/match-record';
 
 /** Sans réponse à temps, on fait la recherche comme avant. */
 const TIMEOUT_MS = 2500;
@@ -45,7 +45,7 @@ export function shareMatch(pair: string, clips: [number, number], result: MatchR
 }
 
 /** Bon, ou non : « trial », la correction jugée ; sinon celle de ce visiteur. */
-export const rateMatch = (pair: string, clips: [number, number], good: boolean, more?: Correction | { trial: string } | null) =>
+export const rateMatch = (pair: string, clips: [number, number], good: boolean, more?: Partial<Correction> & { trial?: string; wrong?: WrongFrame; title?: string }) =>
     send('/api/match/feedback', { pair, clips, good, ...more });
 /** Ce visiteur retire sa correction. */
 export const withdrawFix = (pair: string, clips: [number, number]) => send('/api/match/feedback', { pair, clips, withdraw: true });

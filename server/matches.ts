@@ -29,6 +29,7 @@ const MAX_WRONG = 30;
 const MAX_SHOWN = 50;
 /** Place d'une réponse « Yes » ou « No », avec l'image signalée. */
 const ANSWER_BYTES = 300;
+const MAX_TITLE = 200;
 
 type Clips = [number, number];
 const now = () => Math.floor(Date.now() / 1000);
@@ -61,9 +62,9 @@ function prepare(db: Database): Promise<unknown> {
         // Qui a ouvert quelle comparaison : une ligne par connexion, pour compter des personnes.
         db.prepare(`CREATE TABLE IF NOT EXISTS match_opens (pair TEXT NOT NULL, voter TEXT NOT NULL, left_id INTEGER NOT NULL, right_id INTEGER NOT NULL,
             at INTEGER NOT NULL, PRIMARY KEY (pair, voter)) WITHOUT ROWID`),
-        // Personnes connectées qui ont signalé ce calage, pour leur dire merci quand il est corrigé (« fixed_at »).
-        db.prepare(`CREATE TABLE IF NOT EXISTS match_thanks (pair TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, left_id INTEGER NOT NULL,
-            right_id INTEGER NOT NULL, at INTEGER NOT NULL, fixed_at INTEGER, seen INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (pair, user_id)) WITHOUT ROWID`),
+        // Personnes connectées qui ont signalé ce calage, et l'image où elles étaient, pour leur dire quand il est corrigé (« fixed_at »).
+        db.prepare(`CREATE TABLE IF NOT EXISTS match_reports (pair TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, left_id INTEGER NOT NULL,
+            right_id INTEGER NOT NULL, title TEXT NOT NULL, frame INTEGER, time REAL, at INTEGER NOT NULL, redone INTEGER NOT NULL DEFAULT 0, fixed_at INTEGER, seen INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (pair, user_id)) WITHOUT ROWID`),
         // Avant, ce que les visiteurs avaient confirmé était noté à part.
         db.prepare('CREATE TABLE IF NOT EXISTS match_checked (pair TEXT PRIMARY KEY, version INTEGER NOT NULL) WITHOUT ROWID'),
         db.prepare('UPDATE matches SET verified = 2 WHERE verified = 0 AND EXISTS (SELECT 1 FROM match_checked c WHERE c.pair = matches.pair AND c.version = matches.version)'),
@@ -209,29 +210,36 @@ async function answer(request: Request, body: Record<string, unknown>, pair: str
     // Sans compte, personne à prévenir ; l'administrateur, lui, sait ce qu'il corrige.
     const user = isReady(env) ? await currentUser(request, env) : null;
     if (user && !user.admin) {
-        statements.push(good ? db.prepare('DELETE FROM match_thanks WHERE pair = ? AND user_id = ? AND fixed_at IS NULL').bind(pair, user.id)
-            : db.prepare('INSERT OR REPLACE INTO match_thanks (pair, user_id, left_id, right_id, at) VALUES (?, ?, ?, ?, ?)').bind(pair, user.id, ...clips, now()));
+        // L'image où il s'était arrêté, ou la première qu'il a corrigée lui-même.
+        const spot = wrong ?? fixes?.[0];
+        statements.push(good ? db.prepare('DELETE FROM match_reports WHERE pair = ? AND user_id = ? AND fixed_at IS NULL').bind(pair, user.id)
+            : db.prepare('INSERT OR REPLACE INTO match_reports (pair, user_id, left_id, right_id, title, frame, time, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+                .bind(pair, user.id, ...clips, typeof body.title === 'string' ? body.title.trim().slice(0, MAX_TITLE) : '', spot?.frame ?? null, spot?.time ?? null, now()));
     }
     await db.batch(statements);
     return json({ ok: true });
 }
 
 /** Le calage signalé est corrigé : ceux qui l'avaient dit le verront sur leur compte. */
-const thank = (db: Database, pair: string) => db.prepare('UPDATE match_thanks SET fixed_at = ?1, at = ?1 WHERE pair = ?2 AND fixed_at IS NULL').bind(now(), pair);
+const thank = (db: Database, pair: string) => db.prepare('UPDATE match_reports SET fixed_at = ?1, at = ?1 WHERE pair = ?2 AND fixed_at IS NULL').bind(now(), pair);
 /** Rien n'a été corrigé : il n'y a rien à annoncer. */
-const unthank = (db: Database, pair: string) => db.prepare('DELETE FROM match_thanks WHERE pair = ? AND fixed_at IS NULL').bind(pair);
+const unthank = (db: Database, pair: string) => db.prepare('DELETE FROM match_reports WHERE pair = ? AND fixed_at IS NULL').bind(pair);
+/** « C'est bon », après une nouvelle analyse : celle-ci a corrigé ce qui était signalé. */
+const thankIfRedone = (db: Database, pair: string) => [
+    db.prepare('UPDATE match_reports SET fixed_at = ?1, at = ?1 WHERE pair = ?2 AND fixed_at IS NULL AND redone = 1').bind(now(), pair), unthank(db, pair),
+];
 
-export interface FixedReport { clipId: number; otherId: number; createdAt: number; seen: boolean }
+export interface FixedReport { pair: string; clipId: number; otherId: number; title: string; /** Image signalée, comptée à partir de 1, et son moment. */ frame: number | null; time: number | null; createdAt: number; seen: boolean }
 /** Calages signalés par cette personne, et corrigés depuis. */
 export async function fixedReports(db: Database, userId: string): Promise<FixedReport[]> {
     await prepare(db);
-    const { results } = await db.prepare(`SELECT left_id AS clipId, right_id AS otherId, fixed_at AS createdAt, seen FROM match_thanks
+    const { results } = await db.prepare(`SELECT pair, left_id AS clipId, right_id AS otherId, title, frame, time, fixed_at AS createdAt, seen FROM match_reports
         WHERE user_id = ? AND fixed_at IS NOT NULL ORDER BY fixed_at DESC LIMIT 30`).bind(userId).all<Omit<FixedReport, 'seen'> & { seen: number }>();
     return results.map(row => ({ ...row, seen: row.seen === 1 }));
 }
 export async function seeFixedReports(db: Database, userId: string): Promise<void> {
     await prepare(db);
-    await db.prepare('UPDATE match_thanks SET seen = 1 WHERE user_id = ? AND fixed_at IS NOT NULL AND seen = 0').bind(userId).run();
+    await db.prepare('UPDATE match_reports SET seen = 1 WHERE user_id = ? AND fixed_at IS NOT NULL AND seen = 0').bind(userId).run();
 }
 
 /** Répond à /api/match ; null pour tout le reste du site. */
@@ -355,7 +363,8 @@ export async function refuseMatch(db: Database, pair: string, clips: Clips): Pro
 /** Le calage gardé est oublié : la recherche repart de zéro chez les prochains visiteurs. */
 export async function redoMatch(db: Database, pair: string): Promise<void> {
     await prepare(db);
-    await db.batch([db.prepare('DELETE FROM matches WHERE pair = ?').bind(pair), ...forget(db, pair)]);
+    await db.batch([db.prepare('DELETE FROM matches WHERE pair = ?').bind(pair), ...forget(db, pair),
+        db.prepare('UPDATE match_reports SET redone = 1 WHERE pair = ? AND fixed_at IS NULL').bind(pair)]);
 }
 
 /** Le calage affiché ici est bon : les avis sont effacés, et il n'est plus remis en cause. False s'il n'y en a aucun. */
@@ -364,7 +373,7 @@ export async function keepMatch(request: Request, env: AccountEnv, db: Database,
     const row = await stored(db, pair);
     const result = row ? JSON.parse(row.result) as MatchRecord : await waitingResult(db, pair, await voterOf(request, env, pair));
     if (!result) return false;
-    await db.batch([store(db, pair, clips, result, 1), ...forget(db, pair), unthank(db, pair)]);
+    await db.batch([store(db, pair, clips, result, 1), ...forget(db, pair), ...thankIfRedone(db, pair)]);
     return true;
 }
 
@@ -383,5 +392,5 @@ export async function cleanMatches(env: AccountEnv): Promise<void> {
     const db = env.DB;
     if (!db) return;
     await prepare(db);
-    await db.batch([...TEMPORARY, 'match_opens', 'match_thanks'].map(table => db.prepare(`DELETE FROM ${table} WHERE at < ?`).bind(now() - KEEP_SECONDS)));
+    await db.batch([...TEMPORARY, 'match_opens', 'match_reports'].map(table => db.prepare(`DELETE FROM ${table} WHERE at < ?`).bind(now() - KEEP_SECONDS)));
 }

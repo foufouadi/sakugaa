@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { parseRecord, recordOf, type Correction, type MatchRecord, type Rates } from "@/lib/match-record";
+import { parseRecord, recordOf, type Correction, type MatchRecord, type Rates, type WrongFrame } from "@/lib/match-record";
 import { linkedFix, rateMatch, readFix, saveFix, withdrawFix, type StoredMatch } from "@/lib/match-store";
 import type { Piece } from "@/lib/pieces";
 import { isPending, SyncFix, type Fixed, type FixState, type ReadScene } from "@/lib/sync-fix";
@@ -25,6 +25,8 @@ interface MatchFixOptions {
     /** Nom de la paire ; vide : son calage ne peut pas être gardé, donc pas corrigé non plus. */
     pair: string;
     clips: [number, number];
+    /** Nom du clip, pour en reparler à qui l'a signalé. */
+    title: string;
     /** Trouvé par l'analyse, ou donné par le site ; null tant qu'on ne sait pas. */
     found: StoredMatch | null;
     /** Images par seconde des deux vidéos, si on les connaît. */
@@ -34,7 +36,7 @@ interface MatchFixOptions {
 }
 
 /** Le calage à montrer, ce que le visiteur en dit, et sa correction s'il en fait une. */
-export function useMatchFix({ pair, clips, found, fps, read }: MatchFixOptions) {
+export function useMatchFix({ pair, clips, title, found, fps, read }: MatchFixOptions) {
     /** Depuis /admin, on regarde la correction d'un visiteur : rien à demander. */
     const [reviewing] = useState(() => linkedFix() !== null);
     const stored = useMemo(() => (pair && !reviewing ? readFix(pair) : null), [pair, reviewing]);
@@ -72,7 +74,7 @@ export function useMatchFix({ pair, clips, found, fps, read }: MatchFixOptions) 
     const keep = (next: Correction | null): Promise<boolean> => {
         saveFix(pair, next);
         setChanged({ pair, correction: next });
-        if (next) return rateMatch(pair, clips, false, next);
+        if (next) return rateMatch(pair, clips, false, { ...next, title });
         return correction ? withdrawFix(pair, clips) : Promise.resolve(true);
     };
     const keepFixed = (fixed: Fixed) => {
@@ -127,7 +129,8 @@ export function useMatchFix({ pair, clips, found, fps, read }: MatchFixOptions) 
         /** État de l'outil ; null tant qu'il n'a pas été ouvert. */
         state,
         said: answer?.pair === pair ? answer : null,
-        rate: (good: boolean) => say(good ? 'yes' : 'no', rateMatch(pair, clips, good, found?.trial && { trial: found.trial.id })),
+        /** « wrong » : image où il s'est arrêté pour dire non. */
+        rate: (good: boolean, wrong?: WrongFrame | null) => say(good ? 'yes' : 'no', rateMatch(pair, clips, good, { ...(found?.trial && { trial: found.trial.id }), ...(!good && { title }), ...(wrong && { wrong }) })),
         open, send, cancel, remove,
         /** L'image choisie pour un dessin fixe. */
         keepStill: (next: Correction) => {

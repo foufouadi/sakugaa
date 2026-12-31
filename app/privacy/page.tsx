@@ -51,7 +51,7 @@ export default function PrivacyPage() {
                     is right.
                 </p>
                 <p>
-                    If you&apos;re signed in when you say it&apos;s off or fix it, that is kept with your account for 30 days at most, only so
+                    If you&apos;re signed in when you say it&apos;s off or fix it, the frame you were on is kept with your account for 30 days at most, only so
                     you can be told once it&apos;s fixed.
                 </p>
             </LegalSection>

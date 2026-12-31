@@ -223,6 +223,7 @@ export function ClipVersions({ versions, currentId, hidden = false }: { versions
                         </div>
                         {Tool ? (
                             <Tool
+                                title={current.title}
                                 bar={bar}
                                 left={{ title: mixed ? 'Finished animation' : 'This clip', versions: left, initial: pick(left) }}
                                 right={{ title: mixed ? drawingsTitle(mixed.drawings) : 'Other version', versions: right, initial: pick(right) }}

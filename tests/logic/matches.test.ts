@@ -5,7 +5,7 @@ import { parseFixes, parseRecord, sameRecord, type MatchRecord } from '../../lib
 import { cleanBudgets } from '../../server/day-budget';
 import type { AccountEnv } from '../../server/env';
 import { sha256 } from '../../server/crypto';
-import { acceptFix, cleanMatches, fixedReports, keepMatch, listMatches, matchResponse, seeFixedReports } from '../../server/matches';
+import { acceptFix, cleanMatches, fixedReports, keepMatch, listMatches, matchResponse, redoMatch, seeFixedReports } from '../../server/matches';
 import { file, memoryDatabase, same } from './tools';
 
 const [ANNA, BOB, CLEO, DAVE] = ['203.0.113.1', '203.0.113.2', '203.0.113.3', '203.0.113.4'];
@@ -85,18 +85,18 @@ describe('Merci à qui a signalé', () => {
     it('avec un compte, prévenu une fois la correction acceptée, pas avant', async () => {
         const { env, pair, send, fix } = open();
         await send(ANNA, at(1.5));
-        await saidNo(pair, env, await signedIn('lea'), BOB);
+        await saidNo(pair, env, await signedIn('lea'), BOB, { good: false, title: 'Evangelion', wrong: { time: 2.7, frame: 65, drawing: 8 } });
         await saidNo(pair, env, await signedIn('chef'), DAVE);
         await saidNo(pair, env, {}, CLEO);
         same(await fixedReports(db, 'lea'), [], 'pas encore corrigé');
         await fix(CLEO, 2);
         same(await acceptFix(db, pair, [1, 2], String(value(`SELECT voter FROM match_fixes WHERE pair = '${pair}'`))), true);
-        same((await fixedReports(db, 'lea')).map(({ clipId, otherId, seen }) => [clipId, otherId, seen]), [[1, 2, false]]);
-        same(value(`SELECT COUNT(*) FROM match_thanks WHERE pair = '${pair}'`), 1, 'ni l\'administrateur, ni les visiteurs sans compte');
+        same((await fixedReports(db, 'lea')).map(({ clipId, otherId, title, frame, time, seen }) => [clipId, otherId, title, frame, time, seen]), [[1, 2, 'Evangelion', 65, 2.7, false]]);
+        same(value(`SELECT COUNT(*) FROM match_reports WHERE pair = '${pair}'`), 1, 'ni l\'administrateur, ni les visiteurs sans compte');
         await seeFixedReports(db, 'lea');
         same((await fixedReports(db, 'lea'))[0]?.seen, true);
         sqlite.exec("DELETE FROM users WHERE id = 'lea'");
-        same(value(`SELECT COUNT(*) FROM match_thanks WHERE pair = '${pair}'`), 0, 'le compte supprimé emporte tout');
+        same(value(`SELECT COUNT(*) FROM match_reports WHERE pair = '${pair}'`), 0, 'le compte supprimé emporte tout');
     });
     it('rien à annoncer si le calage était bon', async () => {
         const { env, pair, send } = open();
@@ -104,6 +104,15 @@ describe('Merci à qui a signalé', () => {
         await saidNo(pair, env, await signedIn('max'), BOB);
         same(await keepMatch(new Request('https://sakugaa.com/'), env, db, pair, [1, 2]), true);
         same(await fixedReports(db, 'max'), []);
+    });
+    it('prévenu aussi quand une nouvelle analyse a tout corrigé', async () => {
+        const { env, pair, send } = open();
+        await send(ANNA, at(1.5));
+        await saidNo(pair, env, await signedIn('zoe'), BOB);
+        await redoMatch(db, pair);
+        await send(CLEO, at(2));
+        await keepMatch(new Request('https://sakugaa.com/'), env, db, pair, [1, 2]);
+        same((await fixedReports(db, 'zoe')).map(({ frame }) => frame), [null]);
     });
 });
 
