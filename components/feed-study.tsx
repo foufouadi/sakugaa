@@ -18,12 +18,16 @@ import { prettyTag, toTag } from "@/lib/pretty-tag";
 export interface Moment { time: number; width: number; height: number; still: HTMLCanvasElement }
 
 const TAG_HREF: Partial<Record<ClipFacts['tags'][number]['type'], (tag: string) => string>> = { artist: artistHref, copyright: animeHref };
+const MAX_TAGS = 8;
 const chip = "btn-smooth inline-flex rounded-full border border-border bg-surface-muted px-3.5 py-1.5 text-sm text-foreground hover:border-white/35";
 
 /** Le lecteur image par image et les infos du clip, ouverts dans le fil : on ne change pas de page. */
 export function FeedStudy({ clip, moment, onClose }: { clip: ClipCardData; moment: Moment; onClose: () => void }) {
     const player = useRef<ClipPlayerHandle>(null);
     const [facts, setFacts] = useState<ClipFacts | null>(null);
+    const [all, setAll] = useState(false);
+    const tags = facts?.tags.filter(({ type, name }) => type !== 'artist' && name !== 'animated') ?? [];
+    const shown = all || tags.length <= MAX_TAGS + 1 ? tags : tags.slice(0, MAX_TAGS);
     const artists = clip.animators.split(', ').filter(Boolean);
 
     useEffect(() => {
@@ -76,9 +80,10 @@ export function FeedStudy({ clip, moment, onClose }: { clip: ClipCardData; momen
                 </div>
                 {/* La place est gardée : le reste ne bouge pas quand elles arrivent. */}
                 <div className="flex min-h-20 flex-wrap content-start gap-2">
-                    {facts?.tags.filter(({ type }) => type !== 'artist').map(({ name, type }) => (
+                    {shown.map(({ name, type }) => (
                         <Link key={name} prefetch={false} href={TAG_HREF[type]?.(name) ?? (`/animations?search=${encodeURIComponent(name)}`)} className={chip}>{prettyTag(name).toLowerCase()}</Link>
                     ))}
+                    {shown.length < tags.length && <button type="button" onClick={() => setAll(true)} aria-label={`Show all ${tags.length} tags`} className={chip}>+{tags.length - shown.length}</button>}
                 </div>
                 <div className="flex flex-wrap gap-x-6 gap-y-3 border-t border-border pt-5 text-sm font-medium">
                     {facts?.comparable && <Link href={`/clips/${clip.id}?compare=1`} className="inline-flex items-center gap-2 text-foreground hover:underline"><Columns2 size={17} aria-hidden="true" /> Compare with the drawings</Link>}

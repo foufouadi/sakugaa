@@ -34,6 +34,8 @@ const SKIPPED_MS = 2000;
 const LARGE_PIXELS = 640;
 /** Deux touchers plus rapprochés que ça : c'est un like, pas une pause. */
 const DOUBLE_TAP_MS = 280;
+/** Animateurs nommés sur la vidéo ; les autres sont dans le lecteur. */
+const MAX_NAMES = 3;
 
 /** Un clip met ce temps à laisser la place au suivant. */
 const GLIDE_MS = 620;
@@ -107,7 +109,7 @@ function FeedVideo({ clip, active, paused, onEnd }: FeedVideoProps) {
     }, [active, paused]);
 
     return (
-        <div ref={boxRef} className="relative overflow-hidden" style={{ aspectRatio: ratio, width: `min(100%, calc(100dvh * ${ratio}))` }}>
+        <div ref={boxRef} className="relative overflow-hidden" style={{ aspectRatio: ratio, width: `min(100%, calc(var(--room) * ${ratio}))` }}>
             <ClipImage frame={clip.frame} poster={clip.poster} alt={clipLabel(clip)} priority={active ? 'first' : 'soon'} />
             <SilentVideo ref={ref} />
         </div>
@@ -120,15 +122,20 @@ function Glow({ src }: { src: string }) {
     useEffect(() => {
         const image = new Image();
         image.onload = () => {
-            const context = ref.current?.getContext('2d');
-            if (!context) return;
+            const canvas = ref.current;
+            const context = canvas?.getContext('2d');
+            const points = document.createElement('canvas');
+            [points.width, points.height] = [6, 4];
+            points.getContext('2d')?.drawImage(image, 0, 0, 6, 4);
+            if (!canvas || !context) return;
+            // Agrandi en deux fois : d'un seul coup, on verrait un quadrillage.
             context.imageSmoothingQuality = 'high';
-            context.drawImage(image, 0, 0, 8, 5);
+            context.drawImage(points, 0, 0, canvas.width, canvas.height);
         };
         image.src = src;
         return () => { image.onload = null; };
     }, [src]);
-    return <canvas ref={ref} width={8} height={5} aria-hidden="true" className="feed-glow absolute inset-0 h-full w-full scale-125" />;
+    return <canvas ref={ref} width={160} height={90} aria-hidden="true" className="feed-glow absolute inset-0 h-full w-full scale-125" />;
 }
 
 const round = "btn-smooth flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-black/65 text-white hover:bg-black/85 touch-manipulation";
@@ -207,6 +214,8 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedC
     }, [onStudy]);
     const { copied, share } = useShareLink(clip.id, clip.title);
     const artists = clip.animators.split(', ').filter(Boolean);
+    // Un nom de plus tient dans la place de « +1 ».
+    const named = artists.length > MAX_NAMES + 1 ? artists.slice(0, MAX_NAMES) : artists;
 
     useEffect(() => {
         if (!active || study) return;
@@ -225,24 +234,25 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd, study, onStudy }: FeedC
         <section ref={sectionRef} aria-label={clipLabel(clip)} inert={!active} className="relative h-dvh snap-start snap-always overflow-hidden">
             {active && <RecordWatched clip={clip} />}
             {/* Bouge avec le défilement : voir « follow ». */}
-            <div className="feed-scene absolute inset-0 flex items-center justify-center overflow-hidden">
+            <div className="feed-scene feed-room absolute inset-0 flex items-center justify-center overflow-hidden">
             {/* Les couleurs du clip, floues, à la place des bandes noires. */}
             {Math.abs(distance) <= 1 && clip.poster && <Glow src={clip.poster} />}
             {(active || distance === 1)
                 ? <FeedVideo clip={clip} active={active} paused={paused || Boolean(study)} onEnd={() => { if (loop) return false; onEnd(); return true; }} />
-                : <div className="relative aspect-video w-full max-w-[calc(100dvh*16/9)]"><ClipImage frame={clip.frame} poster={clip.poster} alt={clipLabel(clip)} /></div>}
+                : <div className="relative aspect-video w-full max-w-[calc(var(--room)*16/9)]"><ClipImage frame={clip.frame} poster={clip.poster} alt={clipLabel(clip)} /></div>}
             </div>
             <button type="button" aria-label={paused ? 'Play' : 'Pause'} onClick={onTap} className="absolute inset-0 flex touch-manipulation items-center justify-center select-none focus-visible:outline-none">
                 {paused && <span className="flex h-20 w-20 items-center justify-center rounded-full bg-black/65 text-white"><Play size={34} className="ml-1 fill-current" aria-hidden="true" /></span>}
             </button>
             {hearts.map(heart => <TapHeart key={heart.id} tap={heart} onLand={() => land(heart.id)} />)}
-            <div className="feed-info pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 bg-gradient-to-t from-black/85 to-transparent px-5 pt-24 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-10 md:pb-8">
+            <div className="feed-info pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 bg-gradient-to-t from-black/80 to-transparent px-5 pt-12 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-10 md:pb-8">
                 <div className="pointer-events-auto min-w-0 text-white">
                     <button type="button" onClick={openStudy} className="block text-left text-xl font-bold tracking-tight underline-offset-4 hover:underline md:text-3xl">{clip.title}</button>
                     <p className="mt-1 line-clamp-2 text-sm text-white/80 md:text-base">
-                        {artists.length ? artists.map((name, i) => (
+                        {named.length ? named.map((name, i) => (
                             <span key={name}>{i > 0 && ', '}<Link href={artistHref(toTag(name))} prefetch={false} className="underline decoration-white/30 underline-offset-4 hover:decoration-white">{name}</Link></span>
                         )) : 'Unknown animator'}
+                        {named.length < artists.length && <> <button type="button" onClick={openStudy} aria-label={`Show all ${artists.length} animators`} className="font-semibold text-white hover:underline">+{artists.length - named.length}</button></>}
                     </p>
                     {clip.stages && clip.stages.join() !== STEPS.finished.label && clip.stages.length > 0 && <p className="mt-1.5 text-xs font-medium text-white/60">{clip.stages.join(' → ')}</p>}
                     <button type="button" onClick={openStudy} className="btn-smooth mt-4 inline-flex rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black">Frame by frame</button>
@@ -450,14 +460,14 @@ export function ClipFeed() {
         <div className="group/feed fixed inset-0 z-30 bg-black">
             {kind && <FeedList key={kind} feed={feeds[kind]} />}
             {/* Caché quand le lecteur image par image prend toute la place. */}
-            <div role="group" aria-label="What to show" className="absolute inset-x-0 top-[4.75rem] z-10 mx-auto flex w-fit gap-1 group-has-[.study]/feed:hidden [text-shadow:0_1px_8px_rgba(0,0,0,0.8)]">
+            <div role="group" aria-label="What to show" className="absolute top-[4.75rem] left-1/2 z-10 flex -translate-x-1/2 gap-1 group-has-[.study]/feed:hidden landscape:left-1.5 landscape:translate-x-0 landscape:flex-col landscape:items-start landscape:gap-0 md:landscape:left-6.5">
                 {kinds.map(name => (
                     <button
                         key={name}
                         type="button"
                         aria-pressed={kind === name}
                         onClick={() => setFeedKind(name)}
-                        className="relative px-3.5 py-2 text-[15px] font-semibold text-white/60 transition-colors duration-200 hover:text-white aria-pressed:text-white after:absolute after:inset-x-0 after:bottom-0.5 after:mx-auto after:h-[3px] after:w-6 after:origin-center after:scale-x-0 after:rounded-full after:bg-white after:transition-transform after:duration-300 aria-pressed:after:scale-x-100 touch-manipulation"
+                        className="relative px-3.5 py-2 text-[15px] landscape:text-sm lg:landscape:text-[15px] font-semibold text-white/60 transition-colors duration-200 hover:text-white aria-pressed:text-white after:absolute after:inset-x-0 after:bottom-0.5 after:mx-auto landscape:after:ml-3.5 after:h-[3px] after:w-6 after:origin-center after:scale-x-0 after:rounded-full after:bg-white after:transition-transform after:duration-300 aria-pressed:after:scale-x-100 touch-manipulation"
                     >
                         {KINDS[name]}
                     </button>
