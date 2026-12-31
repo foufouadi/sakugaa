@@ -10,6 +10,7 @@ import { ratioOf, type Framing } from '@/lib/framing';
 import { awayFrom, CAREFUL, framingOf, heldAround, PartSearch, placeOf, type Followed, type Knot, type Point, type Scene, type Shot, type Shown, type Start } from '@/lib/part-search';
 import { placeFor, replacePart, type Piece } from '@/lib/pieces';
 import { REACH, wholeFraming } from '@/lib/poses';
+import { commonShot, drawingIn, followEdit, LOST, sameEdit, type SameEdit } from '@/lib/same-edit';
 import { EXPECTED, JUMP_COST, routeThrough, sampleOf, samplesOf, STEP, type Route } from '@/lib/route';
 
 /** Cette image de l'animation va avec ce dessin ; null : elle n'en a pas. « sure » : il a déjà vu un résultat pour elle, et il y revient. « only » : elle seule n'a pas de dessin, le reste de son plan ne bouge pas. */
@@ -331,12 +332,69 @@ const AS_GOOD = 0.7;
 /** Images d'un calage regardées pour retrouver le cadrage de ses dessins. */
 const SAMPLED = 3;
 
+/** Montage commun des deux vidéos, cherché une fois. */
+const edits = new WeakMap<Film, SameEdit | null>();
+function editOf(scene: Scene): SameEdit | null {
+    const known = edits.get(scene.a);
+    if (known !== undefined) return known;
+    const edit = sameEdit(scene);
+    edits.set(scene.a, edit);
+    return edit;
+}
+
+type OnStep = (share: number, change?: { pieces: Piece[]; more: boolean }) => void;
+
 /**
- * Calage corrigé par la dernière de ces images montrées par le visiteur (« marks », dans l'ordre où il les a montrées). Un plan
- * qu'il a déjà touché, ailleurs, ne bouge plus tout seul. « onStep » donne la part déjà calculée et, dès qu'un passage change,
- * le nouveau calage ; « more » : d'autres plans que le sien ont bougé.
+ * Calage corrigé par la dernière de ces images montrées par le visiteur (« marks », dans l'ordre où il les a montrées). Quand les
+ * dessins ont le montage de l'animation, son choix ne vaut que pour son plan, et les autres suivent ce montage. « onStep » donne la
+ * part déjà calculée et, dès qu'un passage change, le nouveau calage ; « more » : d'autres plans que le sien ont bougé.
  */
-export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[], onStep: (share: number, change?: { pieces: Piece[]; more: boolean }) => void): Promise<void> {
+export async function realign(scene: Scene, base: Piece[] | null, marks: Mark[], onStep: OnStep): Promise<void> {
+    const { a, b } = scene;
+    const last = marks.at(-1)!;
+    const edit = last.only ? null : editOf(scene);
+    const own = edit && commonShot(edit, last.image);
+    const chosen = marks.filter(({ image }, at) => !marks.slice(at + 1).some(other => other.image === image));
+    const driftOf = ({ image, drawing }: Mark) => (edit && drawing !== null ? drawing - drawingIn(edit, scene, image) : 0);
+    // Hors de ce montage, ou s'il montre autre chose, il a raison contre lui.
+    if (!edit || !own || Math.abs(driftOf(last)) > LOST) return realignAlone(scene, base, marks, onStep);
+
+    const before = drawnBy(scene, base ?? []);
+    const inOwn = chosen.filter(({ image }) => within(own, image));
+    /** Un plan où il a déjà montré quelque chose ne bouge plus tout seul. */
+    const isTouched = (shot: Shot) => chosen.some(({ image }) => within(shot, image));
+    // Il a montré ce montage dans deux plans, et rien d'autre nulle part : les petits écarts de la recherche étaient des erreurs.
+    const shown = chosen.filter(({ drawing }) => drawing !== null);
+    const isSure = shown.every(mark => Math.abs(driftOf(mark)) <= CAREFUL) && edit.shots.filter(shot => shown.some(({ image }) => within(shot, image))).length > 1;
+    const settle = (drawings: number[]) => {
+        const others = followEdit(edit, scene, before, isTouched, isSure);
+        const now = a.images.map((_, image) => (within(own, image) ? drawings[image]! : others[image]!));
+        for (let image = own[0]; image <= own[1]; image++) {
+            // Un dessin d'un autre plan n'a rien à faire dans celui-ci.
+            if (now[image]! >= 0 && Math.abs(now[image]! - drawingIn(edit, scene, image)) > 2 * LOST) now[image] = drawingIn(edit, scene, image);
+        }
+        return { pieces: piecesOf(now, a.starts, b.starts), more: others.some((drawing, image) => !within(own, image) && drawing !== before[image]) };
+    };
+    // Il confirme ce montage : tout son plan le suit. Un seul autre choix différent, plus ancien, ne compte plus.
+    if (last.drawing !== null && Math.abs(driftOf(last)) <= CAREFUL && before[last.image] !== last.drawing && inOwn.filter(mark => mark.drawing !== null && Math.abs(driftOf(mark)) > CAREFUL).length < 2) {
+        const bare = new Set(inOwn.filter(({ drawing }) => drawing === null).flatMap(({ image, only }) => {
+            const [from, to] = only ? heldAround(a, image, shotOf(scene, image)) : [image, image];
+            return Array.from({ length: to - from + 1 }, (_, at) => from + at);
+        }));
+        const drift = driftOf(last);
+        const straight = before.map((_, image) => (!within(own, image) ? -1 : bare.has(image) ? -1 : Math.min(b.images.length - 1, Math.max(0, drawingIn(edit, scene, image) + drift))));
+        return onStep(1, settle(straight));
+    }
+    let moved = false;
+    await realignAlone(scene, base, marks, (share, change) => {
+        moved ||= Boolean(change);
+        onStep(share, change && settle(drawnBy(scene, change.pieces)));
+    });
+    if (!moved) onStep(1, settle(before));
+}
+
+/** Pareil, en ne regardant que les images. Un plan qu'il a déjà touché, ailleurs, ne bouge plus tout seul. */
+async function realignAlone(scene: Scene, base: Piece[] | null, marks: Mark[], onStep: OnStep): Promise<void> {
     const { a, b } = scene;
     const { image: shown, drawing } = marks.at(-1)!;
     const shot = shotOf(scene, shown);

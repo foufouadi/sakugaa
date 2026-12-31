@@ -16,8 +16,10 @@ import { createPool } from '@/lib/edges-pool';
 import { exactEdges, type Alike, type Frames, type Passage } from '@/lib/exact-edges';
 import { FRAME } from '@/lib/frame-rate';
 import { exactPoses, type Film } from '@/lib/exact-poses';
+import { filmCuts } from '@/lib/film-cuts';
 import { joinPieces, type Piece } from '@/lib/pieces';
 import type { Rates } from '@/lib/match-record';
+import { followFound } from '@/lib/same-edit';
 import { createShrinker, shrinkFrame, type ShrinkJob } from '@/lib/shrink';
 import { straighten } from '@/lib/straighten';
 
@@ -440,7 +442,10 @@ async function findPieces(run: Pool['run'], a: Samples, b: Samples, signal: Abor
     const exactPieces = async (passages: Passage[]): Promise<Piece[]> => {
         if (!a.film || !b.film) return [];
         const exact = await exactPoses(passages, a.film, b.film, framings, ratio, { describe: run, score: run });
-        return piecesOf(straighten(a.film, b.film, exact), a.film.starts, b.film.starts);
+        const drawings = straighten(a.film, b.film, exact);
+        if (drawings.every(drawing => drawing < 0)) return [];
+        const films = { a: a.film, b: b.film, ...await filmCuts(a.film, b.film, ratio, { describe: run, score: run }) };
+        return piecesOf(followFound(films, drawings), a.film.starts, b.film.starts);
     };
 
     // Plan par plan : les dessins n'ont pas toujours tous les plans, ni le même rythme.
