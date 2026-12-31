@@ -79,10 +79,18 @@ export function Navbar({ posting }: { posting: boolean }) {
         initializedRef.current = true
     }, [syncActivePill])
 
+    // La place des noms change avec la fenêtre, mais aussi quand la police arrive après la page.
     useEffect(() => {
-        const onResize = () => syncActivePill(false)
-        window.addEventListener('resize', onResize, { passive: true })
-        return () => window.removeEventListener('resize', onResize)
+        const row = activePillRef.current?.parentElement
+        if (!row) return
+        let width = row.offsetWidth
+        const observer = new ResizeObserver(() => {
+            if (row.offsetWidth === width) return
+            width = row.offsetWidth
+            syncActivePill(false)
+        })
+        observer.observe(row)
+        return () => observer.disconnect()
     }, [syncActivePill])
 
     const openMenu = () => {

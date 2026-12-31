@@ -12,6 +12,7 @@ const KEYS: [string[], string][] = [
 ];
 const PAGE_KEYS: [string[], string][] = [
     [['S'], 'Save this frame'],
+    [['D'], 'Download the clip'],
     [['P', 'N'], 'Previous or next clip'],
 ];
 

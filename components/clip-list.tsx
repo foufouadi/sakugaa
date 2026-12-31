@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, type MouseEvent, type ReactNode } from "react";
 import { HoverLink } from "@/components/hover-link";
 import { PendingLabel } from "@/components/link-pending";
+import { pageKey } from "@/lib/page-key";
 import { findSpot, parseLists, rememberList, useSavedLists } from "@/lib/clip-list";
 
 const LINK = 'a[href^="/clips/"]';
@@ -34,10 +35,7 @@ export function ClipListNav({ clipId }: { clipId: number }) {
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
-            if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-            // En écrivant, ou devant la comparaison, ces lettres ne changent pas de clip.
-            if ((event.target as Element).matches('input:not([type=range]), textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return;
-            const to = { n: next, p: previous }[event.key.toLowerCase()];
+            const to = { n: next, p: previous }[pageKey(event) ?? ''];
             if (to) router.replace(to);
         };
         window.addEventListener('keydown', onKey);

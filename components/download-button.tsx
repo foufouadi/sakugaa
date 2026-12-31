@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useShownVersion } from "@/lib/shown-version";
 import { downloadHref, recordDownload, saveAs, saveBlob, secondsToWait } from "@/lib/downloads";
+import { pageKey } from "@/lib/page-key";
 import { track } from "@/lib/track";
 import { createPortal } from "react-dom";
 import { Clock, Download, X } from "lucide-react";
@@ -37,6 +38,13 @@ export function DownloadButton(props: DownloadButtonProps) {
         }, 1000);
         return () => clearInterval(interval);
     }, [cooldown]);
+
+    const buttonRef = useRef<HTMLButtonElement>(null);
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => { if (pageKey(event) === 'd') buttonRef.current?.click(); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
 
     const pause = (seconds: number) => {
         setDismissed(false);
@@ -92,7 +100,9 @@ export function DownloadButton(props: DownloadButtonProps) {
     return (
         <>
             <button
+                ref={buttonRef}
                 type="button"
+                title="Download (d)"
                 onClick={handleDownload}
                 disabled={downloading}
                 className="group btn-smooth flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium border border-border bg-surface-muted text-foreground hover:border-white/35 hover:bg-white/[0.06] disabled:opacity-60"
