@@ -13,7 +13,8 @@ import { allowed, siteOrigin, type AccountEnv, type Database, type ReadyEnv } fr
 import { fail, json, readJson } from './http';
 import { jpegSize, readJpeg } from './jpeg';
 import { keptList, orNone, type Context } from './kept';
-import { LIKES_TABLE, prepareLikes } from './likes';
+import { prepareCollections } from './collections';
+import { LIKED_TABLE, LIKES_TABLE, prepareLikes } from './likes';
 import { currentUser, now, type SessionUser } from './session';
 
 const PREFIX = 'posts/';
@@ -40,10 +41,12 @@ async function prepare(db: Database): Promise<void> {
             file TEXT UNIQUE, hash TEXT, width INTEGER, height INTEGER, seconds REAL, reason TEXT, created_at INTEGER NOT NULL,
             decided_at INTEGER, changed_at INTEGER, seen INTEGER NOT NULL DEFAULT 1, note TEXT NOT NULL DEFAULT '', parent INTEGER)`),
         db.prepare(LIKES_TABLE),
+        db.prepare(LIKED_TABLE),
         db.prepare('CREATE INDEX IF NOT EXISTS posts_status ON posts (status, decided_at)'),
         db.prepare('CREATE INDEX IF NOT EXISTS posts_user ON posts (user_id)'),
         db.prepare('CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID'),
     ]);
+    await prepareCollections(db);
     // Ajoutées après coup : une table plus ancienne ne les a pas.
     const { results } = await db.prepare('PRAGMA table_info(posts)').all<{ name: string }>();
     for (const [name, type] of [['note', "TEXT NOT NULL DEFAULT ''"], ['parent', 'INTEGER']] as const) {
@@ -78,7 +81,7 @@ async function deleteFiles(env: ReadyEnv, files: (string | null)[]): Promise<voi
     if (gone.length) await env.FRAMES?.delete(gone.flatMap(names)).catch(() => console.error('Clips des visiteurs : fichiers non effacés'));
 }
 /** Ce que les autres visiteurs ont laissé sur ces clips. */
-const forget = (db: Database, ids: number[]) => ['comments', 'favorites', 'clip_likes'].map(table =>
+const forget = (db: Database, ids: number[]) => ['comments', 'favorites', 'clip_likes', 'liked_clips', 'collection_clips'].map(table =>
     db.prepare(`DELETE FROM ${table} WHERE clip_id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(ids)));
 
 const newFile = () => [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2, '0')).join('');

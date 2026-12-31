@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type MouseEvent } from "react";
+import { useState, type CSSProperties, type MouseEvent } from "react";
 import { PendingLabel } from "@/components/link-pending";
 
 interface Choice {
@@ -9,8 +9,8 @@ interface Choice {
     href: string;
 }
 
-/** Deux choix côte à côte, avec la même pastille qui glisse que le menu du haut. */
-export function SortToggle({ choices, selected, label: name = 'Sort', large = false }: { choices: [Choice, Choice]; selected: 0 | 1; label?: string; large?: boolean }) {
+/** Quelques choix côte à côte, avec la même pastille qui glisse que le menu du haut. */
+export function SortToggle({ choices, selected, label: name = 'Sort', large = false }: { choices: Choice[]; selected: number; label?: string; large?: boolean }) {
     // La pastille part dès le clic, sans attendre la nouvelle liste.
     const [shown, setShown] = useState(selected);
     const [previous, setPrevious] = useState(selected);
@@ -20,14 +20,14 @@ export function SortToggle({ choices, selected, label: name = 'Sort', large = fa
         setShown(selected);
     }
 
-    const pick = (event: MouseEvent, index: 0 | 1) => {
+    const pick = (event: MouseEvent, index: number) => {
         // Ouvert dans un autre onglet : la page reste comme elle est.
         if (!event.ctrlKey && !event.metaKey && !event.shiftKey) setShown(index);
     };
-    const pill = "pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-0.25rem)] rounded-full motion-reduce:transition-none";
+    const pill = "pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-0.5rem)/var(--choices))] rounded-full motion-reduce:transition-none";
 
     return (
-        <div role="group" aria-label={name} onPointerLeave={() => setHovered(null)} className="relative grid grid-cols-2 p-1 rounded-full bg-surface-muted/95 border border-white/[0.08]">
+        <div role="group" aria-label={name} onPointerLeave={() => setHovered(null)} style={{ '--choices': choices.length } as CSSProperties} className="relative grid grid-cols-[repeat(var(--choices),minmax(0,1fr))] p-1 rounded-full bg-surface-muted/95 border border-white/[0.08]">
             <span
                 aria-hidden="true"
                 style={{ opacity: hovered === null ? 0 : 1, transform: `translateX(${(hovered ?? shown) * 100}%)` }}
@@ -47,7 +47,7 @@ export function SortToggle({ choices, selected, label: name = 'Sort', large = fa
                     {...(name === 'Sort' && { rel: 'nofollow' })}
                     aria-current={selected === index ? "true" : undefined}
                     onPointerEnter={() => setHovered(index)}
-                    onClick={event => pick(event, index as 0 | 1)}
+                    onClick={event => pick(event, index)}
                     className={`relative z-10 flex justify-center whitespace-nowrap ${large ? 'px-5 py-2 text-sm' : 'px-3.5 py-1 text-xs'} rounded-full active:scale-95 transition-[transform,color] duration-200 ${shown === index ? "text-foreground font-semibold" : "text-foreground/75 font-medium hover:text-foreground"}`}
                 >
                     <PendingLabel>{label}</PendingLabel>

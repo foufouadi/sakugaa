@@ -6,7 +6,7 @@ import { track } from "@/lib/track";
 import { pagePlayer, playerLink, type PlayerStart } from "@/lib/player-link";
 
 /** Partage sur téléphone, copie du lien ailleurs. « copied » redevient faux tout seul. */
-export function useShareLink(clipId: number, title: string) {
+export function useShare(title: string) {
     const [copied, setCopied] = useState(false);
 
     useEffect(() => {
@@ -15,9 +15,8 @@ export function useShareLink(clipId: number, title: string) {
         return () => clearTimeout(timer);
     }, [copied]);
 
-    const share = async (moment: PlayerStart) => {
-        track('share');
-        const url = new URL(playerLink(clipId, moment), window.location.origin).href;
+    const share = async (path: string) => {
+        const url = new URL(path, window.location.origin).href;
         if (window.matchMedia('(pointer: coarse)').matches && navigator.share) {
             await navigator.share({ title, url }).catch(() => undefined);
             return;
@@ -30,6 +29,12 @@ export function useShareLink(clipId: number, title: string) {
         }
     };
     return { copied, share };
+}
+
+/** Le lien d'un clip, à l'image voulue. */
+export function useShareLink(clipId: number, title: string) {
+    const { copied, share } = useShare(title);
+    return { copied, share: (moment: PlayerStart) => { track('share'); return share(playerLink(clipId, moment)); } };
 }
 
 /** Partage l'image affichée par le lecteur de la page, ou le passage répété. */

@@ -9,12 +9,14 @@ interface ConfirmDialogProps {
     icon?: LucideIcon;
     /** Texte du bouton qui confirme. */
     action: string;
+    /** Rien ne se perd : pas de rouge. */
+    calm?: boolean;
     onConfirm: () => void;
     onClose: () => void;
 }
 
 /** Confirmation d'une action importante. À afficher seulement quand elle est demandée. */
-export function ConfirmDialog({ title, text, icon: Icon = Trash2, action, onConfirm, onClose }: ConfirmDialogProps) {
+export function ConfirmDialog({ title, text, icon: Icon = Trash2, action, calm = false, onConfirm, onClose }: ConfirmDialogProps) {
     const ref = useRef<HTMLDialogElement>(null);
     const id = useId();
 
@@ -34,7 +36,7 @@ export function ConfirmDialog({ title, text, icon: Icon = Trash2, action, onConf
             className="m-auto w-[calc(100%-2.5rem)] max-w-sm rounded-3xl border border-white/15 bg-card p-0 text-foreground shadow-[0_24px_80px_rgba(0,0,0,0.7)] backdrop:bg-black/70 backdrop:backdrop-blur-sm"
         >
             <div className="rise p-7 text-center">
-                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/15 text-rose-400">
+                <span className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${calm ? 'bg-white/10 text-foreground' : 'bg-rose-500/15 text-rose-400'}`}>
                     <Icon size={22} aria-hidden="true" />
                 </span>
                 <h2 id={`${id}-title`} className="mt-5 text-xl font-bold tracking-tight">{title}</h2>
@@ -42,7 +44,7 @@ export function ConfirmDialog({ title, text, icon: Icon = Trash2, action, onConf
                 {/* « Cancel » en premier : c'est lui qui répond à la touche Entrée. */}
                 <div className="mt-7 grid grid-cols-2 gap-3">
                     <button type="button" onClick={onClose} className="btn-smooth h-11 rounded-full border border-border bg-surface-muted text-sm font-semibold hover:border-white/35">Cancel</button>
-                    <button type="button" onClick={() => { onClose(); onConfirm(); }} className="btn-smooth h-11 rounded-full bg-rose-600 text-sm font-semibold text-white hover:bg-rose-700">{action}</button>
+                    <button type="button" onClick={() => { onClose(); onConfirm(); }} className={`btn-smooth h-11 rounded-full text-sm font-semibold ${calm ? 'bg-foreground text-background hover:bg-white' : 'bg-rose-600 text-white hover:bg-rose-700'}`}>{action}</button>
                 </div>
             </div>
         </dialog>

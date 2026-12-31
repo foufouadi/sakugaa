@@ -5,6 +5,7 @@ import "./globals.css";
 import { getPosting } from "@/lib/posted-clips";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
+import { SaveNote } from "@/components/save-note";
 import { PageViews } from "@/components/page-views";
 import { Suspense } from "react";
 
@@ -66,6 +67,7 @@ export default function RootLayout({
         <Navbar posting={getPosting().open} />
         {children}
         <Footer />
+        <SaveNote />
         <Suspense fallback={null}><PageViews /></Suspense>
         </body>
         </html>

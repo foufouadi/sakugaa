@@ -12,6 +12,8 @@ import { isRemoved } from '../lib/removed';
 import { rateLimitKey } from '../lib/rate-limit';
 import { collectStats, tidyEmpty, type AnalyticsEnv } from './analytics';
 import { moderateParts, moderateTags, PART_PATH, tagsResponse, WRONG_PATH } from './clip-tags';
+import { parseClip, parseId } from './clip-card';
+import { collectionsResponse, peopleResponse, prepareCollections } from './collections';
 import { dailyReport } from './daily';
 import { saveAvatar, serveAvatar } from './avatar';
 import { allowed, isReady, siteOrigin, type AccountEnv, type ReadyEnv } from './env';
@@ -19,12 +21,12 @@ import { finishLogin, startLogin } from './google';
 import { fail, json, readJson as readBody } from './http';
 import { acceptFix, findClips, fixedReports, keepMatch, listMatches, parseClips, redoMatch, refuseMatch, seeFixedReports } from './matches';
 import { PERIODS } from './period';
-import { LIKES_PATH, likesResponse } from './likes';
+import { LIKES_PATH, likedResponse, likesResponse } from './likes';
 import { isPublished, moderatePosts, postsResponse, removePostsOf, servePostFile, unseenAnswers } from './posts';
 import { listRemoved, removeClip, restoreClip } from './removed';
 import { clearedCookies, currentUser, now, type SessionUser } from './session';
 
-const ROUTES = /^\/api\/(auth|me|avatar|favorites|comments|notifications|posts|tags|likes|admin)(\/|$)/;
+const ROUTES = /^\/api\/(auth|me|avatar|favorites|comments|notifications|posts|tags|likes|collections|people|admin)(\/|$)/;
 const MAX_BODY = 1_000_000;
 const PAGE = 20;
 /** Réponses envoyées au plus pour une page de discussions : les dernières écrites. */
@@ -39,40 +41,6 @@ interface Context { waitUntil(task: Promise<unknown>): void }
 
 const readJson = (request: Request) => readBody(request, MAX_BODY);
 
-/** Numéro de clip ou de commentaire. */
-const parseId = (value: unknown) => {
-    const id = Number(value);
-    return Number.isInteger(id) && id > 0 && id < 1e9 ? id : null;
-};
-
-/** Ne garde que les champs attendus : ce que le navigateur envoie n'est jamais recopié tel quel. */
-function parseClip(value: unknown) {
-    if (typeof value !== 'object' || value === null) return null;
-    const clip = value as Record<string, unknown>;
-    const id = parseId(clip.id);
-    if (!id) return null;
-    const text = (key: string, max: number) => {
-        const field = clip[key];
-        return typeof field === 'string' ? field.slice(0, max) : '';
-    };
-    const address = (key: string) => {
-        const path = text(key, 500);
-        return /^(\/(?![/\\])|https:\/\/(www\.)?sakugabooru\.com\/)/.test(path) ? path : '';
-    };
-    return {
-        id,
-        title: text('title', 200),
-        animators: text('animators', 300),
-        score: Math.trunc(Number(clip.score)) || 0,
-        isVideo: clip.isVideo === true,
-        videoSrc: address('videoSrc'),
-        frame: address('frame'),
-        poster: address('poster'),
-        explicit: clip.explicit === true,
-        comparable: clip.comparable === true,
-    };
-}
-
 async function listFavorites(env: ReadyEnv, userId: string, ctx: Context): Promise<unknown[]> {
     const { results } = await env.DB.prepare('SELECT clip_id AS id, clip FROM favorites WHERE user_id = ? ORDER BY added_at DESC LIMIT ?')
         .bind(userId, MAX_FAVORITES).all<{ id: number; clip: string }>();
@@ -86,7 +54,12 @@ async function favorites(request: Request, id: string | undefined, env: ReadyEnv
         const wanted = id === undefined ? (await readJson(request))?.ids : [id];
         if (!Array.isArray(wanted) || wanted.length > MAX_FAVORITES) return fail(400, 'invalid');
         const ids = wanted.map(parseId).filter(clip => clip !== null);
-        await env.DB.prepare('DELETE FROM favorites WHERE user_id = ? AND clip_id IN (SELECT value FROM json_each(?))').bind(user.id, JSON.stringify(ids)).run();
+        await prepareCollections(env.DB);
+        await env.DB.batch([
+            env.DB.prepare('DELETE FROM favorites WHERE user_id = ? AND clip_id IN (SELECT value FROM json_each(?))').bind(user.id, JSON.stringify(ids)),
+            // Une collection ne range que des favoris.
+            env.DB.prepare('DELETE FROM collection_clips WHERE collection IN (SELECT id FROM collections WHERE user_id = ?) AND clip_id IN (SELECT value FROM json_each(?))').bind(user.id, JSON.stringify(ids)),
+        ]);
         return json({ ok: true });
     }
     if (request.method !== 'PUT') return fail(405, 'method');
@@ -404,8 +377,11 @@ async function route(request: Request, url: URL, env: ReadyEnv, ctx: Context): P
     if (area === 'auth') return parts[0] === 'signout' && request.method === 'POST' ? signOut(parts[1] === 'everywhere', env, user) : fail(404, 'missing');
     if (area === 'me') return me(request, parts[0], env, user, ctx);
     if (area === 'comments') return comments(request, url, parts, env, user, ctx);
+    if (area === 'people') return peopleResponse(request, parts, env, ctx);
     if (!user) return area === 'admin' ? fail(404, 'missing') : fail(401, 'signin');
     if (area === 'favorites') return favorites(request, parts[0], env, user, ctx);
+    if (area === 'collections') return collectionsResponse(request, parts[0], env, user);
+    if (area === 'likes') return likedResponse(request, env, user, ctx);
     if (area === 'notifications') return notifications(request, parts[0], env, user);
     if (area === 'posts') return postsResponse(request, parts, env, user, postingOf(ctx).open, ctx);
     return moderate(request, parts, env, user);

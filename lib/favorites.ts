@@ -115,14 +115,38 @@ function subscribe(listener: () => void) {
 
 const without = (id: number) => read().filter(clip => clip.id !== id);
 
-export async function toggleFavorite({ id, title, animators, score, isVideo, videoSrc, frame, poster, explicit, comparable = false }: ClipCardData) {
+/** Ce qu'une liste garde d'un clip. */
+export const plainClip = ({ id, title, animators, score, isVideo, videoSrc, frame, poster, explicit, comparable = false }: ClipCardData): ClipCardData =>
+    ({ id, title, animators, score, isVideo, videoSrc, frame, poster, explicit, comparable });
+
+/** Un favori vient d'être mis : c'est le moment de proposer une collection (voir components/save-note.tsx). */
+const savedWatchers = new Set<(clip: ClipCardData) => void>();
+export function onSaved(watcher: (clip: ClipCardData) => void) {
+    savedWatchers.add(watcher);
+    return () => { savedWatchers.delete(watcher); };
+}
+
+/** Le dernier favori mis ou retiré, tant que le compte ne l'a pas encore reçu. */
+let sending: Promise<void> = Promise.resolve();
+export function toggleFavorite(card: ClipCardData): Promise<void> {
+    const work = toggle(card);
+    sending = work.catch(() => {});
+    return work;
+}
+
+async function toggle(card: ClipCardData) {
+    const clip = plainClip(card);
+    const { id } = clip;
     // Relu avant d'écrire : un autre onglet a pu changer la liste entre-temps.
     cache = null;
-    const clip = { id, title, animators, score, isVideo, videoSrc, frame, poster, explicit, comparable };
     const removing = savedIds().has(id);
     const apply = (remove: boolean) => save(remove ? without(id) : [clip, ...without(id)]);
     apply(removing);
-    if (!removing) track('favorite');
+    if (removing) forgetClips([id]);
+    else {
+        track('favorite');
+        savedWatchers.forEach(watcher => watcher(clip));
+    }
 
     if (!await loadAccount()) return wait([id], !removing);
     await synced();
@@ -161,10 +185,19 @@ export async function removeFavorites(ids: number[]) {
         await synced();
         await api('favorites', 'DELETE', { ids });
     } else wait(ids, false);
+    forgetClips(ids);
     cache = null;
     const gone = new Set(ids);
     save(read().filter(clip => !gone.has(clip.id)));
 }
+
+/** Un clip retiré des favoris quitte aussi les collections (lib/collections.ts) ; le compte le fait de son côté. */
+const watchers = new Set<(ids: number[]) => void>();
+export const onForget = (watcher: (ids: number[]) => void) => { watchers.add(watcher); };
+const forgetClips = (ids: number[]) => watchers.forEach(watcher => watcher(ids));
+
+/** Les favoris sont à jour avec le compte : une collection peut alors les ranger. */
+export const favoritesReady = () => Promise.all([synced(), sending]);
 
 /** À la déconnexion : rien ne reste sur un ordinateur partagé. */
 export function forgetFavorites() {

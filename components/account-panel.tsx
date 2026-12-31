@@ -12,7 +12,10 @@ import { Notifications } from "@/components/notifications";
 import { api, errorCode, setAccount, useAccount, type Account } from "@/lib/account";
 import { LOCAL_PATH, NAME_PATTERN } from "@/lib/account-rules";
 import { forgetBooru } from "@/lib/booru-favorites";
+import { forgetCollections } from "@/lib/collections";
+import { profileHref } from "@/lib/collection-rules";
 import { forgetFavorites } from "@/lib/favorites";
+import { forgetLiked } from "@/lib/liked";
 import { forgetWatched } from "@/lib/watched";
 
 const card = "rounded-2xl border border-border bg-card p-6 md:p-7";
@@ -69,6 +72,8 @@ function SessionCard() {
         try {
             await api(path, method);
             forgetFavorites();
+            forgetCollections();
+            forgetLiked();
             forgetWatched();
             forgetBooru();
             setAccount(null);
@@ -88,7 +93,7 @@ function SessionCard() {
             <div className="mt-7 pt-6 border-t border-border">
                 <button type="button" className="text-sm text-rose-400 underline underline-offset-4 hover:text-rose-300" onClick={() => setConfirming(true)}>Delete my account</button>
                 {confirming && (
-                    <ConfirmDialog title="Delete your account?" text="Your picture, favorites, comments and clips will be deleted too. This cannot be undone." action="Delete" onConfirm={() => void leave('me', 'DELETE')} onClose={() => setConfirming(false)} />
+                    <ConfirmDialog title="Delete your account?" text="Your picture, favorites, collections, likes, comments and clips will be deleted too. This cannot be undone." action="Delete" onConfirm={() => void leave('me', 'DELETE')} onClose={() => setConfirming(false)} />
                 )}
             </div>
             {problem === 'recent' ? (
@@ -127,6 +132,15 @@ export function AccountPanel() {
             {account.name && <Notifications />}
             {account.name && <MyPosts posting={account.posting} />}
             <NameForm account={account} next={localPath(params.get('next'))} />
+            {account.name && (
+                <Link href={profileHref(account.name)} prefetch={false} className="btn-smooth flex items-center justify-between rounded-2xl border border-border bg-card p-6 md:p-7 hover:border-white/30">
+                    <span>
+                        <span className="block text-lg font-bold text-foreground">Your public page</span>
+                        <span className="mt-1 block text-sm text-muted-foreground">Only shows what you made public in your <span className="text-foreground">favorites</span></span>
+                    </span>
+                    <span aria-hidden="true" className="text-lg font-bold">→</span>
+                </Link>
+            )}
             <SessionCard />
             {account.admin && (
                 <Link href="/admin" className="btn-smooth flex items-center justify-between rounded-2xl border border-border bg-card p-6 md:p-7 text-lg font-bold text-foreground hover:border-white/30">

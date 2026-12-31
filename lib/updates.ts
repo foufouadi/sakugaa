@@ -24,6 +24,11 @@ export const UPDATES: { date: string; items: Update[] }[] = [
                 link: { href: '/favorites', label: 'See your favorites' },
             },
             {
+                title: 'Collections',
+                text: 'You can sort your favorites into collections now, and your likes have their own list next to them. It\'s all private unless you make it public, then you get a link to send around',
+                link: { href: '/favorites', label: 'Make one' },
+            },
+            {
                 title: 'Go from clip to clip',
                 text: 'Open a clip from any list and hit the arrows up top, no more going back every time. And if you lose one you liked, everything you watched is now next to your favorites',
                 link: { href: '/animations', label: 'Try it' },

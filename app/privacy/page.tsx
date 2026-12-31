@@ -73,7 +73,7 @@ export default function PrivacyPage() {
 
             <LegalSection title="If you create an account">
                 <p>
-                    You don&apos;t need an account to watch clips, and without one your list of favorites simply stays in your browser.
+                    You don&apos;t need an account to watch clips, and without one your favorites, your collections and the list of your likes simply stay in your browser.
                     The clips you watched recently are kept in a list too. It never leaves your browser, and you can clear it whenever you want. For you uses that list, your favorites, your likes and the clips you skip to pick what comes next, and that happens in your browser too.
                     If you import your favorites from Sakugabooru, the username you type is sent there to read them, and only your
                     browser remembers it.
@@ -81,9 +81,9 @@ export default function PrivacyPage() {
                     the site receives from them is an identifier, so it can recognize you next time.
                 </p>
                 <p>
-                    Your account then holds the name and picture you chose, your favorites, your comments, the clips you posted, the tags you suggested, the replies you
+                    Your account then holds the name and picture you chose, your favorites, your collections, the list of clips you like, your comments, the clips you posted, the tags you suggested, the replies you
                     got and any comment you reported. Other visitors can see your name, your picture and your comments, but not the
-                    rest.
+                    rest. If you make a collection, your favorites or your likes public, anyone can see them on your page, until you make them private again.
                 </p>
                 <p>
                     If you post a clip, your browser first removes its sound and the details hidden in the file, such as the place, the
@@ -93,7 +93,7 @@ export default function PrivacyPage() {
                 <p>
                     When you like a clip, the like is counted with your account. Without one, it is kept with a
                     code made from your internet address, only so the same person can&apos;t like a clip twice. The address
-                    itself is not kept, and nobody can see who liked what.
+                    itself is not kept, and nobody can see who liked what, unless you make your own likes public.
                 </p>
                 <p>
                     You can suggest a tag for a clip, or who animated a part of it, without an account. If you are signed in, I can see your name next to it, and nobody else can. If it is accepted, it stays on
