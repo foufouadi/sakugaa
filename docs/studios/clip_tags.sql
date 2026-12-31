@@ -1,5 +1,5 @@
 -- Studios des 300 anime qui ont le plus de clips. À lancer seulement après relecture de a-relire.md.
--- 694 lignes, 82 studios. Studio Ghibli n'y est pas, il est déjà fait.
+-- 704 lignes, 82 studios. Studio Ghibli n'y est pas, il est déjà fait.
 -- Une ligne vaut pour tous les clips de l'anime (« dororo ») ou d'une saison (« shingeki_no_kyojin season:2 »).
 -- Relancer le fichier n'ajoute rien en double. Une étiquette déjà acceptée ou refusée dans /admin n'est pas changée.
 -- Pour tout annuler : DELETE FROM clip_tags WHERE kind = 'studio' AND status = 'accepted' AND decided_at = 1798655302;
@@ -1188,4 +1188,52 @@ INSERT INTO clip_tags (clip, tag, kind, status, user_id, series, title, image, c
 SELECT v.column1, 'vistec_entertainment', 'studio', 'accepted', NULL, v.column2, v.column3, v.column4, 1798655302, 1798655302 FROM (VALUES
     (197632, 'cyborg_009_(2001)', 'Cyborg 009 (2001)', '/api/frame/a8dc7933c41eb1513c560fab070c1ef8.mp4')
 ) AS v WHERE NOT EXISTS (SELECT 1 FROM clip_tags c WHERE c.kind = 'studio' AND c.status = 'accepted' AND c.tag = 'vistec_entertainment' AND c.series = v.column2)
+ON CONFLICT (clip, tag) DO UPDATE SET kind = 'studio', status = 'accepted', series = excluded.series, decided_at = excluded.decided_at WHERE clip_tags.status = 'waiting';
+
+-- Franchises entières. Les séries faites par d'autres studios sont écartées par lib/franchises.ts.
+INSERT INTO clip_tags (clip, tag, kind, status, user_id, series, title, image, created_at, decided_at)
+SELECT v.column1, 'sunrise', 'studio', 'accepted', NULL, v.column2, v.column3, v.column4, 1798655302, 1798655302 FROM (VALUES
+    (103108, 'gundam', 'Gundam', '/api/frame/8a268adcdbbc5e8472cd3bad81994113.mp4'),
+    (183115, 'gintama', 'Gintama', '/api/frame/842e78ca750e34eccbf2ca70861cc3fa.mp4')
+) AS v WHERE NOT EXISTS (SELECT 1 FROM clip_tags c WHERE c.kind = 'studio' AND c.status = 'accepted' AND c.tag = 'sunrise' AND c.series = v.column2)
+ON CONFLICT (clip, tag) DO UPDATE SET kind = 'studio', status = 'accepted', series = excluded.series, decided_at = excluded.decided_at WHERE clip_tags.status = 'waiting';
+INSERT INTO clip_tags (clip, tag, kind, status, user_id, series, title, image, created_at, decided_at)
+SELECT v.column1, 'olm', 'studio', 'accepted', NULL, v.column2, v.column3, v.column4, 1798655302, 1798655302 FROM (VALUES
+    (219589, 'pokemon', 'Pokemon', '/api/frame/b413d5965530dcb33304e9ac3efb05f2.mp4')
+) AS v WHERE NOT EXISTS (SELECT 1 FROM clip_tags c WHERE c.kind = 'studio' AND c.status = 'accepted' AND c.tag = 'olm' AND c.series = v.column2)
+ON CONFLICT (clip, tag) DO UPDATE SET kind = 'studio', status = 'accepted', series = excluded.series, decided_at = excluded.decided_at WHERE clip_tags.status = 'waiting';
+INSERT INTO clip_tags (clip, tag, kind, status, user_id, series, title, image, created_at, decided_at)
+SELECT v.column1, 'studio_gallop', 'studio', 'accepted', NULL, v.column2, v.column3, v.column4, 1798655302, 1798655302 FROM (VALUES
+    (31332, 'yu-gi-oh!', 'Yu-Gi-Oh!', '/api/frame/7be8a999865dd0335066a0773c38687e.mp4')
+) AS v WHERE NOT EXISTS (SELECT 1 FROM clip_tags c WHERE c.kind = 'studio' AND c.status = 'accepted' AND c.tag = 'studio_gallop' AND c.series = v.column2)
+ON CONFLICT (clip, tag) DO UPDATE SET kind = 'studio', status = 'accepted', series = excluded.series, decided_at = excluded.decided_at WHERE clip_tags.status = 'waiting';
+INSERT INTO clip_tags (clip, tag, kind, status, user_id, series, title, image, created_at, decided_at)
+SELECT v.column1, 'studio_deen', 'studio', 'accepted', NULL, v.column2, v.column3, v.column4, 1798655302, 1798655302 FROM (VALUES
+    (185519, 'ranma_1/2', 'Ranma 1/2', '/api/frame/cb3a97f82f41dd8a8a9e394615ae0437.mp4')
+) AS v WHERE NOT EXISTS (SELECT 1 FROM clip_tags c WHERE c.kind = 'studio' AND c.status = 'accepted' AND c.tag = 'studio_deen' AND c.series = v.column2)
+ON CONFLICT (clip, tag) DO UPDATE SET kind = 'studio', status = 'accepted', series = excluded.series, decided_at = excluded.decided_at WHERE clip_tags.status = 'waiting';
+INSERT INTO clip_tags (clip, tag, kind, status, user_id, series, title, image, created_at, decided_at)
+SELECT v.column1, 'seven_arcs', 'studio', 'accepted', NULL, v.column2, v.column3, v.column4, 1798655302, 1798655302 FROM (VALUES
+    (132228, 'mahou_shoujo_lyrical_nanoha', 'Mahou Shoujo Lyrical Nanoha', '/api/frame/c7fbf28be15375e6bb8a7ac26d80ee0a.mp4')
+) AS v WHERE NOT EXISTS (SELECT 1 FROM clip_tags c WHERE c.kind = 'studio' AND c.status = 'accepted' AND c.tag = 'seven_arcs' AND c.series = v.column2)
+ON CONFLICT (clip, tag) DO UPDATE SET kind = 'studio', status = 'accepted', series = excluded.series, decided_at = excluded.decided_at WHERE clip_tags.status = 'waiting';
+INSERT INTO clip_tags (clip, tag, kind, status, user_id, series, title, image, created_at, decided_at)
+SELECT v.column1, 'shin-ei_animation', 'studio', 'accepted', NULL, v.column2, v.column3, v.column4, 1798655302, 1798655302 FROM (VALUES
+    (12642, 'crayon_shinchan', 'Crayon Shinchan', '/api/frame/1d7ba6c1850104c5c474a35f9d1bb257.mp4')
+) AS v WHERE NOT EXISTS (SELECT 1 FROM clip_tags c WHERE c.kind = 'studio' AND c.status = 'accepted' AND c.tag = 'shin-ei_animation' AND c.series = v.column2)
+ON CONFLICT (clip, tag) DO UPDATE SET kind = 'studio', status = 'accepted', series = excluded.series, decided_at = excluded.decided_at WHERE clip_tags.status = 'waiting';
+INSERT INTO clip_tags (clip, tag, kind, status, user_id, series, title, image, created_at, decided_at)
+SELECT v.column1, 'nippon_animation', 'studio', 'accepted', NULL, v.column2, v.column3, v.column4, 1798655302, 1798655302 FROM (VALUES
+    (221677, 'hunter_x_hunter', 'Hunter X Hunter', '/api/frame/199e99a0929e51b2b0de6d2622be73de.mp4')
+) AS v WHERE NOT EXISTS (SELECT 1 FROM clip_tags c WHERE c.kind = 'studio' AND c.status = 'accepted' AND c.tag = 'nippon_animation' AND c.series = v.column2)
+ON CONFLICT (clip, tag) DO UPDATE SET kind = 'studio', status = 'accepted', series = excluded.series, decided_at = excluded.decided_at WHERE clip_tags.status = 'waiting';
+INSERT INTO clip_tags (clip, tag, kind, status, user_id, series, title, image, created_at, decided_at)
+SELECT v.column1, 'tms_entertainment', 'studio', 'accepted', NULL, v.column2, v.column3, v.column4, 1798655302, 1798655302 FROM (VALUES
+    (227095, 'magic_knight_rayearth', 'Magic Knight Rayearth', '/api/frame/03cbaf9c0425325909ee66b04c6546bf.mp4')
+) AS v WHERE NOT EXISTS (SELECT 1 FROM clip_tags c WHERE c.kind = 'studio' AND c.status = 'accepted' AND c.tag = 'tms_entertainment' AND c.series = v.column2)
+ON CONFLICT (clip, tag) DO UPDATE SET kind = 'studio', status = 'accepted', series = excluded.series, decided_at = excluded.decided_at WHERE clip_tags.status = 'waiting';
+INSERT INTO clip_tags (clip, tag, kind, status, user_id, series, title, image, created_at, decided_at)
+SELECT v.column1, 'toei_animation', 'studio', 'accepted', NULL, v.column2, v.column3, v.column4, 1798655302, 1798655302 FROM (VALUES
+    (112965, 'digimon_adventure_02', 'Digimon Adventure 02', '/api/frame/2b68f28ce81e99a5879204b7fe1cd514.mp4')
+) AS v WHERE NOT EXISTS (SELECT 1 FROM clip_tags c WHERE c.kind = 'studio' AND c.status = 'accepted' AND c.tag = 'toei_animation' AND c.series = v.column2)
 ON CONFLICT (clip, tag) DO UPDATE SET kind = 'studio', status = 'accepted', series = excluded.series, decided_at = excluded.decided_at WHERE clip_tags.status = 'waiting';

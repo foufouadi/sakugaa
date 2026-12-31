@@ -2,6 +2,7 @@
  * Étiquettes ajoutées aux clips par les visiteurs, une fois acceptées dans /admin. worker.ts les lit (server/clip-tags.ts)
  * et les range ici pour les pages, comme lib/removed.ts. Sakugabooru n'en sait rien : lib/sakuga.ts les ajoute à ses réponses.
  */
+import { isException } from './franchises';
 import { clipSeason, isSeasonTag, seasonOf } from './season';
 
 export const TAG_GROUPS = {
@@ -75,7 +76,8 @@ export function parseWork(value: unknown): StudioWork | null {
     if (!anime || rest.length || !/^[^\s~*-][^\s*]{0,99}$/.test(anime) || isSeasonTag(anime) || (season !== undefined && !isSeasonTag(season))) return null;
     return { anime, season: season ? seasonOf(season) : null };
 }
-const isPartOf = (tags: ReadonlySet<string>, source: string) => ({ anime, season }: StudioWork) => tags.has(anime) && (season === null || clipSeason(source) === season);
+/** Ce clip fait-il partie de cet anime ? Pas s'il vient d'une série que la franchise a confiée à un autre studio. */
+export const isPartOf = (tags: ReadonlySet<string>, source: string) => ({ anime, season }: StudioWork) => tags.has(anime) && !isException(anime, tags) && (season === null || clipSeason(source) === season);
 
 /** Studios d'un clip qui viennent de son anime. */
 export const studioRows = ({ studios }: AddedTags, tags: string[], source: string): AddedRow[] => {

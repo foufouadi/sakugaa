@@ -15,7 +15,7 @@ import { animeHref, artistHref } from '@/lib/featured-artists';
 import { isSeasonTag, seasonOf } from '@/lib/season';
 import { COMPARABLE, isComparableSearch, NEWEST } from '@/lib/comparable';
 import { isStagedSearch, STAGED } from '@/lib/staged';
-import { getAddedSeries, getAddedTags, getClipCount, getClips, getRelated, hasComparable, hasStaged, isFull, PAGE_SIZE, prettyTag, resolveAnime, resolveArtist } from '@/lib/sakuga';
+import { getAddedSeries, getAddedTags, getClipCount, getClips, getRelated, hasComparable, hasExceptions, hasStaged, isFull, PAGE_SIZE, prettyTag, resolveAnime, resolveArtist } from '@/lib/sakuga';
 
 export const dynamic = 'force-dynamic';
 
@@ -155,7 +155,7 @@ async function Results({ tags, page, anime, top }: { tags: string[]; page: numbe
             )}
             <ReadyFrames clips={clips} />
             <ClipGrid clips={clips} first />
-            <Pagination page={page} hasNext={(isComparableSearch(tags) || isStagedSearch(tags) || isFull(clips)) && page < (last ?? 5000)} href={next => listHref(tags, next, top)} last={last} />
+            <Pagination page={page} hasNext={(isComparableSearch(tags) || isStagedSearch(tags) || isFull(clips) || hasExceptions(tags)) && page < (last ?? 5000)} href={next => listHref(tags, next, top)} last={last} />
         </>
     );
 }

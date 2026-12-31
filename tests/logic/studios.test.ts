@@ -46,6 +46,12 @@ describe('Studios', () => {
         same(['#01', '#26 (S2 #01)', '#60 (S4 #01)', '#14 (S3 #02)', 'NCOP1', ''].map(source => of(SNK, source)), [['wit_studio'], ['wit_studio'], ['mappa'], [], [], []]);
         same([of('dororo', ''), of('naruto', '#01')], [['mappa'], []]);
     });
+    it('une franchise entière, sauf les séries faites par un autre studio', () => {
+        const tags = toAddedTags([row(1, 'sunrise', 'gundam'), row(2, 'sunrise_beyond', 'gundam_build_divers_re:rise'), row(3, 'shin-ei_animation', 'crayon_shinchan'), row(4, 'science_saru', 'super_shiro')]);
+        const of = (...names: string[]) => studiosOf(tags, names, '');
+        same([of('gundam'), of('gundam', 'mobile_suit_gundam_unicorn'), of('gundam', 'gundam_build_divers_re:rise'), of('gundam', 'gundam_build_metaverse')], [['sunrise'], ['sunrise'], ['sunrise_beyond'], []]);
+        same([of('crayon_shinchan'), of('crayon_shinchan', 'super_shiro')], [['shin-ei_animation'], ['science_saru']]);
+    });
     it('la saison du clip est proposée d\'abord ; sans saison connue, rien n\'est choisi', () => {
         const parts: AnimeParts = { [`${SNK}_series`]: [[`${SNK} season:1`, 'Season 1', 9], [`${SNK} season:2`, 'Season 2', 9], [`${SNK}_the_final_season`, 'Season 4 (Final)', 9]] };
         const first = (series: string) => { const { works, sure } = studioWorks(parts, series); return [works[0]?.[0], sure]; };

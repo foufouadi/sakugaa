@@ -191,6 +191,8 @@ Une seule source, deux sources qui ne disent pas la même chose, ou plusieurs st
 
 ## Étiquette trop large, 22 titres
 
+Pour dix d'entre elles, un studio a fait presque tout : il est dans le SQL, et lib/franchises.ts dit les séries écartées (Gundam, Pokemon, Yu-Gi-Oh!, Gintama, Ranma 1/2, Nanoha, Crayon Shinchan, Hunter x Hunter, Rayearth, Digimon Adventure 02). Les autres restent série par série.
+
 Cette étiquette est aussi sur les clips d'un autre studio. L'accepter donnerait un mauvais studio à ces clips. Ses saisons et films qui ont leur propre étiquette sont bien dans le SQL.
 
 | Étiquette | Clips | Aussi sur les clips de |

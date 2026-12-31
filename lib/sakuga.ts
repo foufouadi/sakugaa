@@ -9,6 +9,7 @@ import hiddenAnime from '@/data/hidden-anime.json';
 import { addedTagsOf, studiosOf, type AddedTags, type StudioWork } from '@/lib/clip-tags';
 import { readCredits, unknownNames, type Credit, type Nicknames } from '@/lib/credits';
 import { cachedFetch, fetchWithRetry, PAUSED, remembered } from '@/lib/edge-cache';
+import { EXCEPT } from '@/lib/franchises';
 import { keepIncomplete } from '@/lib/incomplete';
 import { findPosted } from '@/lib/posted-clips';
 import { prettyTag } from '@/lib/pretty-tag';
@@ -109,11 +110,19 @@ interface Found { posts: SakugabooruPost[]; types: TagTypes }
 const worksOf = (tag: string): readonly StudioWork[] => getAddedTags().studios.get(tag) ?? [];
 const wholeAnime = (tag: string) => worksOf(tag).filter(({ season }) => season === null).map(({ anime }) => anime).slice(0, MAX_WORKS);
 
-/** La même recherche pour Sakugabooru, qui ne connaît pas les studios : « studio_ghibli » → « ~ponyo ~arrietty ». Un seul studio à la fois. */
+/** Franchises de ce studio où d'autres ont fait des séries (lib/franchises.ts). */
+const franchisesOf = (tag: string) => wholeAnime(tag).filter(anime => Object.hasOwn(EXCEPT, anime));
+/** Cette recherche demande-t-elle un tel studio ? Ses pages ont alors un peu moins de clips que demandé. */
+export const hasExceptions = (tags: string[]): boolean => tags.some(tag => franchisesOf(tag).length > 0);
+
+/**
+ * La même recherche pour Sakugabooru, qui ne connaît pas les studios : « studio_ghibli » → « ~ponyo ~arrietty ». Un seul studio à la fois.
+ * Il refuse plus de 6 exclusions : un studio écarté, ou les exceptions d'une franchise, le sont donc ici, après sa réponse (onlyAsked).
+ */
 function forSource(search: string): string {
     const list = search.split(' ').filter(Boolean);
     const studio = list.find(tag => wholeAnime(tag).length);
-    return list.flatMap(tag => (tag === studio ? wholeAnime(tag).map(anime => `~${anime}`) : tag.startsWith('-') ? [tag, ...wholeAnime(tag.slice(1)).map(anime => `-${anime}`)] : [tag])).join(' ');
+    return list.flatMap(tag => (tag === studio ? wholeAnime(tag).map(anime => `~${anime}`) : [tag])).join(' ');
 }
 
 /** Clips des saisons d'un studio, que Sakugabooru ne cherche que saison par saison. « others » : le reste de la recherche. */
@@ -176,14 +185,18 @@ const getAddedPosts = cache(async (search: string): Promise<Found> => {
     };
 });
 
-/** « -sasuke » écarte aussi les clips que les visiteurs ont étiquetés ainsi. */
-function withoutRefused(posts: SakugabooruPost[], search: string): SakugabooruPost[] {
+/** « -sasuke » écarte aussi les clips que les visiteurs ont étiquetés ainsi, et « sunrise » ceux de Gundam qu'un autre studio a faits. */
+function onlyAsked(posts: SakugabooruPost[], search: string): SakugabooruPost[] {
     const all = getAddedTags();
-    const refused = search.split(' ').flatMap(tag => (tag.startsWith('-') && all.byTag.has(tag.slice(1)) ? [tag.slice(1)] : []));
-    return refused.length ? posts.filter(post => {
+    const tags = search.split(' ');
+    const refused = tags.flatMap(tag => (tag.startsWith('-') && all.byTag.has(tag.slice(1)) ? [tag.slice(1)] : []));
+    const wanted = tags.filter(tag => franchisesOf(tag).length);
+    if (!refused.length && !wanted.length) return posts;
+    return posts.filter(post => {
         const studios = studiosOf(all, post.tags.split(' '), post.source ?? '');
-        return !refused.some(tag => all.byTag.get(tag)?.clips.has(post.id) || studios.includes(tag));
-    }) : posts;
+        const has = (tag: string) => Boolean(all.byTag.get(tag)?.clips.has(post.id)) || studios.includes(tag);
+        return wanted.every(has) && !refused.some(has);
+    });
 }
 
 /** Clips postés sur le site, sous la même forme que ceux de Sakugabooru. Leur note : leurs likes. */
@@ -215,7 +228,7 @@ const timeOf = ({ created_at: at }: SakugabooruPost) => (typeof at === 'number' 
 async function getMixed(search: string, page: number, limit: number, revalidate: number): Promise<Found> {
     const read = (number: number) => getPosts(forSource(search), limit, number, revalidate);
     const [asked, { added, posted, count }] = await Promise.all([read(page), getExtras(search)]);
-    if (!count) return { posts: withoutRefused(asked.posts, search), types: asked.types };
+    if (!count) return { posts: onlyAsked(asked.posts, search), types: asked.types };
 
     // La page de Sakugabooru où se placer : celle demandée, ou la dernière qui a des clips.
     let [at, found] = [page, asked];
@@ -232,7 +245,7 @@ async function getMixed(search: string, page: number, limit: number, revalidate:
     const rank = (post: SakugabooruPost) => ranks.get(post) ?? (best ? post.score : post.id);
     const sorted = (list: SakugabooruPost[]) => list.toSorted((a, b) => rank(b) - rank(a) || timeOf(b) - timeOf(a) || b.id - a.id);
     const extras = [...added.posts, ...posted].filter(post => !before || rank(post) < rank(before));
-    const all = (list: SakugabooruPost[]) => sorted([...withoutRefused(found.posts, search), ...list]);
+    const all = (list: SakugabooruPost[]) => sorted([...onlyAsked(found.posts, search), ...list]);
     const cut = (list: SakugabooruPost[], index: number) => list.slice(index * limit, (index + 1) * limit);
     const types = { ...added.types, ...found.types };
 
@@ -738,7 +751,7 @@ export async function getTopSeries(limit: number): Promise<ArtistTag[]> {
     return tags.filter(t => t.count > 0 && !HIDDEN_SERIES.has(t.name)).map(({ name, count }) => ({ name, count }));
 }
 
-/** Nombre exact de clips d'une recherche (l'API JSON ne le donne pas, la version XML oui). */
+/** Nombre exact de clips d'une recherche (l'API JSON ne le donne pas, la version XML oui). Un studio avec des exceptions compte aussi les leurs : sinon ses dernières pages manqueraient. */
 export async function getClipCount(tags: string): Promise<number | null> {
     if (isStagedSearch(tags.split(' '))) return (await getStagedIds(tags).catch(() => null))?.length ?? null;
     if (isComparableSearch(tags.split(' '))) return (await getComparableIds(tags).catch(() => null))?.length ?? null;
