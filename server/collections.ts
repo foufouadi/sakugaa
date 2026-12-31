@@ -21,6 +21,12 @@ export async function prepareCollections(db: Database): Promise<void> {
     ready = true;
 }
 
+/** Pour les statistiques : combien il y en a, et combien sont publiques. */
+export async function collectionTotals(db: Database): Promise<{ total: number; open: number }> {
+    await prepareCollections(db);
+    return await db.prepare('SELECT count(*) AS total, coalesce(sum(open), 0) AS open FROM collections').first<{ total: number; open: number }>() ?? { total: 0, open: 0 };
+}
+
 const MEMBER = new RegExp(`^${NAME_PATTERN}$`);
 
 const parseIds = (value: unknown) => (Array.isArray(value) ? value.slice(0, MAX_FAVORITES).map(parseId).filter(id => id !== null) : []);

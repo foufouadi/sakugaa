@@ -19,6 +19,7 @@ import { RecordWatched } from "@/components/watched";
 import { toggleFavorite, useFavorites, useIsFavorite } from "@/lib/favorites";
 import { artistHref } from "@/lib/featured-artists";
 import { alternate, Feed, KINDS, readTaste, type Kind } from "@/lib/feed";
+import { countAction, countShown, watchLeaving } from "@/lib/feed-count";
 import { useFacts, useTall } from "@/lib/feed-facts";
 import { noteSeen, readFeed, setFeedKind, useFeedKind } from "@/lib/feed-memory";
 import { useLike } from "@/lib/likes";
@@ -191,7 +192,10 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd, panel, onPanel }: FeedC
         tap.current = undefined;
         const box = event.currentTarget.getBoundingClientRect();
         const heart: Tap = { id: event.timeStamp, x: event.clientX - box.left, y: event.clientY - box.top, tilt: Math.round(Math.random() * 30 - 15) };
-        if (!mine) popLike();
+        if (!mine) {
+            popLike();
+            countAction('like');
+        }
         setHearts(list => [...list, heart]);
         setLiked(true);
     };
@@ -291,15 +295,15 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd, panel, onPanel }: FeedC
                 <div className="flex shrink-0 justify-between gap-1 landscape:gap-3 portrait:max-w-md landscape:flex-col landscape:max-lg:gap-1.5">
                     <Action label="Frame by frame, drawings and info" onClick={() => openStudy()}><Info size={21} aria-hidden="true" /></Action>
                     <div className="relative">
-                        <Action label={mine ? 'Remove your like' : 'Like'} pressed={mine} onClick={() => { if (!mine) popLike(); setLiked(!mine); }}><PopIcon kind="like" on={mine} pops={likePops} size={22} /></Action>
+                        <Action label={mine ? 'Remove your like' : 'Like'} pressed={mine} onClick={() => { if (!mine) { popLike(); countAction('like'); } setLiked(!mine); }}><PopIcon kind="like" on={mine} pops={likePops} size={22} /></Action>
                         <Count value={likes} />
                     </div>
                     <div className="relative">
                         <Action label="Comments" onClick={() => onPanel('comments')}><MessageCircle size={22} aria-hidden="true" /></Action>
                         <Count value={comments} />
                     </div>
-                    <Action label={saved ? 'Remove from favorites' : 'Add to favorites'} pressed={saved} onClick={() => { if (!saved) popSave(); void toggleFavorite(clip); }}><PopIcon kind="favorite" on={saved} pops={savePops} size={22} /></Action>
-                    <Action label={copied ? 'Link copied' : 'Share'} onClick={() => void share({})}>{copied ? <Check size={20} className="pop" aria-hidden="true" /> : <Share2 size={20} aria-hidden="true" />}</Action>
+                    <Action label={saved ? 'Remove from favorites' : 'Add to favorites'} pressed={saved} onClick={() => { if (!saved) { popSave(); countAction('favorite'); } void toggleFavorite(clip); }}><PopIcon kind="favorite" on={saved} pops={savePops} size={22} /></Action>
+                    <Action label={copied ? 'Link copied' : 'Share'} onClick={() => { countAction('share'); void share({}); }}>{copied ? <Check size={20} className="pop" aria-hidden="true" /> : <Share2 size={20} aria-hidden="true" />}</Action>
                     <Action label="Stay on this clip" pressed={loop} onClick={onLoop}><Repeat size={20} className={`transition-[rotate,opacity] duration-500 ${loop ? 'rotate-180' : 'opacity-60'}`} aria-hidden="true" /></Action>
                 </div>
                 {/* La place est gardée : rien ne bouge quand il arrive. */}
@@ -449,6 +453,7 @@ function FeedList({ feed }: { feed: Feed }) {
     // Le bouton « retour » du téléphone ferme le lecteur, au lieu de quitter le fil.
     const show = useCallback((next: Panel | null) => {
         if (!next) return window.history.back();
+        countAction(next === 'comments' ? 'comments' : 'study');
         window.history.pushState(null, '');
         setPanel(next);
     }, []);
@@ -469,6 +474,7 @@ function FeedList({ feed }: { feed: Feed }) {
     useEffect(() => {
         const clip = feed.clips.find(other => other.id === id);
         if (!clip) return;
+        countShown(clip.id);
         const since = performance.now();
         const index = feed.at;
         return () => {
@@ -511,6 +517,7 @@ const kinds = Object.keys(KINDS) as Kind[];
 
 export function ClipFeed() {
     const kind = useFeedKind();
+    useEffect(watchLeaving, []);
     return (
         <div className="group/feed fixed inset-0 z-30 bg-black">
             {kind && <FeedList key={kind} feed={feeds[kind]} />}

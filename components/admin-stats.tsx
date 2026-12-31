@@ -347,7 +347,7 @@ function Visitors({ stats, days }: { stats: Stats; days: Days }) {
                         { label: 'Systèmes', rows: shareRows(stats.systems) },
                     ]} />
                     <Card title="Comptes et messages">
-                        <Facts rows={[['Comptes créés', `${fmt(t.accounts)} (${fmt(t.totalAccounts)} en tout)`], ['Commentaires', fmt(t.comments)], ['Favoris ajoutés', `${fmt(t.favorites)} (${fmt(t.totalFavorites)} gardés sur les comptes)`], ['Messages de contact', fmt(t.contacts)]]} />
+                        <Facts rows={[['Comptes créés', `${fmt(t.accounts)} (${fmt(t.totalAccounts)} en tout)`], ['Commentaires', fmt(t.comments)], ['Favoris ajoutés', `${fmt(t.favorites)} (${fmt(t.totalFavorites)} gardés sur les comptes)`], ...(stats.collections ? [['Collections sur les comptes', `${fmt(stats.collections.total)}, dont ${fmt(stats.collections.open)} publiques`] as const] : []), ['Messages de contact', fmt(t.contacts)]]} />
                     </Card>
                     <Card title="Derniers comptes créés">
                         {!stats.members.length && <Nothing>Aucun compte.</Nothing>}
@@ -397,6 +397,32 @@ function Showcase({ stats: { showcase: s } }: { stats: Stats }) {
     );
 }
 
+const FEED_ACTIONS = { like: 'Ont liké', favorite: 'Ont mis en favori', comments: 'Ont ouvert les commentaires', study: 'Ont ouvert les dessins et l\'image par image', share: 'Ont partagé' };
+
+/** For you : jusqu'où les gens font défiler, et ce qu'ils y font. */
+function ForYou({ stats: { feed: f } }: { stats: Stats }) {
+    if (!f) return null;
+    const part = (people: number) => `${fmt(people)}${f.people ? ` (${Math.round(people / f.people * 100)} %)` : ''}`;
+    const rows = f.depths.map(({ under, people }, i) => {
+        const from = f.depths[i - 1]?.under ?? 1;
+        return { key: String(under), label: under === null ? `${from} clips ou plus` : under - from === 1 ? `${from} clip` : `De ${from} à ${under - 1} clips`, value: people };
+    });
+    return (
+        <>
+            <Card title="For you" hint="Des personnes, pas des clics : chacune compte une fois par jour. Sans toi. Compté depuis le 1er janvier 2027.">
+                <Facts rows={[
+                    ['Ont regardé For you', fmt(f.people)],
+                    ['Ont fait défiler 3 clips ou plus', part(f.scrolled)],
+                    ['Clips par personne, en général', fmt(f.median)],
+                    ['Clips défilés en tout', fmt(f.clips)],
+                    ...Object.entries(FEED_ACTIONS).map(([key, label]): [string, string] => [label, part(f.actions[key]?.people ?? 0)]),
+                ]} />
+            </Card>
+            <Ranking title="Où ils s'arrêtent dans For you" hint="Nombre de personnes, selon les clips défilés avant de partir" empty="Personne pour l'instant." rows={f.people ? rows : []} />
+        </>
+    );
+}
+
 function Likes({ stats: { likes } }: { stats: Stats }) {
     if (!likes) return null;
     return (
@@ -419,6 +445,7 @@ function Content({ stats }: { stats: Stats }) {
         <TwoColumns>
             <Ranking title="Clips les plus vus" hint="Nombre de personnes" rows={(stats.clips ?? []).map(watched)} />
             <Ranking title="Pages les plus vues" hint="Nombre de personnes" rows={stats.pages.map(watched)} />
+            <ForYou stats={stats} />
             <Likes stats={stats} />
             <Comparator stats={stats} />
             <Showcase stats={stats} />

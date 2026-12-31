@@ -2,6 +2,7 @@
 import { describe, it } from 'node:test';
 import type { ClipCardData } from '../../app/type/sakugabooru';
 import { alternate, Feed, readTaste, type Taste } from '../../lib/feed';
+import { feedStats } from '../../server/audience';
 import { same } from './tools';
 
 const clip = (id: number, title: string, animators = '') => ({ id, title, animators }) as ClipCardData;
@@ -65,4 +66,15 @@ describe('Suite du fil', () => {
         down = false;
         same(await feed.next(new Map(), NONE), true);
     });
+});
+
+describe('For you dans les statistiques', () => {
+    const row = (visitor: string, what: string, n = 1) => ({ visitor, what, n });
+    it('additionne les clips d\'une personne, et compte chacune une fois par action', () => {
+        const stats = feedStats([row('a', 'seen:1'), row('b', 'seen:3'), row('b', 'seen:4'), row('b', 'like', 5), row('c', 'seen:30'), row('c', 'like'), row('c', 'seen:x'), row('d', 'comments')]);
+        same([stats.people, stats.scrolled, stats.clips, stats.median], [4, 2, 39, 7]);
+        same(stats.depths.map(({ people }) => people), [2, 0, 1, 1]);
+        same(stats.actions.like, { people: 2, times: 6 });
+    });
+    it('sans personne, rien ne casse', () => same(feedStats([]).median, 0));
 });

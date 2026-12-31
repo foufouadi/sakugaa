@@ -69,3 +69,46 @@ export function rising(now: ViewRow[], before: ViewRow[], limit: number): Rising
         .sort((a, b) => (b.people - b.before) - (a.people - a.before) || b.people - a.people)
         .slice(0, limit);
 }
+
+/** Clips défilés jusqu'à quitter For you : « under » est la limite, non comprise ; null au-delà. */
+const DEPTHS = [2, 5, 20, null] as const;
+/** À partir de là, on a vraiment fait défiler. */
+const SCROLLED = 3;
+/** Au-delà, ce n'est plus une personne. */
+const MAX_SHOWN = 2_000;
+
+export interface FeedStats {
+    people: number;
+    scrolled: number;
+    /** Clips défilés, en tout, et par la personne du milieu. */
+    clips: number;
+    median: number;
+    depths: { under: number | null; people: number }[];
+    /** Personnes qui l'ont fait, et nombre de fois. */
+    actions: Record<string, { people: number; times: number }>;
+}
+
+/** For you : une ligne par visiteur et par signal, « seen:12 » ou « like ». L'empreinte change chaque jour : une personne compte une fois par jour. */
+export function feedStats(rows: { what: string; visitor: string; n: number }[]): FeedStats {
+    const shown = new Map<string, number>();
+    const actions = new Map<string, { people: Set<string>; times: number }>();
+    for (const { what, visitor, n } of rows) {
+        const seen = /^seen:(\d{1,4})$/.exec(what);
+        // Quelqu'un qui aime un clip sans que son départ ait été reçu en a vu au moins un.
+        shown.set(visitor, Math.min(MAX_SHOWN, (shown.get(visitor) ?? 0) + (seen ? Number(seen[1]) * n : 0)));
+        if (seen) continue;
+        const action = actions.get(what) ?? { people: new Set<string>(), times: 0 };
+        action.people.add(visitor);
+        action.times += n;
+        actions.set(what, action);
+    }
+    const counts = [...shown.values()].map(count => Math.max(1, count)).sort((a, b) => a - b);
+    return {
+        people: counts.length,
+        scrolled: counts.filter(count => count >= SCROLLED).length,
+        clips: counts.reduce((total, count) => total + count, 0),
+        median: counts[Math.floor(counts.length / 2)] ?? 0,
+        depths: DEPTHS.map((under, i) => ({ under, people: counts.filter(count => count >= (DEPTHS[i - 1] ?? 0) && count < (under ?? Infinity)).length })),
+        actions: Object.fromEntries([...actions].map(([name, { people, times }]) => [name, { people: people.size, times }])),
+    };
+}

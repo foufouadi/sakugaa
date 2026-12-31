@@ -15,8 +15,8 @@ export default function PrivacyPage() {
             <LegalSection title="When you visit the site">
                 <p>
                     I make Sakugaa on my own, and I&apos;d like to know if it works well for the people who use it. So the site
-                    counts which pages and clips are opened, what people search for, how long they stay and whether they compare,
-                    save, share or download something. It also notes when an error shows up, because that&apos;s usually how I find
+                    counts which pages and clips are opened, what people search for, how long they stay, how many clips they scroll through in
+                    For you, and whether they compare, like, save, share or download something. It also notes when an error shows up, because that&apos;s usually how I find
                     out that something is broken.
                 </p>
                 <p>

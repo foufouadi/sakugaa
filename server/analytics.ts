@@ -23,8 +23,9 @@
  *
  * Les visites sont à part, dans la base (voir visits.ts).
  */
+import { collectionTotals } from './collections';
 import { likeStats, type LikeStats } from './likes';
-import { cityList, rising, searched, watched, type Rising, type Searched, type ViewRow, type Watched } from './audience';
+import { cityList, feedStats, type FeedStats, rising, searched, watched, type Rising, type Searched, type ViewRow, type Watched } from './audience';
 import { DEFAULT_LIMIT } from '../lib/frame-budget';
 import { rateLimitKey } from '../lib/rate-limit';
 import { withinBudget } from './day-budget';
@@ -180,9 +181,9 @@ async function visitor(env: AnalyticsEnv, request: Request): Promise<string> {
     return [...new Uint8Array(mac, 0, 8)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-const EVENTS = new Set(['compare', 'empty', 'favorite', 'share', 'download', 'error', 'search', 'comparable', 'showcase', 'showcase-seen']);
+const EVENTS = new Set(['compare', 'empty', 'favorite', 'share', 'download', 'error', 'search', 'comparable', 'showcase', 'showcase-seen', 'feed']);
 /** Comptés, mais pas montrés dans le déroulé des visites. */
-const QUIET = new Set(['comparable', 'showcase', 'showcase-seen']);
+const QUIET = new Set(['comparable', 'showcase', 'showcase-seen', 'feed']);
 /** Au-delà, la page est sans doute restée ouverte sans personne devant. */
 const MAX_SECONDS = 1_800;
 const SEARCH_PARAMS = ['search', 'tags'];
@@ -364,6 +365,9 @@ export interface Stats {
     comparisons?: { link: number; clip: number; offered: number };
     /** Le grand plan de l'accueil : personnes qui l'ont eu à l'écran, qui y ont touché, et à quoi. Absent des anciens résumés. */
     showcase?: { seen: number; touched: number; on: Share[] };
+    /** For you, et les collections gardées sur les comptes. Absents des anciens résumés. */
+    feed?: FeedStats;
+    collections?: { total: number; open: number } | null;
     searches: (Omit<Searched, 'people'> & { people?: number })[];
     /** « last » : dernière fois, en secondes ; absent des anciens résumés. */
     empty: { query: string; count: number; last?: number }[];
@@ -485,7 +489,7 @@ export async function collectStats(env: AnalyticsEnv, id: PeriodId): Promise<Sta
         [], problems, table,
     );
 
-    const [requests, visitors, views, earlier, origins, events, empty, typed, showcase, referrers, countries, cities, devices, browsers, systems, languages, errors, notes, users, comments, totalFavorites, totalAccounts, cloud, members, visits, visitsBefore, active, tidiedAt, robots, robotPages, made, networks, likes, budget] = await Promise.all([
+    const [requests, visitors, views, earlier, origins, events, empty, typed, showcase, referrers, countries, cities, devices, browsers, systems, languages, errors, notes, users, comments, totalFavorites, totalAccounts, cloud, members, visits, visitsBefore, active, tidiedAt, robots, robotPages, made, networks, likes, feed, collections, budget] = await Promise.all([
         q('requêtes', `SELECT ${day} AS day, blob5 AS bot, double1 >= 500 AS failed, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'req' AND ${period} GROUP BY day, bot, failed`),
         q('visiteurs', `SELECT ${day} AS day, blob6 AS visitor, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'view' AND blob5 = '' AND ${period} GROUP BY day, visitor LIMIT 50000`),
         q('pages', `SELECT blob2 AS path, blob8 AS title, blob3 AS query, blob6 AS visitor, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'view' AND blob5 = '' AND ${period} GROUP BY path, title, query, visitor ORDER BY n DESC LIMIT ${MAX_VIEWS}`),
@@ -519,6 +523,8 @@ export async function collectStats(env: AnalyticsEnv, id: PeriodId): Promise<Sta
         q('miniatures', `SELECT blob5 AS name, SUM(_sample_interval * double2) AS n FROM ${DATASET} WHERE index1 = 'req' AND double2 > 0 AND ${period} GROUP BY name ORDER BY n DESC LIMIT 15`),
         q('réseaux', `SELECT blob7 AS name, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'req' AND blob5 = '' AND blob7 != '' AND ${period} GROUP BY name ORDER BY n DESC LIMIT 15`),
         settle<LikeStats | null>(likeStats(db, since, until, env.ADMIN_ID ?? ''), null, problems, 'likes'),
+        q('For you', `SELECT blob3 AS what, blob6 AS visitor, SUM(_sample_interval) AS n FROM ${DATASET} WHERE index1 = 'event' AND blob1 = 'feed' AND blob5 = '' AND ${period} GROUP BY what, visitor LIMIT 50000`),
+        settle<NonNullable<Stats['collections']> | null>(collectionTotals(db), null, problems, 'collections'),
         // La table n'existe qu'après la première extraction.
         db.prepare('SELECT day, used FROM frame_budget ORDER BY day DESC LIMIT 7').all<{ day: string; used: number }>().then(r => r.results, () => []),
     ]);
@@ -610,6 +616,8 @@ export async function collectStats(env: AnalyticsEnv, id: PeriodId): Promise<Sta
             offered: event('comparable'),
         },
         showcase: showcaseStats(showcase),
+        feed: feedStats(feed.map(row => ({ what: String(row.what), visitor: String(row.visitor), n: n(row.n) }))),
+        collections,
         searches: searched(viewed, MAX_LIST),
         empty: emptyList(empty, tidiedAt),
         tidiedAt,
