@@ -45,10 +45,14 @@ const kept = async (site: Site, clip: number) => (await site.sql(`SELECT tag, st
 
 test('la liste des studios : ceux qui ont des clips, et rien d\'autre', async ({ page, site }) => {
     site.allow(/status of 404/);
-    await page.goto('/studios');
+    await page.goto('/animations');
+    await main(page).getByRole('link', { name: 'Studios', exact: true }).click();
     await expect(page.locator('h1')).toHaveText('Studios');
     for (const [name, count] of [['Wit Studio', '1 anime'], ['MAPPA', '2 anime'], ['Sunrise', '1 anime']]) await expect(main(page).getByRole('link', { name: new RegExp(`${name}.*${count}`) })).toBeVisible();
     await expect(main(page).getByText(/nowhere/i)).toHaveCount(0);
+    await page.getByLabel('Search a studio').fill('mapp');
+    await page.getByRole('option', { name: /MAPPA/ }).click();
+    await expect(page).toHaveURL(/\/studios\/mappa$/);
     expect((await page.goto('/studios/nowhere-studio'))?.status(), 'un studio sans clip n\'a pas de page').toBe(404);
     expect((await page.goto('/studios/never-heard-of-it'))?.status()).toBe(404);
     const map = await (await page.request.get('/sitemap.xml')).text();

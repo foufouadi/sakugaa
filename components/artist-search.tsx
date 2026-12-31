@@ -4,7 +4,8 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { familyOf, partHref, seasonNumber, type AnimeParts } from "@/lib/anime-parts";
-import { animeHref, artistHref } from "@/lib/featured-artists";
+import { STUDIO_NAMES } from "@/lib/clip-tags";
+import { animeHref, artistHref, studioHref } from "@/lib/featured-artists";
 import { nameKey } from "@/lib/name-key";
 import { askedSeason } from "@/lib/season";
 import { prettyTag } from "@/lib/pretty-tag";
@@ -17,6 +18,12 @@ type Artist = [name: string, count: number, keys: string[]];
 const MAX_RESULTS = 8;
 
 type Kind = 'artist' | 'anime';
+/** Les studios sont peu nombreux : la page donne leur liste, rien n'est téléchargé. « note » : « 12 anime ». */
+export interface StudioChoice { tag: string; name: string; note: string }
+interface Choice { tag: string; href: string; name: string; note: string }
+/** Tous les studios de la liste sont connus : une faute dans un nom court est corrigée aussi (lib/typos.ts). */
+const KNOWN = 100;
+const clipsOf = (count: number) => `${count.toLocaleString('en-US')} clips`;
 
 const KINDS = {
     artist: { file: '/artists.json', href: artistHref, name: prettyTag, label: 'Search an animator', empty: 'No animator found' },
@@ -43,7 +50,7 @@ function loadList(kind: Kind, text: string) {
 const typosOf = (artists: Artist[]) => buildTypoIndex(artists.flatMap(artist => artist[2].map(key => ({ key, count: artist[1], value: artist }))));
 
 /** Ce que la liste propose pour ce texte. */
-function choicesFor(kind: Kind, value: string, artists: Artist[], parts: AnimeParts, typos: ReturnType<typeof typosOf>) {
+function choicesFor(kind: Kind, value: string, artists: Artist[], parts: AnimeParts, typos: ReturnType<typeof typosOf>): Choice[] {
     const config = KINDS[kind];
     // Les mots peuvent être tapés dans n'importe quel ordre : « nakamura yutaka ».
     // « snk s2 » : on cherche « snk », puis sa saison 2.
@@ -58,20 +65,30 @@ function choicesFor(kind: Kind, value: string, artists: Artist[], parts: AnimePa
         // Rien ne correspond : c'est peut-être une faute de frappe.
         if (!results.length) results.push(...closest(typos, words.join(' '), MAX_RESULTS));
     }
-    const choices = results.map(artist => ({ artist, href: config.href(artist[0]), name: config.name(artist[0]), count: artist[1] }));
+    const choices = results.map(([tag, count]): Choice => ({ tag, href: config.href(tag), name: config.name(tag), note: clipsOf(count) }));
     if (asked?.rest) {
         const seasons = new Map(results.flatMap(artist => {
             const part = familyOf(parts, artist[0])?.parts.find(p => seasonNumber(p) === asked.season);
-            return part ? [[part[0], { artist, href: partHref(part[0]), name: `${prettyTag(artist[0]).replace(/ Series$/, '')} · ${part[1]}`, count: part[2] }] as const] : [];
+            return part ? [[part[0], { tag: artist[0], href: partHref(part[0]), name: `${prettyTag(artist[0]).replace(/ Series$/, '')} · ${part[1]}`, note: clipsOf(part[2]) }] as const] : [];
         }));
         if (seasons.size) choices.splice(0, choices.length, ...seasons.values());
     }
     return choices;
 }
 
-/** Recherche d'un animateur ou d'un anime par son nom, qui mène à sa page. */
-export function ArtistSearch({ kind = 'artist' }: { kind?: Kind }) {
-    const config = KINDS[kind];
+/** « Kyoani », « ghibli » ou « ig » trouvent leur studio : le début d'un de ses mots suffit. Sinon, c'est peut-être une faute. */
+function studiosFor(value: string, studios: StudioChoice[]): Choice[] {
+    const words = nameKey(value).split(' ').filter(Boolean);
+    if (words.join('').length < 2) return [];
+    const keyed = studios.map(studio => ({ studio, keys: [studio.name, studio.tag, ...Object.keys(STUDIO_NAMES).filter(name => STUDIO_NAMES[name] === studio.tag)].map(nameKey) }));
+    const found = keyed.filter(({ keys }) => keys.some(key => words.every(word => ` ${key}`.includes(` ${word}`)))).map(({ studio }) => studio);
+    const typos = buildTypoIndex(keyed.flatMap(({ studio, keys }) => [...new Set(keys.flatMap(key => [key, key.replace(/^studio | studio$/, '')]))].map(key => ({ key, count: KNOWN, value: studio }))));
+    return (found.length ? found : [...new Set(closest(typos, words.join(' '), MAX_RESULTS))]).slice(0, MAX_RESULTS).map(studio => ({ ...studio, href: studioHref(studio.tag) }));
+}
+
+/** Recherche d'un animateur, d'un anime ou d'un studio par son nom, qui mène à sa page. */
+export function ArtistSearch({ kind = 'artist', studios }: { kind?: Kind; studios?: StudioChoice[] }) {
+    const config = studios ? { label: 'Search a studio', empty: 'No studio found' } : KINDS[kind];
     const router = useRouter();
     const [pending, startTransition] = useTransition();
     const [artists, setArtists] = useState<Artist[]>([]);
@@ -81,11 +98,12 @@ export function ArtistSearch({ kind = 'artist' }: { kind?: Kind }) {
     const [selected, setSelected] = useState(0);
 
     const typos = useMemo(() => typosOf(artists), [artists]);
-    const choices = choicesFor(kind, value, artists, parts, typos);
-    const showList = open && nameKey(value).replace(/ /g, '').length >= 2 && artists.length > 0;
+    const choices = studios ? studiosFor(value, studios) : choicesFor(kind, value, artists, parts, typos);
+    const showList = open && nameKey(value).replace(/ /g, '').length >= 2 && (studios ?? artists).length > 0;
+    const load = (text: string) => { if (!studios) void loadList(kind, text).then(setArtists); };
 
-    const go = (choice: typeof choices[number]) => {
-        trackSearch(value, [choice.artist[0]]);
+    const go = (choice: Choice) => {
+        trackSearch(value, [choice.tag]);
         setOpen(false);
         startTransition(() => router.push(choice.href));
     };
@@ -94,6 +112,7 @@ export function ArtistSearch({ kind = 'artist' }: { kind?: Kind }) {
         const choice = choices[selected];
         if (choice) return go(choice);
         if (!value.trim()) return;
+        if (studios) return track('empty', value.trim());
         // Entrée avant la fin du téléchargement : on attend la liste au lieu de ne rien faire.
         startTransition(async () => {
             const [list, names] = await Promise.all([loadList(kind, value), kind === 'anime' ? loadAnimeParts() : {}]);
@@ -128,8 +147,8 @@ export function ArtistSearch({ kind = 'artist' }: { kind?: Kind }) {
                 placeholder={`${config.label}...`}
                 className="w-full pl-12 pr-12 py-3.5 bg-card border border-border focus:border-white/35 rounded-full text-base text-foreground placeholder:text-muted-foreground focus:outline-none transition-colors duration-200"
                 value={value}
-                onFocus={() => { setOpen(true); void loadList(kind, value).then(setArtists); if (kind === 'anime') void loadAnimeParts().then(setParts); }}
-                onChange={(event) => { setValue(event.target.value); setSelected(0); setOpen(true); void loadList(kind, event.target.value).then(setArtists); }}
+                onFocus={() => { setOpen(true); load(value); if (!studios && kind === 'anime') void loadAnimeParts().then(setParts); }}
+                onChange={(event) => { setValue(event.target.value); setSelected(0); setOpen(true); load(event.target.value); }}
                 onKeyDown={onKeyDown}
                 onBlur={() => setOpen(false)}
             />
@@ -148,7 +167,7 @@ export function ArtistSearch({ kind = 'artist' }: { kind?: Kind }) {
                             className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-sm text-foreground cursor-pointer hover:bg-surface-muted ${i === selected ? 'bg-surface-muted' : ''}`}
                         >
                             <span className="truncate">{choice.name}</span>
-                            <span className="shrink-0 text-xs text-muted-foreground">{choice.count.toLocaleString('en-US')} clips</span>
+                            <span className="shrink-0 text-xs text-muted-foreground">{choice.note}</span>
                         </li>
                     ))}
                 </ul>

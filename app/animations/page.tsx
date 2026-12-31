@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ChevronRight } from 'lucide-react';
 import { CONTAINER } from '@/components/card-grid';
 import { ClipGrid } from '@/components/clip-card';
 import { PendingLabel } from '@/components/link-pending';
@@ -138,7 +139,7 @@ async function Results({ tags, page, anime, top }: { tags: string[]; page: numbe
 
     // Un personnage ou un studio vient des visiteurs : tous ses clips n'ont pas encore son nom.
     const character = page === 1 && !anime.length ? tags.find(tag => getAddedTags().byTag.get(tag)?.kind === 'character') : undefined;
-    const studio = page === 1 ? tags.find(tag => getAddedTags().byTag.get(tag)?.kind === 'studio') : undefined;
+    const studio = page === 1 ? tags.find(tag => getAddedTags().byTag.get(tag)?.kind === 'studio' && !getAddedTags().studios.get(tag)?.length) : undefined;
     const series = character ? await getAddedSeries(character).catch(() => null) : null;
 
     return (
@@ -233,6 +234,11 @@ export default async function AnimationsPage({ searchParams }: PageProps) {
                             }`}
                         >
                             <PendingLabel>All stages</PendingLabel>
+                        </Link>}
+                        {/* Mène à une autre page : pendant une recherche, il l'effacerait. */}
+                        {tags.length === 0 && <Link href="/studios" prefetch={false} className="btn-smooth inline-flex items-center gap-1 text-xs pl-3.5 pr-2.5 py-1.5 rounded-full font-medium border bg-card text-foreground border-border hover:border-white/30">
+                            <PendingLabel>Studios</PendingLabel>
+                            <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                         </Link>}
                         <SortToggle
                             selected={top ? 1 : 0}
