@@ -1,5 +1,5 @@
 /**
- * Le fil « For you » : quel clip vient après. Le choix se fait dans le navigateur, d'après les favoris, les clips regardés et ceux passés
+ * Le fil « For you » : quel clip vient après. Le choix se fait dans le navigateur, d'après les favoris, les likes, les clips regardés et ceux passés
  * tout de suite. Le site ne reçoit que des demandes comme « des clips de cet animateur », jamais la liste des goûts.
  */
 import type { ClipCardData } from '@/app/type/sakugabooru';
@@ -17,12 +17,12 @@ export const LAST_TAG_PAGE = 5;
 
 const namesOf = ({ title, animators }: Named) => ({ anime: toTag(title), artists: animators.split(', ').filter(Boolean).map(toTag) });
 
-export interface History { favorites: Named[]; watched: Named[]; skipped: Named[] }
+export interface History { favorites: Named[]; liked: Named[]; watched: Named[]; skipped: Named[] }
 /** Chaque animateur et chaque anime, avec ce qu'on en pense : au-dessus de zéro, il plaît. */
 export type Taste = ReadonlyMap<string, number>;
 
-/** Un favori compte bien plus qu'un clip regardé, et le récent plus que l'ancien. */
-export function readTaste({ favorites, watched, skipped }: History): Taste {
+/** Un favori ou un like compte bien plus qu'un clip regardé, et le récent plus que l'ancien. */
+export function readTaste({ favorites, liked, watched, skipped }: History): Taste {
     const taste = new Map<string, number>();
     const add = (clips: Named[], weight: number) => clips.forEach((clip, i) => {
         const { anime, artists } = namesOf(clip);
@@ -32,6 +32,7 @@ export function readTaste({ favorites, watched, skipped }: History): Taste {
         for (const artist of artists) taste.set(artist, (taste.get(artist) ?? 0) + value / Math.sqrt(artists.length));
     });
     add(favorites, 3);
+    add(liked, 2);
     add(watched, 0.5);
     add(skipped, -1);
     return taste;

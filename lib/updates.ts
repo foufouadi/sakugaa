@@ -15,8 +15,13 @@ export const UPDATES: { date: string; items: Update[] }[] = [
         items: [
             {
                 title: 'Just scroll',
-                text: 'There\'s a For you page now, clips play one after another and you just swipe. The more you watch and favorite, the closer it gets to what you like. Also nice to leave running on a second screen',
+                text: 'There\'s a For you page now, clips play one after another and you just swipe. The more you watch, like and favorite, the closer it gets to what you like. Also nice to leave running on a second screen',
                 link: { href: '/for-you', label: 'Start scrolling' },
+            },
+            {
+                title: 'Likes are hearts now',
+                text: 'The heart means you like a clip, and favorites got their own bookmark. In For you, tap twice to like. Everything you saved is still in your favorites',
+                link: { href: '/favorites', label: 'See your favorites' },
             },
             {
                 title: 'Go from clip to clip',
@@ -60,7 +65,7 @@ export const UPDATES: { date: string; items: Update[] }[] = [
             },
             {
                 title: 'You can like clips now',
-                text: 'There\'s a little thumbs up on every clip, hit it when you like one.',
+                text: 'There\'s a little heart on every clip, hit it when you like one.',
                 link: { href: '/animations', label: 'Find one you like' },
             },
         ],
@@ -202,7 +207,7 @@ export const UPDATES: { date: string; items: Update[] }[] = [
             },
             {
                 title: 'Favorites, accounts and comments',
-                text: 'Save clips with the heart, no account needed. With an account, your favorites follow you on every device and you can comment and reply.',
+                text: 'Save clips, no account needed. With an account, your favorites follow you on every device and you can comment and reply.',
                 link: { href: '/favorites', label: 'Open favorites' },
             },
             {

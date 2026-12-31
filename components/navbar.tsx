@@ -1,6 +1,6 @@
 "use client"
 
-import { Heart, Menu, Plus, UserRound, X } from "lucide-react"
+import { Bookmark, Menu, Plus, UserRound, X } from "lucide-react"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -208,7 +208,7 @@ export function Navbar({ posting }: { posting: boolean }) {
                             aria-current={pathname === '/favorites' ? 'page' : undefined}
                             className="btn-smooth w-10 h-10 flex items-center justify-center rounded-full bg-surface-muted border border-border text-foreground hover:border-white/35"
                         >
-                            <Heart size={18} className={pathname === '/favorites' ? 'fill-current' : ''} aria-hidden="true" />
+                            <Bookmark size={18} className={pathname === '/favorites' ? 'fill-current' : ''} aria-hidden="true" />
                         </Link>
                         <Link
                             href="/account"

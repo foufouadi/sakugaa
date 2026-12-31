@@ -1,37 +1,53 @@
 "use client";
 
-/** Ce que le fil « For you » retient : les clips déjà passés, et ceux qui n'ont pas plu. Ça ne quitte jamais ce navigateur. */
+/** Ce que le fil « For you » retient : les clips déjà passés, ceux qu'on a aimés et ceux qui n'ont pas plu. Ça ne quitte jamais ce navigateur. */
 import type { ClipCardData } from '@/app/type/sakugabooru';
 import type { Named } from '@/lib/feed';
 
 const STORAGE_KEY = 'sakugaa-feed';
 const MAX_SEEN = 1500;
 const MAX_SKIPPED = 80;
+const MAX_LIKED = 200;
 
-export interface FeedMemory { seen: number[]; skipped: Named[] }
+export interface FeedMemory { seen: number[]; skipped: Named[]; liked: (Named & { id: number })[] }
+
+const named = <T extends Named>(clips: T[] | undefined) =>
+    (Array.isArray(clips) ? clips.filter(clip => typeof clip?.title === 'string' && typeof clip.animators === 'string') : []);
 
 export function readFeed(): FeedMemory {
     try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<FeedMemory> | null;
         return {
             seen: Array.isArray(saved?.seen) ? saved.seen.filter(Number.isInteger) : [],
-            skipped: Array.isArray(saved?.skipped) ? saved.skipped.filter(clip => typeof clip?.title === 'string' && typeof clip.animators === 'string') : [],
+            skipped: named(saved?.skipped),
+            liked: named(saved?.liked),
         };
     } catch {
-        return { seen: [], skipped: [] };
+        return { seen: [], skipped: [], liked: [] };
     }
+}
+
+function save(memory: FeedMemory) {
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(memory));
+    } catch { /* stockage plein ou refusé : ce clip pourra repasser */ }
+}
+
+/** Un like mis ou retiré, dans le fil ou sur la page du clip. */
+export function noteLiked({ id, title, animators }: ClipCardData, liked: boolean) {
+    const memory = readFeed();
+    const others = memory.liked.filter(clip => clip.id !== id);
+    save({ ...memory, liked: liked ? [{ id, title, animators }, ...others].slice(0, MAX_LIKED) : others });
 }
 
 /** « skipped » : passé tout de suite. */
 export function noteSeen({ id, title, animators }: ClipCardData, skipped: boolean) {
     const memory = readFeed();
-    const next: FeedMemory = {
+    save({
+        ...memory,
         seen: [id, ...memory.seen.filter(other => other !== id)].slice(0, MAX_SEEN),
         skipped: skipped ? [{ title, animators }, ...memory.skipped].slice(0, MAX_SKIPPED) : memory.skipped,
-    };
-    try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch { /* stockage plein ou refusé : ce clip pourra repasser */ }
+    });
 }
 
 export function forgetFeed() {

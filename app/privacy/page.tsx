@@ -74,7 +74,7 @@ export default function PrivacyPage() {
             <LegalSection title="If you create an account">
                 <p>
                     You don&apos;t need an account to watch clips, and without one your list of favorites simply stays in your browser.
-                    The clips you watched recently are kept in a list too. It never leaves your browser, and you can clear it whenever you want. For you uses that list, your favorites and the clips you skip to pick what comes next, and that happens in your browser too.
+                    The clips you watched recently are kept in a list too. It never leaves your browser, and you can clear it whenever you want. For you uses that list, your favorites, your likes and the clips you skip to pick what comes next, and that happens in your browser too.
                     If you import your favorites from Sakugabooru, the username you type is sent there to read them, and only your
                     browser remembers it.
                     If you do want one, you have to be at least 15. You sign in with Google, and the only thing

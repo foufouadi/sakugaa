@@ -47,7 +47,7 @@ function save(clips: ClipCardData[]) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(clips));
         cache = clips;
     } catch {
-        // Stockage plein ou interdit : le cœur reste tel quel plutôt que de mentir.
+        // Stockage plein ou interdit : le marque-page reste tel quel plutôt que de mentir.
     }
     notify();
 }

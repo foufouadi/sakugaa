@@ -1,11 +1,12 @@
 "use client";
 
-import { ChevronDown, ChevronUp, Heart, Play, Repeat, Share2, Check } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Heart, Play, Repeat, Share2 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import type { ClipCardData } from "@/app/type/sakugabooru";
 import { clipLabel } from "@/components/clip-card";
 import { ClipImage } from "@/components/clip-image";
+import { PopIcon, usePops } from "@/components/pop-icon";
 import { useShareLink } from "@/components/share-button";
 import { SilentVideo } from "@/components/silent-video";
 import { RecordWatched } from "@/components/watched";
@@ -13,6 +14,7 @@ import { toggleFavorite, useFavorites, useIsFavorite } from "@/lib/favorites";
 import { artistHref } from "@/lib/featured-artists";
 import { Feed, readTaste } from "@/lib/feed";
 import { noteSeen, readFeed } from "@/lib/feed-memory";
+import { useLike } from "@/lib/likes";
 import { loadLight } from "@/lib/light-video";
 import { pageKey } from "@/lib/page-key";
 import { toTag } from "@/lib/pretty-tag";
@@ -27,6 +29,8 @@ const MIN_SECONDS = 6;
 const SKIPPED_MS = 2000;
 /** À partir de cette largeur à l'écran, le petit extrait serait flou. */
 const LARGE_PIXELS = 640;
+/** Deux touchers plus rapprochés que ça : c'est un like, pas une pause. */
+const DOUBLE_TAP_MS = 280;
 
 /** Gardé tant que l'onglet est ouvert : après avoir ouvert un clip, « retour » ramène au même endroit. */
 const feed = new Feed(async (source, page) => {
@@ -92,7 +96,7 @@ function FeedVideo({ clip, active, paused, onEnd }: FeedVideoProps) {
     );
 }
 
-const round = "btn-smooth flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-black/65 text-white hover:bg-black/85 touch-manipulation aria-pressed:border-white";
+const round = "btn-smooth flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-black/65 text-white hover:bg-black/85 touch-manipulation";
 
 function Action({ label, pressed, onClick, children }: { label: string; pressed?: boolean; onClick: () => void; children: ReactNode }) {
     return <button type="button" aria-label={label} title={label} aria-pressed={pressed} onClick={onClick} className={round}>{children}</button>;
@@ -116,6 +120,30 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd }: FeedClipProps) {
         setPaused(false);
     }
     const saved = useIsFavorite(clip.id);
+    const { likes, mine, setLiked } = useLike(clip, active);
+    const [likePops, popLike] = usePops();
+    const [savePops, popSave] = usePops();
+    const [hearts, setHearts] = useState<{ id: number; x: number; y: number; tilt: number }[]>([]);
+    const tap = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    useEffect(() => () => clearTimeout(tap.current), []);
+
+    /** Un toucher met en pause, deux de suite aiment le clip. Toucher encore refait un cœur, sans jamais retirer le like. */
+    const onTap = (event: MouseEvent<HTMLButtonElement>) => {
+        const toggle = () => { tap.current = undefined; setPaused(value => !value); };
+        // Au clavier, il n'y a rien à attendre.
+        if (!event.detail) return toggle();
+        if (!tap.current && !hearts.length) {
+            tap.current = setTimeout(toggle, DOUBLE_TAP_MS);
+            return;
+        }
+        clearTimeout(tap.current);
+        tap.current = undefined;
+        const box = event.currentTarget.getBoundingClientRect();
+        const heart = { id: event.timeStamp, x: event.clientX - box.left, y: event.clientY - box.top, tilt: Math.round(Math.random() * 40 - 20) };
+        setHearts(list => [...list, heart]);
+        if (!mine) popLike();
+        setLiked(true);
+    };
     const { copied, share } = useShareLink(clip.id, clip.title);
     const artists = clip.animators.split(', ').filter(Boolean);
 
@@ -137,9 +165,14 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd }: FeedClipProps) {
             {(active || distance === 1)
                 ? <FeedVideo clip={clip} active={active} paused={paused} onEnd={() => { if (loop) return false; onEnd(); return true; }} />
                 : <div className="relative aspect-video w-full max-w-[calc(100dvh*16/9)]"><ClipImage frame={clip.frame} poster={clip.poster} alt={clipLabel(clip)} /></div>}
-            <button type="button" aria-label={paused ? 'Play' : 'Pause'} onClick={() => setPaused(value => !value)} className="absolute inset-0 flex items-center justify-center focus-visible:outline-none">
+            <button type="button" aria-label={paused ? 'Play' : 'Pause'} onClick={onTap} className="absolute inset-0 flex touch-manipulation items-center justify-center select-none focus-visible:outline-none">
                 {paused && <span className="flex h-20 w-20 items-center justify-center rounded-full bg-black/65 text-white"><Play size={34} className="ml-1 fill-current" aria-hidden="true" /></span>}
             </button>
+            {hearts.map(({ id, x, y, tilt }) => (
+                <span key={id} aria-hidden="true" onAnimationEnd={() => setHearts(list => list.filter(heart => heart.id !== id))} style={{ left: x, top: y, '--tilt': `${tilt}deg` } as CSSProperties} className="big-heart pointer-events-none absolute z-10">
+                    <Heart size={110} className="fill-rose-500 text-rose-500 drop-shadow-[0_6px_24px_rgba(0,0,0,0.5)]" />
+                </span>
+            ))}
             <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 bg-gradient-to-t from-black/85 to-transparent px-5 pt-24 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-10 md:pb-8">
                 <div className="pointer-events-auto min-w-0 text-white">
                     <Link href={`/clips/${clip.id}`} className="block text-xl font-bold tracking-tight underline-offset-4 hover:underline md:text-3xl">{clip.title}</Link>
@@ -151,7 +184,11 @@ function FeedClip({ clip, distance, loop, onLoop, onEnd }: FeedClipProps) {
                     <Link href={`/clips/${clip.id}`} className="btn-smooth mt-4 inline-flex rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black">Frame by frame</Link>
                 </div>
                 <div className="pointer-events-auto flex shrink-0 flex-col gap-3">
-                    <Action label={saved ? 'Remove from favorites' : 'Add to favorites'} pressed={saved} onClick={() => void toggleFavorite(clip)}><Heart size={20} className={saved ? 'fill-rose-500 text-rose-500' : ''} aria-hidden="true" /></Action>
+                    <div className="flex flex-col items-center gap-1">
+                        <Action label={mine ? 'Remove your like' : 'Like'} pressed={mine} onClick={() => { if (!mine) popLike(); setLiked(!mine); }}><PopIcon kind="like" on={mine} pops={likePops} size={22} /></Action>
+                        {likes > 0 && <span className="text-xs font-semibold tabular-nums text-white">{likes}</span>}
+                    </div>
+                    <Action label={saved ? 'Remove from favorites' : 'Add to favorites'} pressed={saved} onClick={() => { if (!saved) popSave(); void toggleFavorite(clip); }}><PopIcon kind="favorite" on={saved} pops={savePops} size={22} /></Action>
                     <Action label={copied ? 'Link copied' : 'Share'} onClick={() => void share({})}>{copied ? <Check size={20} aria-hidden="true" /> : <Share2 size={20} aria-hidden="true" />}</Action>
                     <Action label="Stay on this clip" pressed={loop} onClick={onLoop}><Repeat size={20} className={loop ? '' : 'opacity-60'} aria-hidden="true" /></Action>
                 </div>
@@ -177,8 +214,8 @@ export function ClipFeed() {
         filling.current = true;
         const add = async () => {
             while (feed.clips.length <= feed.at + AHEAD) {
-                const { seen, skipped } = readFeed();
-                const taste = readTaste({ favorites: history.current.favorites ?? [], watched: history.current.watched ?? [], skipped });
+                const { seen, skipped, liked } = readFeed();
+                const taste = readTaste({ favorites: history.current.favorites ?? [], liked, watched: history.current.watched ?? [], skipped });
                 if (!await feed.next(taste, new Set(seen))) break;
                 setClips(feed.clips);
             }

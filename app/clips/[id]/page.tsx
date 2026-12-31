@@ -228,7 +228,7 @@ export default async function ClipPage({ params, searchParams }: PageProps) {
                             </div>
                             <div className="flex flex-wrap gap-2">
                                 {clip.versions.length > 0 && !bothStages(clip.versions) && <CompareButton />}
-                                <LikeButton key={clip.id} clipId={clip.id} />
+                                <LikeButton key={clip.id} clip={card} />
                                 <FavoriteButton clip={card} />
                                 <ShareButton clipId={clip.id} title={clipLabel(clip)} isVideo={clip.isVideo} />
                                 <DownloadButton fileUrl={clip.fileUrl} clipId={clip.id} fileSize={clip.fileSize} ext={clip.ext} />

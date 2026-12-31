@@ -18,12 +18,12 @@ const run = async (feed: Feed, taste: Taste, count: number, seen = NONE) => {
 
 describe('Goûts', () => {
     it('un favori compte plus qu\'un clip regardé, et un clip passé compte contre', () => {
-        const taste = readTaste({ favorites: [clip(1, 'One Piece', 'Megumi Ishitani')], watched: [clip(2, 'Naruto', 'Norio Matsumoto')], skipped: [clip(3, 'Bleach')] });
-        same([taste.get('megumi_ishitani'), taste.get('norio_matsumoto'), taste.get('bleach')], [3, 0.5, -1]);
+        const taste = readTaste({ favorites: [clip(1, 'One Piece', 'Megumi Ishitani')], liked: [clip(4, 'Flcl')], watched: [clip(2, 'Naruto', 'Norio Matsumoto')], skipped: [clip(3, 'Bleach')] });
+        same([taste.get('megumi_ishitani'), taste.get('flcl'), taste.get('norio_matsumoto'), taste.get('bleach')], [3, 2, 0.5, -1]);
     });
     it('le même clip passé puis aimé reste aimé', () => {
         const one = clip(1, 'Naruto');
-        same(readTaste({ favorites: [one], watched: [], skipped: [one] }).get('naruto'), 2);
+        same(readTaste({ favorites: [one], liked: [], watched: [], skipped: [one] }).get('naruto'), 2);
     });
 });
 
