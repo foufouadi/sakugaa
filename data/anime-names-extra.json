@@ -19,13 +19,20 @@
   "mushoku_tensei_series": ["MT"],
   "naruto_(2002)": ["Naruto Season 1", "Naruto S1"],
   "re:_zero_kara_hajimeru_isekai_seikatsu_series": ["ReZero"],
-  "tensei_shitara_slime_datta_ken": ["Slime"],
+  "tensei_shitara_slime_datta_ken": ["Slime", "Tensei Shitara Slime"],
   "tokyo_revengers": ["TR"],
   "vinland_saga_series": ["Vinland"],
   "youkoso_jitsuryoku_shijou_shugi_no_kyoushitsu_e_series": ["COTE"],
   "yu-gi-oh!": ["YGO"],
-  "ookami_to_koushinryou:_merchant_meets_the_wise_wolf": ["Spice and Wolf", "Ookami to Koushinryou"],
+  "ookami_to_koushinryou:_merchant_meets_the_wise_wolf": ["Spice and Wolf", "Ookami to Koushinryou", "ホロ"],
   "yuusha_no_kuzu": ["Scum of the Brave"],
   "sekai_saikyou_no_majo_hajimemashita": ["The World's Strongest Witch"],
-  "hunter_x_hunter": ["Hunter"]
+  "hunter_x_hunter": ["Hunter"],
+  "ace_of_diamond": ["Diamond no Ace", "Daiya no Ace"],
+  "karakai_jouzu_no_takagi-san_series": ["Teasing Master Takagi-san", "Teasing Master Takagi", "Teasing Master"],
+  "seihantai_na_kimi_to_boku": ["You and I Are Polar Opposites"],
+  "uzaki-chan_wa_asobitai": ["Uzaki-chan Wants to Hang Out", "Удзаки"],
+  "shoukoku_no_altair": ["Altair: A Record of Battles"],
+  "kaze_ga_tsuyoku_fuiteiru": ["强风吹拂"],
+  "kamisama_hajimemashita": ["Kamisama Kiss"]
 }

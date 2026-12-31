@@ -7,9 +7,11 @@
 import { familyOf, seasonNumber, type AnimeParts } from '@/lib/anime-parts';
 import { STUDIO_NAMES, TAG_GROUPS, type AddedList } from '@/lib/clip-tags';
 import SHORT from '@/data/short-titles.json';
+import { COMPARABLE } from '@/lib/comparable';
 import { nameKey } from '@/lib/name-key';
 import { shortTitle, toTag } from '@/lib/pretty-tag';
 import { askedSeason, isSeasonTag, seasonNames, seasonTag, type Season } from '@/lib/season';
+import { STAGED } from '@/lib/staged';
 import { buildTypoIndex, closest, type TypoIndex } from '@/lib/typos';
 
 export type TagKind = 'a' | 's' | 't';
@@ -96,9 +98,10 @@ const WORDS: Record<string, string> = {
     animaux: 'animals', nourriture: 'food', foule: 'crowd', voiture: 'vehicle', voitures: 'vehicle', 'noir et blanc': 'black_and_white',
     fuego: 'fire', agua: 'liquid', viento: 'wind', hielo: 'ice', rayos: 'lightning', humo: 'smoke', pelea: 'fighting', peleas: 'fighting', correr: 'running',
     bailar: 'dancing', baile: 'dancing', llorar: 'crying', volar: 'flying', animales: 'animals', comida: 'food', explosiones: 'explosions',
-    走路: 'walk_cycle', 跑步: 'running', 战斗: 'fighting', 打斗: 'fighting',
+    'hand to hand': 'fighting', 'hand to hand combat': 'fighting', 'martial arts': 'fighting', 'martial art': 'fighting', concert: 'performance', plane: 'vehicle', planes: 'vehicle', airplane: 'vehicle',
+    走路: 'walk_cycle', 歩く: 'walk_cycle', 振り向き: 'rotation', 战斗动作: 'fighting', 跑步: 'running', 战斗: 'fighting', 打斗: 'fighting',
     // Sans ceci, « sketches » passait pour le personnage Sketchit, de Pokémon.
-    sketch: 'production_materials', sketches: 'production_materials',
+    sketch: 'production_materials', sketches: 'production_materials', drawings: 'production_materials',
     // Animateurs cherchés en japonais ou en chinois.
     井上俊之: 'toshiyuki_inoue', 中村豊: 'yutaka_nakamura', 中村丰: 'yutaka_nakamura',
 };
@@ -436,6 +439,9 @@ function seasonTags(index: TagIndex, anime: string, season: Season): string[] | 
     return [main, seasonTag(season)];
 }
 
+/** Boutons de la page Clips que Sakugabooru ne connaît pas, écrits en toutes lettres : « naruto with drawings ». */
+const BUTTONS: [phrase: RegExp, tag: string][] = [[/(?:^| )(?:compare )?with drawings$/, COMPARABLE], [/(?:^| )all stages$/, STAGED]];
+
 /**
  * Découpe ce que le visiteur a tapé en étiquettes connues :
  * « yutaka nakamura attack on titan » → yutaka_nakamura, shingeki_no_kyojin_series.
@@ -444,6 +450,13 @@ function seasonTags(index: TagIndex, anime: string, season: Season): string[] | 
 export function understand(index: TagIndex, text: string, picked = false): Understood {
     // Une saison choisie dans la liste : « my_hero_academia season:2 ».
     if (picked && isSeasonTag(text.split(' ')[1] ?? '')) return { tags: text.split(' '), missed: '', otherAnime: [] };
+    for (const [phrase, tag] of BUTTONS) {
+        const query = nameKey(text);
+        if (!phrase.test(query)) continue;
+        const rest = query.replace(phrase, '');
+        const found: Understood = rest ? understand(index, rest) : { tags: [], missed: '', otherAnime: [] };
+        return { ...found, tags: [...found.tags, tag] };
+    }
     const typed = toTag(text).replace(/^-+/, '');
     const character = picked ? undefined : index.characters.get(nameKey(text))?.entry;
     if (character) return { tags: [character[0]], missed: '', otherAnime: [], typed: text.trim() };
@@ -502,6 +515,6 @@ export function understand(index: TagIndex, text: string, picked = false): Under
 /** Une recherche restée vide, relue avec ce que le site sait maintenant ; null si elle ne mène toujours à rien de connu. */
 export function betterSearch(index: TagIndex, query: string): Understood | null {
     const found = understand(index, query.replace(/_/g, ' '));
-    const better = !/(^| )-/.test(query) && found.tags.join(' ') !== query && found.tags.every(tag => index.byName.has(tag) || isSeasonTag(tag));
+    const better = !/(^| )-/.test(query) && found.tags.join(' ') !== query && found.tags.every(tag => index.byName.has(tag) || isSeasonTag(tag) || tag === COMPARABLE || tag === STAGED);
     return better ? found : null;
 }
